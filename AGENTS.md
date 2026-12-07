@@ -14,6 +14,7 @@ Last verified: 2026-12-07
 | `src/test/java/**`, `src/test/resources/application.properties` | Integration tests on in-memory H2 with Flyway + Hibernate `validate`. |
 | `frontend/` | React 19 + TypeScript + Vite 8 SPA (TanStack Router + TanStack Query, Tailwind v4, shadcn/ui). Dev server on 5173, proxies `/api` to 8080. |
 | `specs/` | Written contract for both sides. Update in the same change as the code. |
+| `README.md` | Human-facing entry point: what the system does, how to run it, the API on one page. |
 | `HELP.md` | Local Spring help notes. Git-ignored — never put anything durable here. |
 
 ## Commands

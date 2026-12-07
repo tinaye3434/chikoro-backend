@@ -3,6 +3,9 @@
 These files are the written contract for the backend and the frontend. They exist so an agent
 (or a new contributor) can make a correct change without guessing from the code.
 
+`../README.md` at the repository root is the human-facing entry point (what the system does, how to
+run it, the API in one page). These files stay the contract for anyone **changing** it.
+
 Last verified: 2026-12-07
 
 ## The one rule: one fact, one home

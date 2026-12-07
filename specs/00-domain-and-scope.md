@@ -95,6 +95,3 @@ Cross-school links raise `400` with "`<label>` belongs to another school"
 
 - Authentication/authorisation, multi-tenancy, file uploads, notifications, reporting beyond the
   result resources, soft-delete restore endpoints, bulk operations, cursor pagination.
-- `frontend/` is currently untracked in git; do not assume it is under version control.
-
-
