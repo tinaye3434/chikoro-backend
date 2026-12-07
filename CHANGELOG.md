@@ -68,6 +68,18 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   and `README.md` filter tables, the date-field rule in the playbook, and the `specs/00` /
   `AGENTS.md` status. (`5137d11`)
 
+- Backend: `schoolClassId` list filter - shared `QueryParameters` / `BaseCrudController.list(...)`
+  plumbing again, applied by `ClassAcademicYearController` together with the shared `academicYearId`;
+  `filtersClassAcademicYearsByClassAndYear()` covers both. (`229c85d`)
+- Frontend: `/classes` and `/classes/class-years` - classes (`name` sort, school facet) and the
+  class-academic-year rows that put a class into a year (`studyYear` sort, class + academic-year
+  facets), on two sibling routes behind the shared `ModuleTabs` strip, with zod forms for both.
+  (`229c85d`)
+- Frontend: `api/school-classes.ts`, `api/class-academic-years.ts` and the shared
+  `listProgrammeOptions` / `listSchoolClassOptions` loaders. (`229c85d`)
+- Docs: `schoolClassId` in the `specs/10` and `README.md` filter tables, the `/classes` modules in
+  `specs/00`, `specs/30`, `specs/40` and `AGENTS.md`. (`229c85d`)
+
 ### Changed
 
 - Docs: `specs/` conventions now name this file as the single home for dated history.

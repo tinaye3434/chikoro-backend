@@ -32,7 +32,7 @@ Last updated: 2026-12-07
 | 1 | `/schools` | `[x]` |
 | 2 | `/programmes` and `/courses` catalogue half | `[x]` |
 | 3 | `/academic-years`: academic years and terms | `[x]` |
-| 4 | `/classes`: classes and class-academic-years | `[ ]` |
+| 4 | `/classes`: classes and class-academic-years | `[x]` |
 | 5 | `/lecturers` | `[ ]` |
 | 6 | `/courses` second half: class-course offerings | `[ ]` |
 | 7 | `/enrollments` | `[ ]` |
@@ -67,17 +67,13 @@ Plain-module reference: URL-owned paging and `name`/`status` sort, status badges
 
 Academic years plus their terms, the first two-resource entry. Backend: `academicYearId` joins `QueryParameters` and `BaseCrudController.list(...)` and `TermController.Filter` applies it, covered by `filtersTermsByAcademicYear()`. Frontend: `lib/dates.ts` (+ tests), an optional `disabled` predicate on `DatePicker`, `components/crud/module-tabs.tsx`, `api/academic-years.ts` / `api/terms.ts`, `listAcademicYearOptions`, and the `features/academic-years/` + `features/terms/` folders on sibling routes `/academic-years` and `/academic-years/terms`. Decisions D1 (sibling routes + shared tabs) and D2 (per-phase filters) are recorded below. Commit `5137d11`.
 
+### Phase 4 — `/classes`
+
+Classes plus the class-academic-year rows that put them into a year. Backend: `schoolClassId` joins `QueryParameters` / `BaseCrudController.list(...)` and `ClassAcademicYearController` filters `schoolClass.id` plus the shared `academicYearId`, covered by `filtersClassAcademicYearsByClassAndYear()`. Frontend: `api/school-classes.ts` / `api/class-academic-years.ts`, `listProgrammeOptions` / `listSchoolClassOptions`, and the `features/classes/` + `features/class-academic-years/` folders on `/classes` and `/classes/class-years` behind the same `ModuleTabs` convention. Commit `229c85d`.
+
 ## Remaining screens
 
 Each phase replaces one `ComingSoonPage` served by `frontend/src/routes/_authenticated/$module.tsx` with a real route folder, following the add-frontend-module playbook end to end.
-
-### Phase 4 — `/classes`
-
-- **Endpoints** — `/api/school-classes` (filter `schoolId`; sort `name`) and `/api/class-academic-years` (filter `schoolId`; sort `studyYear`).
-- **Depends on** — phase 3 for academic-year options and phase 2 for programme options.
-- **Backend** — `ClassAcademicYearController.Filter` needs `schoolClassId` and `academicYearId`; today it accepts `schoolId` only, so the offerings of one class cannot be listed.
-- **Frontend** — the second two-resource module. The `studyYear <= durationYears` rule is enforced server-side, so the form mirrors `@Min(1)` only.
-- **Unblocks** — 6, 7 and 8.
 
 ### Phase 5 — `/lecturers`
 
@@ -191,7 +187,6 @@ Verified against the controllers on 2026-12-07. Every endpoint not listed here h
 
 | Endpoint | Filter today | Gap |
 | --- | --- | --- |
-| `/api/class-academic-years` | `schoolId` | no `schoolClassId`, no `academicYearId` |
 | `/api/class-courses` | `schoolId`, `classCourseId` (row id) | no `classAcademicYearId`, `courseId` or `lecturerId`; also no `sortableFields()` override |
 
 ## Open decisions
