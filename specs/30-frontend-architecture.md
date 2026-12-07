@@ -174,6 +174,11 @@ frontend half of the backend allow-list (see `31-frontend-backend-sync.md`).
   record invalidates the option lists with it. Ship a `getX` only if a detail route consumes it —
   `/schools`, `/programmes` and `/courses` have no detail page, so they have no `getX` and knip
   reports no unused export.
+- Dashboards never fetch pages: `src/api/dashboard.ts#countResource(resource, filters)` asks for
+  `page=0&size=1` and returns `totalElements`, keyed by
+  `queryKeys.dashboard(resource, filters)` with a 60 s `staleTime`. A dashboard is a snapshot, so a
+  create elsewhere does not invalidate its counts — deliberate until the aggregate endpoint in
+  `ROADMAP` T2 exists.
 - Mutations come from `src/components/crud/`: `useSaveMutation` (create vs update by id, invalidates
   the resource prefix, toasts) and `useDeleteMutation` (soft delete + error toast). Field errors stay
   in the form dialog. Do not hand-roll cache updates.

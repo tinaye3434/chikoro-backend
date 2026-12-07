@@ -99,9 +99,34 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   `listClassYearOptions` loaders. (`d785610`)
 - Docs: the dotted-sort rule in `specs/10`, `specs/30` and `specs/31`, the `/courses` matrix row and
   the filter tables in `specs/00` / `README.md`, and the `AGENTS.md` status. (`d785610`)
+- Frontend: `/` is now a horizontal group launcher and every page lives under a group prefix -
+  `LauncherLayout` (top bar, no sidebar), `GroupLayout` per group, a dashboard per group and a
+  `<group>/$module.tsx` catch-all that renders `ComingSoonPage` inside that group's shell.
+  `components/layout/data/sidebar-data.ts` became the single nav registry (`moduleGroups`,
+  `moduleGroupById`, `navByGroup`, `moduleTitle`) consumed by the sidebar, the command palette (one
+  heading per group plus "All groups"), the launcher cards and the dashboards. (`5e6844e`)
+- Frontend: group dashboards for Academics, People, Finance and System - KPI cards, bar charts and
+  `planned-card`s, all fed by `api/dashboard.ts#countResource` (`page=0&size=1` → `totalElements`,
+  60 s stale time) so no screen shows demo data. Deleted the template's fake-data dashboard
+  components; `recharts` is now genuinely used. (`5e6844e`)
+- Frontend: `src/components/layout/data/sidebar-data.test.ts` guards the registry (unique ids and
+  URLs, every URL inside its group prefix, `moduleTitle` lookups) and the palette test now asserts
+  the grouped groups and URLs. (`5e6844e`)
 
 ### Changed
 
+- Frontend: module URLs moved under their group - `/schools` → `/academics/schools`,
+  `/programmes` → `/academics/programmes`, `/courses` (+ `/courses/offerings`) →
+  `/academics/courses` (+ `/academics/courses/offerings`), `/academic-years` (+ `/terms`) →
+  `/academics/academic-years` (+ `/academics/academic-years/terms`), `/classes` (+ `/class-years`) →
+  `/academics/classes` (+ `/academics/classes/class-years`), `/students` → `/people/students`,
+  `/lecturers` → `/people/lecturers`, and `/settings/*` → `/system/settings/*`. No redirects. The
+  `ModuleTabs` values, the settings nav and the settings notification link follow the new paths.
+  (`5e6844e`)
+- Docs: `specs/00` matrix regrouped with a Group column, `specs/30` gained the *Grouped module URLs*
+  and *The nav registry* sections (folder map, tests, palette), the `specs/40` test list, the
+  add-module playbook (grouped route + registry step), `README.md` status/§5/§12, the `AGENTS.md`
+  nav-truth rule and status, and `ROADMAP.md` T6 with decisions D4–D6. (`5e6844e`)
 - Docs: `specs/` conventions now name this file as the single home for dated history.
 - Frontend: `/students` moved onto the adopted TanStack Table stack - `useReactTable` in manual mode
   (server pagination/sort/filter), URL-derived column filters, and column ids that are the backend

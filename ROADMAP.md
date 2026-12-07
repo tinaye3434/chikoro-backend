@@ -35,21 +35,25 @@ Last updated: 2026-12-07
 | 4 | `/classes`: classes and class-academic-years | `[x]` |
 | 5 | `/lecturers` | `[x]` |
 | 6 | `/courses` second half: class-course offerings | `[x]` |
-| 7 | `/enrollments` | `[ ]` |
-| 8 | `/attendance`: sessions and records | `[ ]` |
-| 9 | `/results`: coursework and annual exam | `[ ]` |
-| 10 | `/fees`: fee types and fee structures | `[ ]` |
-| 11 | `/invoices`: invoices and line items | `[?]` |
-| 12 | `/payments` | `[ ]` |
-| 13 | `/users-and-roles` | `[ ]` |
+| 7 | `/people/enrollments` | `[ ]` |
+| 8 | `/people/attendance`: sessions and records | `[ ]` |
+| 9 | `/people/results`: coursework and annual exam | `[ ]` |
+| 10 | `/finance/fees`: fee types and fee structures | `[ ]` |
+| 11 | `/finance/invoices`: invoices and line items | `[?]` |
+| 12 | `/finance/payments` | `[ ]` |
+| 13 | `/system/users-and-roles` | `[ ]` |
 | T1 | Authentication and role enforcement | `[ ]` |
-| T2 | Dashboard aggregates | `[ ]` |
+| T2 | Dashboard aggregates beyond per-resource counts | `[ ]` |
 | T3 | Invoice envelope decision | `[?]` |
 | T4 | Reporting: transcripts, statements, PDFs | `[ ]` |
 | T5 | Restore, bulk and cursor paging | `[ ]` |
+| T6 | Grouped navigation shell: `/` launcher, per-group sidebars and dashboards | `[x]` |
 | O1 | Flyway baseline for the local MariaDB | `[ ]` |
 
 ## Completed phases
+
+Routes were regrouped by T6; the URLs quoted in phases 3–6 are the ones those phases shipped at the
+time.
 
 ### Phase 0 — shared frontend list foundation
 
@@ -79,11 +83,27 @@ A plain module (no backend change): `/api/lecturers` with `firstName`/`lastName`
 
 Offerings on `/courses/offerings`. Backend: `classAcademicYearId`, `courseId` and `lecturerId` join the shared signature, `ClassCourseController` applies them plus `schoolId`/`classCourseId`, and `sortableFields()` allow-lists three **dotted** keys (`course.name`, `lecturer.lastName`, `classAcademicYear.studyYear`) — proven end-to-end by `filtersAndSortsClassCoursesByYearCourseAndLecturer()`, which retired the JPA-risk item. Frontend: `SORT_PATTERN` accepts dotted keys, `api/lookups.ts` gained a composite `label` callback plus the course/lecturer/class-year loaders, and `features/class-courses/` sits on `/courses/offerings` behind the same `ModuleTabs` strip as `/courses`. Commit `d785610`.
 
+### T6 — grouped navigation shell
+
+The app moved from flat module URLs to four groups: `/` is a sidebar-free launcher
+(`LauncherLayout` + `features/dashboard/launcher.tsx`), and `GroupLayout` mounts the sidebar per group
+(`/academics`, `/people`, `/finance`, `/system`, each with its own dashboard and `$module`
+`ComingSoonPage` inside the shell). `components/layout/data/sidebar-data.ts` became the single nav
+registry (`moduleGroups`, `moduleGroupById`, `navByGroup`, `moduleTitle`) consumed by `AppSidebar`,
+`CommandMenu`, the launcher and the dashboards. Dashboards count real rows with
+`api/dashboard.ts#countResource` (`page=0&size=1` → `totalElements`) and render unbuilt modules as
+`planned-card`s; the template's fake-data dashboard components were deleted. No redirects: the old
+flat URLs are gone. Decision D6 records the group map. Commit `5e6844e`.
+
 ## Remaining screens
 
-Each phase replaces one `ComingSoonPage` served by `frontend/src/routes/_authenticated/$module.tsx` with a real route folder, following the add-frontend-module playbook end to end.
+Each phase replaces one `ComingSoonPage` served by
+`frontend/src/routes/_authenticated/<group>/$module.tsx` with a real route folder, following the
+add-frontend-module playbook end to end, and registers the URL in `navByGroup[<group>]`
+(`components/layout/data/sidebar-data.ts`) so the sidebar, the command palette and the group
+dashboard agree.
 
-### Phase 7 — `/enrollments`
+### Phase 7 — `/people/enrollments`
 
 - **Endpoints** — `/api/student-enrollments` (filter `schoolId`, `studentId`, `status`; sort `enrollmentDate`, `status`).
 - **Depends on** — phase 4 for class-academic-year options, plus a student option loader, which does not exist yet.
@@ -91,7 +111,7 @@ Each phase replaces one `ComingSoonPage` served by `frontend/src/routes/_authent
 - **Frontend** — extends `api/lookups.ts` so an option label can be composite; `status` renders as badges.
 - **Unblocks** — 11, because an invoice needs an enrolled student.
 
-### Phase 8 — `/attendance`
+### Phase 8 — `/people/attendance`
 
 - **Endpoints** — `/api/attendance-sessions` (filter `schoolId`, `termId`, `classCourseId`; sort `sessionDate`) and `/api/attendance-records` (filter `schoolId`, `studentId`, `sessionId`, `present`; sort `status`).
 - **Depends on** — phases 3 and 6.
@@ -99,21 +119,21 @@ Each phase replaces one `ComingSoonPage` served by `frontend/src/routes/_authent
 - **Frontend** — the first master-to-detail roster: pick a session, then mark each enrolled student and save per record (bulk is out of scope). It needs a date input.
 - **Unblocks** — nothing; it is the deepest leaf of the teaching tree.
 
-### Phase 9 — `/results`
+### Phase 9 — `/people/results`
 
 - **Endpoints** — `/api/coursework-results` (filter `schoolId`, `studentId`, `termId`, `classCourseId`, `status`; sort `mark`, `maxMark`, `status`) and `/api/annual-exam-results` (same sort; filter without `termId`).
 - **Depends on** — phases 3 and 6.
 - **Backend** — none; `ResultSupport` enforces `0 <= mark <= maxMark` and `maxMark > 0`, so the zod schema mirrors those two rules and nothing more.
 - **Frontend** — a two-resource module with `ResultStatus` badges.
 
-### Phase 10 — `/fees`
+### Phase 10 — `/finance/fees`
 
 - **Endpoints** — `/api/fee-types` (no filter, a global catalogue; sort `code`, `name`) and `/api/fee-structures` (filter `schoolId`; sort `amount`, `currency`).
 - **Depends on** — phase 1.
 - **Backend** — none; a fee structure is fee type plus school plus amount plus currency, with no term.
 - **Frontend** — a two-resource module, plus `CurrencyEnum` values and money formatting.
 
-### Phase 11 — `/invoices`
+### Phase 11 — `/finance/invoices`
 
 - **Endpoints** — `/api/invoices` (filter `schoolId`, `studentId`, `termId`, `status`; sort `invoiceNumber`, `totalAmount`, `amountPaid`, `balance`, `status`) and `GET /api/invoices/{id}/items`.
 - **Depends on** — phases 7, 3 and 10. Blocked by decision D3.
@@ -121,14 +141,14 @@ Each phase replaces one `ComingSoonPage` served by `frontend/src/routes/_authent
 - **Frontend** — the only module without `fields`: `InvoiceResponse` is flat, so `api/invoices.ts` needs its own type and the columns read top-level keys. Line items are the first nested, editable collection.
 - **Unblocks** — 12.
 
-### Phase 12 — `/payments`
+### Phase 12 — `/finance/payments`
 
 - **Endpoints** — `/api/payments` (filter `schoolId`, `invoiceId`, `status`; sort `receiptNumber`, `amount`, `status`).
 - **Depends on** — phase 11.
 - **Backend** — none; the parent invoice is recalculated under a row lock and `RCT-XXXXXXXX` is generated when blank.
 - **Frontend** — an invoice picker, `PaymentStatus` badges, and the exceeds-the-invoice-total `400` surfaced as a form root error.
 
-### Phase 13 — `/users-and-roles`
+### Phase 13 — `/system/users-and-roles`
 
 - **Endpoints** — `/api/users` (no filter; sort `username`) and `/api/roles` (no filter; sort `name`).
 - **Depends on** — phase 5, so the lecturer link is meaningful; otherwise independent.
@@ -143,7 +163,10 @@ There is no login: `/api/**` is open and `frontend/src/routes/_authenticated/rou
 
 ### T2 — Dashboard aggregates
 
-`/` renders the template dashboard with static demo data and there is no dashboard API. It needs a new endpoint for enrolments, attendance and outstanding balances, and it is only meaningful after phases 7, 8 and 11.
+The group dashboards already count real rows per resource (`api/dashboard.ts#countResource`,
+`page=0&size=1` → `totalElements`) and mark unbuilt modules as planned. Missing: one aggregate
+endpoint (enrolments, attendance, outstanding balances) so a dashboard does not fan out into N count
+calls, plus a cross-group summary. Only meaningful after phases 7, 8 and 11.
 
 ### T3 — Invoice envelope decision
 
@@ -190,6 +213,9 @@ needs. Add a row here when a screen must filter on something the API cannot expr
 | --- | --- | --- | --- |
 | D1 | Two-resource module layout | One route per resource plus a shared `ModuleTabs` strip, so each resource keeps its own `page`/`size`/`sort`. Documented in `specs/30` §Two-resource modules. | phase 3 (`5137d11`) |
 | D2 | Backend filter gaps | Close each gap in the phase that needs it: add the param to `QueryParameters` + `BaseCrudController.list(...)`, apply it in the controller's `Filter`, add a matrix row and a workflow test. | phase 3 (`academicYearId`, `5137d11`); 4 and 6 follow the same recipe |
+| D4 | Module URLs | Option A: group-prefixed URLs (`/academics`, `/people`, `/finance`, `/system`), flat module URLs dropped, no redirects. | T6 (`5e6844e`) |
+| D5 | Dashboard numbers | Frontend-only `countResource` over the existing list endpoints (`page=0&size=1` → `totalElements`, 60 s stale time); a real aggregate endpoint stays in T2. | T6 (`5e6844e`) |
+| D6 | Group map | Four groups — Academics, People, Finance and **System** (users and roles, `/system/settings/*`, help center); `/settings/*` disappears. | T6 (`5e6844e`) |
 
 ## Per-phase exit criteria
 
