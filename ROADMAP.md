@@ -34,7 +34,7 @@ Last updated: 2026-12-07
 | 3 | `/academic-years`: academic years and terms | `[x]` |
 | 4 | `/classes`: classes and class-academic-years | `[x]` |
 | 5 | `/lecturers` | `[x]` |
-| 6 | `/courses` second half: class-course offerings | `[ ]` |
+| 6 | `/courses` second half: class-course offerings | `[x]` |
 | 7 | `/enrollments` | `[ ]` |
 | 8 | `/attendance`: sessions and records | `[ ]` |
 | 9 | `/results`: coursework and annual exam | `[ ]` |
@@ -75,17 +75,13 @@ Classes plus the class-academic-year rows that put them into a year. Backend: `s
 
 A plain module (no backend change): `/api/lecturers` with `firstName`/`lastName`/`email` sort and a school facet, a nullable `gender` select (`M`/`F`/not specified), user + school pickers, and the duplicate-user `409` rendered as a form root error. Commit `23ead3e`.
 
+### Phase 6 — `/courses` second half (class-course offerings)
+
+Offerings on `/courses/offerings`. Backend: `classAcademicYearId`, `courseId` and `lecturerId` join the shared signature, `ClassCourseController` applies them plus `schoolId`/`classCourseId`, and `sortableFields()` allow-lists three **dotted** keys (`course.name`, `lecturer.lastName`, `classAcademicYear.studyYear`) — proven end-to-end by `filtersAndSortsClassCoursesByYearCourseAndLecturer()`, which retired the JPA-risk item. Frontend: `SORT_PATTERN` accepts dotted keys, `api/lookups.ts` gained a composite `label` callback plus the course/lecturer/class-year loaders, and `features/class-courses/` sits on `/courses/offerings` behind the same `ModuleTabs` strip as `/courses`. Commit `d785610`.
+
 ## Remaining screens
 
 Each phase replaces one `ComingSoonPage` served by `frontend/src/routes/_authenticated/$module.tsx` with a real route folder, following the add-frontend-module playbook end to end.
-
-### Phase 6 — `/courses` second half (class-course offerings)
-
-- **Endpoints** — `/api/class-courses` (filter `schoolId` and `classCourseId`, which is the row id).
-- **Depends on** — phase 4 for class-academic-year options, phase 5 for lecturer options and phase 2 for the course catalogue.
-- **Backend** — filter by `classAcademicYearId` (optionally `courseId` and `lecturerId`) and add a `sortableFields()` override, because today it inherits `id`/`createdAt`/`updatedAt` and no column can sort.
-- **Frontend** — takes `/courses` out of partial status: a tab on `/courses`, or a section on a class detail once one exists.
-- **Unblocks** — 8 and 9.
 
 ### Phase 7 — `/enrollments`
 
@@ -173,17 +169,14 @@ Add each one in the phase that first needs it, and document it in the owning spe
 
 | Piece | Why it is needed | First needed by |
 | --- | --- | --- |
-| Composite option labels in `api/lookups.ts` (a single `labelField` today) | Students are `firstName` plus `surname`; class-academic-years need `name` plus `StudyYear n` | 7, then 8, 9, 11, 12 |
+| Student option loader (`firstName` + `surname` through the composite `label` in `api/lookups.ts`) | Phase 7 filters enrolments by student; the mechanism now exists, the loader does not | 7, then 9, 11, 12 |
 | Nested collection editing | Invoice line items are the first non-flat save payload | 11 |
 | A real `getX` detail fetch | Unused everywhere today; knip reports `getStudent` as an unused export | 8 or 11 |
 
 ## Known backend filter gaps
 
-Verified against the controllers on 2026-12-07. Every endpoint not listed here has filters adequate for its screen.
-
-| Endpoint | Filter today | Gap |
-| --- | --- | --- |
-| `/api/class-courses` | `schoolId`, `classCourseId` (row id) | no `classAcademicYearId`, `courseId` or `lecturerId`; also no `sortableFields()` override |
+None today (verified against the controllers on 2026-12-07): every endpoint has the filters its screen
+needs. Add a row here when a screen must filter on something the API cannot express.
 
 ## Open decisions
 

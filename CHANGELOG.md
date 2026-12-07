@@ -86,6 +86,20 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 - Docs: `/lecturers` implemented in the `specs/00` matrix, the module/test lists in `specs/30` and
   `specs/40`, and the `README.md` / `AGENTS.md` status. (`23ead3e`)
 
+- Backend: `/api/class-courses` now filters on `classAcademicYearId`, `courseId` and `lecturerId`
+  (shared `QueryParameters` plumbing) and allow-lists the dotted sort keys `course.name`,
+  `lecturer.lastName` and `classAcademicYear.studyYear`; `filtersAndSortsClassCoursesByYearCourseAndLecturer()`
+  covers filters, the dotted sorts and the rejection of a bare `lecturer` sort. (`d785610`)
+- Frontend: `/courses/offerings` - the class-course offerings screen (`course.name` /
+  `lecturer.lastName` / `classAcademicYear.studyYear` sort, class-year + course + lecturer facets),
+  on a sibling route behind the same `ModuleTabs` strip as `/courses`, which now takes `/courses`
+  out of partial status. (`d785610`)
+- Frontend: `SORT_PATTERN` accepts dotted sort keys, and `api/lookups.ts` supports composite labels
+  (a `label(fields)` callback) plus the `listCourseOptions` / `listLecturerOptions` /
+  `listClassYearOptions` loaders. (`d785610`)
+- Docs: the dotted-sort rule in `specs/10`, `specs/30` and `specs/31`, the `/courses` matrix row and
+  the filter tables in `specs/00` / `README.md`, and the `AGENTS.md` status. (`d785610`)
+
 ### Changed
 
 - Docs: `specs/` conventions now name this file as the single home for dated history.
