@@ -1,7 +1,11 @@
 package com.schoolmanagementsystem.repository;
 
 import com.schoolmanagementsystem.entity.StudentEnrollment;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.schoolmanagementsystem.enums.EnrollmentStatus;
 
-public interface StudentEnrollmentRepository extends JpaRepository<StudentEnrollment,Long> {
+public interface StudentEnrollmentRepository extends ActiveRepository<StudentEnrollment> {
+    boolean existsByStudentIdAndClassAcademicYearAcademicYearIdAndStatusAndActiveTrue(Long studentId, Long academicYearId, EnrollmentStatus status);
+    boolean existsByStudentIdAndClassAcademicYearAcademicYearIdAndStatusAndActiveTrueAndIdNot(Long studentId, Long academicYearId, EnrollmentStatus status, Long id);
+    boolean existsByStudentIdAndClassAcademicYearId(Long studentId, Long classAcademicYearId);
+    boolean existsByStudentIdAndClassAcademicYearIdAndStatusAndActiveTrue(Long studentId, Long classAcademicYearId, EnrollmentStatus status);
 }

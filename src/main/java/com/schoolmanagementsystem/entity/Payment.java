@@ -10,7 +10,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "payments")
+@Table(name = "payments", uniqueConstraints = @UniqueConstraint(name = "uk_payment_receipt", columnNames = "receipt_number"))
 @Getter
 @Setter
 @AllArgsConstructor
@@ -37,6 +37,7 @@ public class Payment extends BaseEntity {
     private String receiptNumber;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private PaymentStatus status;
 
 }

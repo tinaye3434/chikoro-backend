@@ -1,6 +1,7 @@
 package com.schoolmanagementsystem.entity;
 
 import com.schoolmanagementsystem.enums.InvoiceStatus;
+import com.schoolmanagementsystem.enums.CurrencyEnum;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -39,11 +40,19 @@ public class Invoice extends BaseEntity {
     @JoinColumn(name = "term_id", nullable = false)
     private Term term;
 
+    @Column(nullable = false)
     private BigDecimal totalAmount;
+    @Column(nullable = false)
     private BigDecimal amountPaid;
+    @Column(nullable = false)
     private BigDecimal balance;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private CurrencyEnum currency;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private InvoiceStatus status;
 
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)

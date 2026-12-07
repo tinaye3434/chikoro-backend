@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "class_courses")
+@Table(name = "class_courses", uniqueConstraints = @UniqueConstraint(name = "uk_class_year_course", columnNames = {"class_academic_year_id", "course_id"}))
 @Getter
 @Setter
 @AllArgsConstructor

@@ -5,15 +5,11 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "programmes")
+@Table(name = "programmes", uniqueConstraints = @UniqueConstraint(name = "uk_programme_code", columnNames = "code"))
 @Getter
 @Setter
 @AllArgsConstructor
@@ -35,13 +31,5 @@ public class Programme extends BaseEntity {
 
     @OneToMany(mappedBy = "programme")
     private List<SchoolClass> classes = new ArrayList<>();
-
-    @CreationTimestamp
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
-
-    @UpdateTimestamp
-    @Column(nullable = false)
-    private LocalDateTime updatedAt;
 
 }

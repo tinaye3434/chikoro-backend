@@ -1,7 +1,6 @@
 package com.schoolmanagementsystem.repository;
 
 import com.schoolmanagementsystem.entity.Lecturer;
-import org.springframework.data.jpa.repository.JpaRepository;
-
-public interface LecturerRepository extends JpaRepository<Lecturer,Long> {
+public interface LecturerRepository extends ActiveRepository<Lecturer> {
+    boolean existsByUserId(Long userId);
 }

@@ -1,7 +1,8 @@
 package com.schoolmanagementsystem.repository;
 
 import com.schoolmanagementsystem.entity.InvoiceItem;
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
 
-public interface InvoiceItemRepository extends JpaRepository<InvoiceItem,Long> {
+public interface InvoiceItemRepository extends ActiveRepository<InvoiceItem> {
+    List<InvoiceItem> findAllByInvoiceIdAndActiveTrue(Long invoiceId);
 }

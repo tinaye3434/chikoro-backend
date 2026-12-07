@@ -30,6 +30,7 @@ public class AttendanceRecord extends BaseEntity {
     @JoinColumn(name = "student_id", nullable = false)
     private Student student;
 
+    @Column(nullable = false)
     private Boolean status;
 
 }

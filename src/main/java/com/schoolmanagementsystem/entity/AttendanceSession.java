@@ -31,6 +31,7 @@ public class AttendanceSession extends BaseEntity {
     @JoinColumn(name = "term_id", nullable = false)
     private Term term;
 
+    @Column(nullable = false)
     private LocalDate sessionDate;
 
     @OneToMany(mappedBy = "attendanceSession")

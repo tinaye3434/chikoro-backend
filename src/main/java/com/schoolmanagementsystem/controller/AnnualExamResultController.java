@@ -1,43 +1,40 @@
 package com.schoolmanagementsystem.controller;
 
 import com.schoolmanagementsystem.dto.AnnualExamResultRequest;
+import com.schoolmanagementsystem.dto.ResourceResponse;
 import com.schoolmanagementsystem.entity.AnnualExamResult;
+import com.schoolmanagementsystem.enums.ResultStatus;
 import com.schoolmanagementsystem.service.AnnualExamResultService;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
+import java.util.Set;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/annual-exam-result")
-public class AnnualExamResultController {
+@RequestMapping("/api/annual-exam-results")
+public class AnnualExamResultController
+        extends BaseCrudController<AnnualExamResult, AnnualExamResultRequest, ResourceResponse> {
+    private final AnnualExamResultService resultService;
+    private record Filter(Long schoolId, Long studentId, Long classCourseId, ResultStatus status) {}
 
-    private final AnnualExamResultService annualExamResultService;
-
-    private AnnualExamResultController(AnnualExamResultService annualExamResultService) {
-        this.annualExamResultService = annualExamResultService;
+    public AnnualExamResultController(AnnualExamResultService resultService) {
+        super(resultService);
+        this.resultService = resultService;
     }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public AnnualExamResult create(AnnualExamResultRequest request){
-        return annualExamResultService.create(request);
+    @Override protected ResourceResponse createResource(AnnualExamResultRequest request) { return resultService.create(request); }
+    @Override protected ResourceResponse updateResource(Long id, AnnualExamResultRequest request) { return resultService.update(id, request); }
+    @Override protected Specification<AnnualExamResult> specification(QueryParameters parameters) {
+        Filter filter = new Filter(
+                parameters.schoolId(),
+                parameters.studentId(),
+                parameters.classCourseId(),
+                parseEnum(parameters.status(), ResultStatus.class));
+        return Specifications.all(
+                Specifications.equal("student.school.id", filter.schoolId()),
+                Specifications.equal("student.id", filter.studentId()),
+                Specifications.equal("classCourse.id", filter.classCourseId()),
+                Specifications.equal("status", filter.status()));
     }
-
-    @PutMapping("{id}")
-    public AnnualExamResult update(@PathVariable Long id, @Valid @RequestBody AnnualExamResultRequest request){
-        return annualExamResultService.update(id, request);
-    }
-
-    @GetMapping
-    public List<AnnualExamResult> fetchAll(){
-        return annualExamResultService.getAllResults();
-    }
-
-    @GetMapping("/{id}")
-    public AnnualExamResult fetchById(@PathVariable Long id){
-        return annualExamResultService.getById(id);
-    }
+    @Override protected Set<String> sortableFields() { return sortableFields("mark", "maxMark", "status"); }
 }

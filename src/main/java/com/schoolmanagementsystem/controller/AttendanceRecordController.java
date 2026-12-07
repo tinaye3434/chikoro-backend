@@ -1,50 +1,39 @@
 package com.schoolmanagementsystem.controller;
 
 import com.schoolmanagementsystem.dto.AttendanceRecordRequest;
+import com.schoolmanagementsystem.dto.ResourceResponse;
 import com.schoolmanagementsystem.entity.AttendanceRecord;
 import com.schoolmanagementsystem.service.AttendanceRecordService;
-import jakarta.validation.Valid;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
+import java.util.Set;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/attendance-record")
-public class AttendanceRecordController {
+@RequestMapping("/api/attendance-records")
+public class AttendanceRecordController
+        extends BaseCrudController<AttendanceRecord, AttendanceRecordRequest, ResourceResponse> {
+    private final AttendanceRecordService recordService;
+    private record Filter(Long schoolId, Long studentId, Long sessionId, Boolean present) {}
 
-    private final AttendanceRecordService attendanceRecordService;
-
-    private AttendanceRecordController(AttendanceRecordService attendanceRecordService) {
-        this.attendanceRecordService = attendanceRecordService;
+    public AttendanceRecordController(AttendanceRecordService recordService) {
+        super(recordService);
+        this.recordService = recordService;
     }
 
-    @PostMapping
-    public AttendanceRecord save(@Valid @RequestBody AttendanceRecordRequest request) {
-        return attendanceRecordService.save(request);
+    @Override protected ResourceResponse createResource(AttendanceRecordRequest request) { return recordService.create(request); }
+    @Override protected ResourceResponse updateResource(Long id, AttendanceRecordRequest request) { return recordService.update(id, request); }
+    @Override protected Specification<AttendanceRecord> specification(QueryParameters parameters) {
+        Filter filter = new Filter(
+                parameters.schoolId(),
+                parameters.studentId(),
+                parameters.attendanceSessionId(),
+                parseBoolean(parameters.status()));
+        return Specifications.all(
+                Specifications.equal("student.school.id", filter.schoolId()),
+                Specifications.equal("student.id", filter.studentId()),
+                Specifications.equal("attendanceSession.id", filter.sessionId()),
+                Specifications.equal("status", filter.present()));
     }
-
-    @GetMapping
-    public List<AttendanceRecord> findAll() {
-        return attendanceRecordService.getAll();
-    }
-
-    @GetMapping("/{studentId}")
-    public List<AttendanceRecord> findAttendanceRecordByStudentId(@PathVariable Long studentId) {
-        return attendanceRecordService.getAttendanceRecordByStudentId(studentId);
-    }
-
-    @GetMapping("/{attendanceSessionId}")
-    public List<AttendanceRecord> findAttendanceRecordByAttendanceSessionId(@PathVariable Long attendanceSessionId) {
-        return attendanceRecordService.getAttendanceRecordByAttendanceSession(attendanceSessionId);
-    }
-
-    @GetMapping("/{id}")
-    public AttendanceRecord getAttendanceRecordById(@PathVariable Long id) {
-        return attendanceRecordService.getAttendanceRecordById(id);
-    }
-
-    @PutMapping("/{id}")
-    public AttendanceRecord updateAttendanceRecord(@PathVariable Long id, AttendanceRecordRequest request) {
-        return attendanceRecordService.updateAttendanceRecord(id, request);
-    }
+    @Override protected Set<String> sortableFields() { return sortableFields("status"); }
 }

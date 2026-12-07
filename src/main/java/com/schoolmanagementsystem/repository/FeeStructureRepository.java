@@ -1,7 +1,6 @@
 package com.schoolmanagementsystem.repository;
 
 import com.schoolmanagementsystem.entity.FeeStructure;
-import org.springframework.data.jpa.repository.JpaRepository;
-
-public interface FeeStructureRepository extends JpaRepository<FeeStructure,Long> {
+public interface FeeStructureRepository extends ActiveRepository<FeeStructure> {
+    boolean existsBySchoolIdAndFeeTypeIdAndCurrency(Long schoolId, Long feeTypeId, com.schoolmanagementsystem.enums.CurrencyEnum currency);
 }

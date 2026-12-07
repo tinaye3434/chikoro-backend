@@ -1,58 +1,87 @@
 package com.schoolmanagementsystem.service;
 
 import com.schoolmanagementsystem.dto.AttendanceRecordRequest;
+import com.schoolmanagementsystem.dto.EntityMapper;
+import com.schoolmanagementsystem.dto.ResourceResponse;
 import com.schoolmanagementsystem.entity.AttendanceRecord;
+import com.schoolmanagementsystem.entity.AttendanceSession;
+import com.schoolmanagementsystem.entity.Student;
+import com.schoolmanagementsystem.enums.EnrollmentStatus;
+import com.schoolmanagementsystem.exception.BusinessValidationException;
+import com.schoolmanagementsystem.exception.ConflictException;
 import com.schoolmanagementsystem.repository.AttendanceRecordRepository;
-import lombok.Getter;
-import lombok.Setter;
+import com.schoolmanagementsystem.repository.AttendanceSessionRepository;
+import com.schoolmanagementsystem.repository.StudentEnrollmentRepository;
+import com.schoolmanagementsystem.repository.StudentRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import static com.schoolmanagementsystem.service.DomainSupport.require;
 
 @Service
-@Setter
-@Getter
-public class AttendanceRecordService {
+public class AttendanceRecordService
+        extends BaseCrudService<AttendanceRecord, ResourceResponse> {
+    private final AttendanceRecordRepository recordRepository;
+    private final AttendanceSessionRepository sessionRepository;
+    private final StudentRepository studentRepository;
+    private final StudentEnrollmentRepository enrollmentRepository;
 
-    private AttendanceRecordRepository attendanceRecordRepository;
-
-    private AttendanceRecordService (AttendanceRecordRepository attendanceRecordRepository) {
-        this.attendanceRecordRepository = attendanceRecordRepository;
+    public AttendanceRecordService(
+            AttendanceRecordRepository recordRepository,
+            AttendanceSessionRepository sessionRepository,
+            StudentRepository studentRepository,
+            StudentEnrollmentRepository enrollmentRepository) {
+        super(recordRepository, "Attendance record");
+        this.recordRepository = recordRepository;
+        this.sessionRepository = sessionRepository;
+        this.studentRepository = studentRepository;
+        this.enrollmentRepository = enrollmentRepository;
     }
 
-    public AttendanceRecord save(AttendanceRecordRequest request) {
-        AttendanceRecord attendanceRecord = new AttendanceRecord();
-        attendanceRecord.setAttendanceSession(request.getAttendanceSession());
-        attendanceRecord.setStudent(request.getStudent());
-        attendanceRecord.setStatus(request.getStatus());
-        return attendanceRecordRepository.save(attendanceRecord);
+    @Transactional
+    public ResourceResponse create(AttendanceRecordRequest request) {
+        ensureRecordAvailable(request.attendanceSessionId(), request.studentId(), null);
+        return save(new AttendanceRecord(), request);
     }
 
-    public List<AttendanceRecord> getAttendanceRecordByStudentId(Long studentId) {
-        return attendanceRecordRepository.findAllByStudentId(studentId);
+    @Transactional
+    public ResourceResponse update(Long id, AttendanceRecordRequest request) {
+        AttendanceRecord record = requireActive(id);
+        ensureRecordAvailable(request.attendanceSessionId(), request.studentId(), record);
+        return save(record, request);
     }
 
-    public List<AttendanceRecord> getAttendanceRecordByAttendanceSession(Long attendanceSession) {
-        return attendanceRecordRepository.findAllByAttendanceSessionId();
+    private void ensureRecordAvailable(
+            Long sessionId, Long studentId, AttendanceRecord current) {
+        boolean changed = current == null
+                || !current.getAttendanceSession().getId().equals(sessionId)
+                || !current.getStudent().getId().equals(studentId);
+        if (changed && recordRepository.existsByAttendanceSessionIdAndStudentId(
+                sessionId, studentId)) {
+            throw new ConflictException("Attendance already recorded for student and session");
+        }
     }
 
-    public AttendanceRecord getAttendanceRecordById(Long attendanceRecordId) {
-        return attendanceRecordRepository.findById(attendanceRecordId).orElse(null);
+    private ResourceResponse save(AttendanceRecord record, AttendanceRecordRequest request) {
+        AttendanceSession session = require(
+                sessionRepository, request.attendanceSessionId(), "Attendance session");
+        Student student = require(studentRepository, request.studentId(), "Student");
+        Long classYearId = session.getClassCourse().getClassAcademicYear().getId();
+        boolean enrolled = enrollmentRepository
+                .existsByStudentIdAndClassAcademicYearIdAndStatusAndActiveTrue(
+                        student.getId(), classYearId, EnrollmentStatus.ENROLLED);
+        if (!enrolled) {
+            throw new BusinessValidationException(
+                    "Student is not actively enrolled in this session's class");
+        }
+        record.setAttendanceSession(session);
+        record.setStudent(student);
+        record.setStatus(request.status());
+        return toResponse(recordRepository.save(record));
     }
 
-    public List<AttendanceRecord> getAll() {
-        return attendanceRecordRepository.findAll();
+    @Override
+    protected ResourceResponse toResponse(AttendanceRecord record) {
+        return EntityMapper.map(record);
     }
-
-    public AttendanceRecord updateAttendanceRecord(Long id, AttendanceRecordRequest request) {
-        AttendanceRecord attendanceRecord = attendanceRecordRepository.findById(id).orElseThrow(
-                ()-> new RuntimeException("Record not found")
-        );
-        attendanceRecord.setAttendanceSession(request.getAttendanceSession());
-        attendanceRecord.setStudent(request.getStudent());
-        attendanceRecord.setStatus(request.getStatus());
-        return attendanceRecordRepository.save(attendanceRecord);
-
-    }
-
 }

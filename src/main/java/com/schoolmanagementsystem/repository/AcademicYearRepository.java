@@ -1,7 +1,9 @@
 package com.schoolmanagementsystem.repository;
 
 import com.schoolmanagementsystem.entity.AcademicYear;
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Optional;
 
-public interface AcademicYearRepository extends JpaRepository<AcademicYear, Long> {
+public interface AcademicYearRepository extends ActiveRepository<AcademicYear> {
+    boolean existsBySchoolIdAndNameIgnoreCase(Long schoolId, String name);
+    Optional<AcademicYear> findByIdAndActiveTrue(Long id);
 }

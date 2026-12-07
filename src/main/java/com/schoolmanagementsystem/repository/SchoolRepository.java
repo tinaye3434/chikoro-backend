@@ -1,7 +1,5 @@
 package com.schoolmanagementsystem.repository;
 
 import com.schoolmanagementsystem.entity.School;
-import org.springframework.data.jpa.repository.JpaRepository;
-
-public interface SchoolRepository extends JpaRepository<School,Long> {
+public interface SchoolRepository extends ActiveRepository<School> {
 }

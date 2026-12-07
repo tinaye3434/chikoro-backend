@@ -31,11 +31,13 @@ public class StudentEnrollment extends BaseEntity {
     private Student student;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "class_acedemic_year_id", nullable = false)
+    @JoinColumn(name = "class_academic_year_id", nullable = false)
     private ClassAcademicYear classAcademicYear;
 
+    @Column(nullable = false)
     private LocalDate enrollmentDate;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private EnrollmentStatus status;
 }

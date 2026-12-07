@@ -1,22 +1,11 @@
 package com.schoolmanagementsystem.dto;
 
-import com.schoolmanagementsystem.entity.ClassCourse;
-import com.schoolmanagementsystem.entity.Student;
-import lombok.Getter;
-import lombok.Setter;
-
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
-@Setter
-@Getter
-public class AnnualExamResultRequest {
-
-    private Student student;
-
-    private ClassCourse classCourse;
-
-    private BigDecimal mark;
-
-    private BigDecimal maxMark;
-
-}
+public record AnnualExamResultRequest(
+        @NotNull Long studentId,
+        @NotNull Long classCourseId,
+        @NotNull @DecimalMin("0") BigDecimal mark,
+        @NotNull @DecimalMin(value = "0", inclusive = false) BigDecimal maxMark) {}

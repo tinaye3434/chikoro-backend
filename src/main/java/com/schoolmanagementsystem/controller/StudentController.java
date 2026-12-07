@@ -1,43 +1,33 @@
 package com.schoolmanagementsystem.controller;
 
+import com.schoolmanagementsystem.dto.ResourceResponse;
 import com.schoolmanagementsystem.dto.StudentRequest;
 import com.schoolmanagementsystem.entity.Student;
 import com.schoolmanagementsystem.service.StudentService;
-import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
+import java.util.Set;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/students")
-public class StudentController {
-
+public class StudentController
+        extends BaseCrudController<Student, StudentRequest, ResourceResponse> {
     private final StudentService studentService;
+    private record Filter(Long schoolId, Long studentId) {}
 
     public StudentController(StudentService studentService) {
+        super(studentService);
         this.studentService = studentService;
     }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public Student createStudent(@Valid @RequestBody StudentRequest request) {
-        return studentService.createStudent(request);
+    @Override protected ResourceResponse createResource(StudentRequest request) { return studentService.create(request); }
+    @Override protected ResourceResponse updateResource(Long id, StudentRequest request) { return studentService.update(id, request); }
+    @Override protected Specification<Student> specification(QueryParameters parameters) {
+        Filter filter = new Filter(parameters.schoolId(), parameters.studentId());
+        return Specifications.all(
+                Specifications.equal("school.id", filter.schoolId()),
+                Specifications.equal("id", filter.studentId()));
     }
-
-    @GetMapping
-    public List<Student> getAllStudents() {
-        return studentService.getAllStudents();
-    }
-
-    @PutMapping("/{id}")
-    public Student updateStudent(@PathVariable Long id, @Valid @RequestBody StudentRequest request) {
-        return studentService.updateStudent(id, request);
-    }
-
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteStudent(@PathVariable Long id) {
-        studentService.deleteStudentById(id);
-    }
+    @Override protected Set<String> sortableFields() { return sortableFields("firstName", "surname", "email", "studentNumber"); }
 }

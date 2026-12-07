@@ -1,61 +1,91 @@
 package com.schoolmanagementsystem.service;
 
+import com.schoolmanagementsystem.dto.EntityMapper;
+import com.schoolmanagementsystem.dto.ResourceResponse;
 import com.schoolmanagementsystem.dto.StudentRequest;
 import com.schoolmanagementsystem.entity.Student;
+import com.schoolmanagementsystem.exception.ConflictException;
+import com.schoolmanagementsystem.repository.SchoolRepository;
 import com.schoolmanagementsystem.repository.StudentRepository;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
+import com.schoolmanagementsystem.repository.UserRepository;
 import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import static com.schoolmanagementsystem.service.DomainSupport.normalizedEmail;
+import static com.schoolmanagementsystem.service.DomainSupport.normalizedText;
+import static com.schoolmanagementsystem.service.DomainSupport.require;
 
 @Service
-public class StudentService {
-
+public class StudentService extends BaseCrudService<Student, ResourceResponse> {
     private final StudentRepository studentRepository;
+    private final UserRepository userRepository;
+    private final SchoolRepository schoolRepository;
 
-    public StudentService(StudentRepository studentRepository) {
+    public StudentService(
+            StudentRepository studentRepository,
+            UserRepository userRepository,
+            SchoolRepository schoolRepository) {
+        super(studentRepository, "Student");
         this.studentRepository = studentRepository;
+        this.userRepository = userRepository;
+        this.schoolRepository = schoolRepository;
     }
 
-    public Student createStudent(StudentRequest request) {
+    @Transactional
+    public ResourceResponse create(StudentRequest request) {
+        String email = normalizedEmail(request.email());
+        ensureEmailAvailable(email, null);
+        ensureUserAvailable(request.userId(), null);
         Student student = new Student();
-        student.setFirstName(request.getFirstName());
-        student.setSurname(request.getSurname());
-        student.setAddress(request.getAddress());
-        student.setPhoneNumber(request.getPhoneNumber());
-        student.setEmail(request.getEmail());
         student.setStudentNumber(generateStudentNumber());
-        return studentRepository.save(student);
+        return save(student, request, email);
     }
 
-    public List<Student> getAllStudents() {
-        return studentRepository.findAll();
+    @Transactional
+    public ResourceResponse update(Long id, StudentRequest request) {
+        Student student = requireActive(id);
+        String email = normalizedEmail(request.email());
+        ensureEmailAvailable(email, student);
+        ensureUserAvailable(request.userId(), student);
+        return save(student, request, email);
     }
 
-    public Student getStudentById(Long studentId) {
-        return studentRepository.findById(studentId)
-                .orElseThrow(() ->
-                        new RuntimeException("Student not found"));
+    private void ensureEmailAvailable(String email, Student current) {
+        if ((current == null || !current.getEmail().equalsIgnoreCase(email))
+                && studentRepository.existsByEmailIgnoreCase(email)) {
+            throw new ConflictException("Student email already exists");
+        }
     }
 
-    public Student updateStudent(Long studentId, StudentRequest request) {
-        Student student = getStudentById(studentId);
-
-        student.setFirstName(request.getFirstName());
-        student.setSurname(request.getSurname());
-        student.setAddress(request.getAddress());
-        student.setPhoneNumber(request.getPhoneNumber());
-        student.setEmail(request.getEmail());
-
-        return studentRepository.save(student);
+    private void ensureUserAvailable(Long userId, Student current) {
+        if ((current == null || !current.getUser().getId().equals(userId))
+                && studentRepository.existsByUserId(userId)) {
+            throw new ConflictException("User already belongs to a student");
+        }
     }
 
-    public void deleteStudentById(Long studentId) {
-        Student student = getStudentById(studentId);
-        studentRepository.delete(student);
+    private ResourceResponse save(Student student, StudentRequest request, String email) {
+        student.setFirstName(normalizedText(request.firstName()));
+        student.setSurname(normalizedText(request.surname()));
+        student.setEmail(email);
+        student.setAddress(request.address());
+        student.setPhoneNumber(request.phoneNumber());
+        student.setSchool(require(schoolRepository, request.schoolId(), "School"));
+        student.setUser(require(userRepository, request.userId(), "User"));
+        return toResponse(studentRepository.save(student));
     }
 
     private String generateStudentNumber() {
-        return "STU" + System.currentTimeMillis();
+        String number;
+        do {
+            number = "STU-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        } while (studentRepository.existsByStudentNumber(number));
+        return number;
+    }
+
+    @Override
+    protected ResourceResponse toResponse(Student student) {
+        return EntityMapper.map(student);
     }
 }

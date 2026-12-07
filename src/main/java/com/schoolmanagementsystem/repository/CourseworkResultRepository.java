@@ -1,7 +1,6 @@
 package com.schoolmanagementsystem.repository;
 
 import com.schoolmanagementsystem.entity.CourseworkResult;
-import org.springframework.data.jpa.repository.JpaRepository;
-
-public interface CourseworkResultRepository extends JpaRepository<CourseworkResult,Long> {
+public interface CourseworkResultRepository extends ActiveRepository<CourseworkResult> {
+    boolean existsByStudentIdAndClassCourseIdAndTermId(Long studentId, Long classCourseId, Long termId);
 }

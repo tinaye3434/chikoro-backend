@@ -1,22 +1,14 @@
 package com.schoolmanagementsystem.dto;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.Getter;
-import lombok.Setter;
 
-@Getter
-@Setter
-public class StudentRequest {
-
-    @NotNull(message = "Firstname is required")
-    private String firstName;
-
-    @NotNull(message = "Surname is required")
-    private String surname;
-
-    @NotNull(message = "Email is required")
-    private String email;
-
-    private String address;
-    private String phoneNumber;
-}
+public record StudentRequest(
+        @NotBlank String firstName,
+        @NotBlank String surname,
+        @Email @NotBlank String email,
+        String address,
+        String phoneNumber,
+        @NotNull Long schoolId,
+        @NotNull Long userId) {}

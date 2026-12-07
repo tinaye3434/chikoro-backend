@@ -1,21 +1,8 @@
 package com.schoolmanagementsystem.dto;
 
-import com.schoolmanagementsystem.entity.AttendanceSession;
-import com.schoolmanagementsystem.entity.Student;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import lombok.Getter;
-import lombok.Setter;
+import jakarta.validation.constraints.NotNull;
 
-@Setter
-@Getter
-public class AttendanceRecordRequest {
-
-    private AttendanceSession attendanceSession;
-
-    private Student student;
-
-    private Boolean status;
-
-}
+public record AttendanceRecordRequest(
+        @NotNull Long attendanceSessionId,
+        @NotNull Long studentId,
+        @NotNull Boolean status) {}

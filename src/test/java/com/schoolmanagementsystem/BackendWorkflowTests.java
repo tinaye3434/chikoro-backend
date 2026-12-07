@@ -1,0 +1,291 @@
+package com.schoolmanagementsystem;
+
+import com.schoolmanagementsystem.dto.*;
+import com.schoolmanagementsystem.entity.User;
+import com.schoolmanagementsystem.enums.*;
+import com.schoolmanagementsystem.exception.BusinessValidationException;
+import com.schoolmanagementsystem.exception.ConflictException;
+import com.schoolmanagementsystem.exception.NotFoundException;
+import com.schoolmanagementsystem.repository.UserRepository;
+import com.schoolmanagementsystem.service.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+class BackendWorkflowTests {
+    @Autowired SchoolService schools;
+    @Autowired RoleService roles;
+    @Autowired UserService users;
+    @Autowired AcademicYearService years;
+    @Autowired TermService terms;
+    @Autowired ProgrammeService programmes;
+    @Autowired CourseService courses;
+    @Autowired SchoolClassService classes;
+    @Autowired ClassAcademicYearService classYears;
+    @Autowired LecturerService lecturers;
+    @Autowired StudentService students;
+    @Autowired StudentEnrollmentService enrollments;
+    @Autowired ClassCourseService classCourses;
+    @Autowired AttendanceSessionService sessions;
+    @Autowired AttendanceRecordService attendance;
+    @Autowired CourseworkResultService coursework;
+    @Autowired FeeTypeService feeTypes;
+    @Autowired InvoiceService invoices;
+    @Autowired PaymentService payments;
+    @Autowired UserRepository userRepository;
+    @Autowired WebApplicationContext webContext;
+    @Autowired RequestMappingHandlerMapping mappings;
+    @Autowired JdbcTemplate jdbcTemplate;
+
+    record Fixture(Long schoolId, Long studentId, Long termId, Long classCourseId, Long sessionId) {}
+
+    private Fixture fixture(String suffix) {
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "School " + suffix, "school" + suffix + "@example.com", null, null, StatusEnum.ACTIVE));
+        ResourceResponse role = roles.create(new RoleRequest("ROLE_" + suffix));
+        ResourceResponse studentUser = users.create(
+                new UserRequest("student_" + suffix, "password1", role.id()));
+        ResourceResponse lecturerUser = users.create(
+                new UserRequest("lecturer_" + suffix, "password1", role.id()));
+        ResourceResponse student = students.create(new StudentRequest(
+                "Jane", "Doe", "student" + suffix + "@example.com", null, null,
+                school.id(), studentUser.id()));
+        ResourceResponse year = years.create(new AcademicYearRequest(
+                "2026-" + suffix, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+        ResourceResponse term = terms.create(new TermRequest(
+                "Term 1", 1, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 4, 30), year.id()));
+        ResourceResponse programme = programmes.create(
+                new ProgrammeRequest("P" + suffix, "Programme " + suffix, 3));
+        ResourceResponse course = courses.create(new CourseRequest("C" + suffix, "Course " + suffix));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
+                "Class " + suffix, school.id(), programme.id(), year.id(), year.id()));
+        ResourceResponse classYear = classYears.create(
+                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+        ResourceResponse lecturer = lecturers.create(new LecturerRequest(
+                "John", "Smith", 'M', "lecturer" + suffix + "@example.com", null,
+                lecturerUser.id(), school.id()));
+        enrollments.create(new StudentEnrollmentRequest(
+                student.id(), classYear.id(), LocalDate.of(2026, 1, 2), null));
+        ResourceResponse classCourse = classCourses.create(
+                new ClassCourseRequest(classYear.id(), course.id(), lecturer.id()));
+        ResourceResponse session = sessions.create(new AttendanceSessionRequest(
+                classCourse.id(), term.id(), LocalDate.of(2026, 2, 1)));
+        return new Fixture(school.id(), student.id(), term.id(), classCourse.id(), session.id());
+    }
+
+    @Test
+    void flywayCreatesSchemaThatHibernateValidates() {
+        Integer migrations = jdbcTemplate.queryForObject(
+                "select count(*) from flyway_schema_history where success = true", Integer.class);
+        assertNotNull(migrations);
+        assertTrue(migrations >= 1);
+        assertNotNull(jdbcTemplate.queryForObject("select count(*) from invoices", Integer.class));
+    }
+
+    @Test
+    @Transactional
+    void enforcesAcademicAttendanceAndResultRules() {
+        Fixture fixture = fixture("A");
+        ResourceResponse record = attendance.create(new AttendanceRecordRequest(
+                fixture.sessionId(), fixture.studentId(), true));
+        assertEquals(true, record.fields().get("present"));
+        assertThrows(ConflictException.class, () -> attendance.create(
+                new AttendanceRecordRequest(fixture.sessionId(), fixture.studentId(), false)));
+
+        ResourceResponse pass = coursework.create(new CourseworkResultRequest(
+                fixture.studentId(), fixture.classCourseId(), fixture.termId(),
+                new BigDecimal("50"), new BigDecimal("100")));
+        assertEquals(ResultStatus.PASS, pass.fields().get("status"));
+        assertThrows(BusinessValidationException.class, () -> coursework.update(
+                pass.id(), new CourseworkResultRequest(
+                        fixture.studentId(), fixture.classCourseId(), fixture.termId(),
+                        new BigDecimal("101"), new BigDecimal("100"))));
+        assertThrows(BusinessValidationException.class, () -> years.create(
+                new AcademicYearRequest(
+                        "Bad", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 1), fixture.schoolId())));
+    }
+
+    @Test
+    void recalculatesInvoicesWhenPaymentsChangeOrMove() {
+        Fixture first = fixture("B1");
+        Fixture second = fixture("B2");
+        ResourceResponse type = feeTypes.create(new FeeTypeRequest("TUITION_B", "Tuition"));
+        InvoiceResponse firstInvoice = createInvoice(first, type.id(), "100", CurrencyEnum.USD);
+        InvoiceResponse secondInvoice = createInvoice(second, type.id(), "100", CurrencyEnum.USD);
+
+        ResourceResponse payment = payments.create(new PaymentRequest(
+                firstInvoice.id(), new BigDecimal("40"), null, PaymentStatus.COMPLETED));
+        assertEquals(new BigDecimal("40.00"), invoices.get(firstInvoice.id()).amountPaid());
+
+        payments.update(payment.id(), new PaymentRequest(
+                secondInvoice.id(), new BigDecimal("100"),
+                (String) payment.fields().get("receiptNumber"), PaymentStatus.COMPLETED));
+        assertEquals(BigDecimal.ZERO.setScale(2), invoices.get(firstInvoice.id()).amountPaid());
+        assertEquals(InvoiceStatus.PAID, invoices.get(secondInvoice.id()).status());
+
+        payments.delete(payment.id());
+        assertEquals(InvoiceStatus.UNPAID, invoices.get(secondInvoice.id()).status());
+        assertThrows(NotFoundException.class, () -> payments.get(payment.id()));
+    }
+
+    @Test
+    void excludesPendingPaymentsAndProtectsPaidInvoiceCurrency() {
+        Fixture fixture = fixture("C");
+        ResourceResponse type = feeTypes.create(new FeeTypeRequest("TUITION_C", "Tuition"));
+        InvoiceResponse invoice = createInvoice(fixture, type.id(), "100", CurrencyEnum.USD);
+
+        payments.create(new PaymentRequest(
+                invoice.id(), new BigDecimal("90"), null, PaymentStatus.PENDING));
+        assertEquals(BigDecimal.ZERO.setScale(2), invoices.get(invoice.id()).amountPaid());
+
+        payments.create(new PaymentRequest(
+                invoice.id(), new BigDecimal("20"), null, PaymentStatus.COMPLETED));
+        assertThrows(BusinessValidationException.class, () -> invoices.update(
+                invoice.id(), new InvoiceRequest(
+                        fixture.studentId(), fixture.termId(), CurrencyEnum.ZAR,
+                        List.of(new InvoiceItemRequest(type.id(), new BigDecimal("100"))))));
+    }
+
+    @Test
+    void serializesConcurrentCompletedPayments() throws Exception {
+        Fixture fixture = fixture("LOCK");
+        ResourceResponse type = feeTypes.create(new FeeTypeRequest("LOCK_FEE", "Lock fee"));
+        InvoiceResponse invoice = createInvoice(fixture, type.id(), "100", CurrencyEnum.USD);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            Future<Boolean> first = executor.submit(() -> attemptPayment(invoice.id(), "LOCK-1", start));
+            Future<Boolean> second = executor.submit(() -> attemptPayment(invoice.id(), "LOCK-2", start));
+            start.countDown();
+            assertEquals(1, (first.get() ? 1 : 0) + (second.get() ? 1 : 0));
+        }
+
+        assertEquals(new BigDecimal("60.00"), invoices.get(invoice.id()).amountPaid());
+        assertEquals(InvoiceStatus.PARTIALLY_PAID, invoices.get(invoice.id()).status());
+    }
+
+    private boolean attemptPayment(Long invoiceId, String receipt, CountDownLatch start)
+            throws InterruptedException {
+        start.await();
+        try {
+            payments.create(new PaymentRequest(
+                    invoiceId, new BigDecimal("60"), receipt, PaymentStatus.COMPLETED));
+            return true;
+        } catch (BusinessValidationException expected) {
+            return false;
+        }
+    }
+
+    @Test
+    @Transactional
+    void normalizesUniqueValuesHashesPasswordsAndSoftDeletes() {
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Soft Delete School", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse role = roles.create(new RoleRequest(" ADMIN_SOFT "));
+        ResourceResponse user = users.create(new UserRequest(" admin_soft ", "password1", role.id()));
+        User storedUser = userRepository.findById(user.id()).orElseThrow();
+        assertEquals("admin_soft", storedUser.getUsername());
+        assertNotEquals("password1", storedUser.getPassword());
+        assertTrue(storedUser.getPassword().startsWith("$2"));
+
+        courses.create(new CourseRequest(" code-1 ", "Course"));
+        assertThrows(ConflictException.class,
+                () -> courses.create(new CourseRequest("CODE-1", "Duplicate")));
+
+        schools.delete(school.id());
+        assertThrows(NotFoundException.class, () -> schools.get(school.id()));
+    }
+
+    @Test
+    void exposesAllRoutesAndStableValidationContracts() throws Exception {
+        Set<String> patterns = mappings.getHandlerMethods().keySet().stream()
+                .flatMap(info -> info.getPatternValues().stream())
+                .collect(Collectors.toSet());
+        for (String route : List.of(
+                "/api/schools", "/api/roles", "/api/users", "/api/academic-years",
+                "/api/terms", "/api/programmes", "/api/courses", "/api/school-classes",
+                "/api/class-academic-years", "/api/lecturers", "/api/students",
+                "/api/student-enrollments", "/api/class-courses", "/api/attendance-sessions",
+                "/api/attendance-records", "/api/coursework-results", "/api/annual-exam-results",
+                "/api/fee-types", "/api/fee-structures", "/api/invoices", "/api/payments")) {
+            assertTrue(patterns.contains(route), "Missing route " + route);
+            assertCrudRoute(route);
+        }
+
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
+        mvc.perform(post("/api/schools")
+                        .contentType("application/json")
+                        .content("{\"name\":\"HTTP School\",\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.resource").value("school"))
+                .andExpect(jsonPath("$.fields.name").value("HTTP School"))
+                .andExpect(jsonPath("$.audit.active").value(true));
+        mvc.perform(post("/api/schools")
+                        .contentType("application/json")
+                        .content("{\"name\":\"\",\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message.name").exists());
+        mvc.perform(get("/api/schools").param("sort", "password,asc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+        mvc.perform(get("/api/student-enrollments").param("status", "unknown"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        Fixture fixture = fixture("FILTER");
+        mvc.perform(get("/api/students")
+                        .param("schoolId", fixture.schoolId().toString())
+                        .param("sort", "studentNumber,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(fixture.studentId()));
+    }
+
+    private void assertCrudRoute(String route) {
+        assertMapping(route, RequestMethod.GET);
+        assertMapping(route, RequestMethod.POST);
+        assertMapping(route + "/{id}", RequestMethod.GET);
+        assertMapping(route + "/{id}", RequestMethod.PUT);
+        assertMapping(route + "/{id}", RequestMethod.DELETE);
+    }
+
+    private void assertMapping(String pattern, RequestMethod method) {
+        boolean present = mappings.getHandlerMethods().keySet().stream()
+                .anyMatch(info -> info.getPatternValues().contains(pattern)
+                        && info.getMethodsCondition().getMethods().contains(method));
+        assertTrue(present, "Missing " + method + " mapping for " + pattern);
+    }
+
+    private InvoiceResponse createInvoice(
+            Fixture fixture, Long feeTypeId, String amount, CurrencyEnum currency) {
+        return invoices.create(new InvoiceRequest(
+                fixture.studentId(), fixture.termId(), currency,
+                List.of(new InvoiceItemRequest(feeTypeId, new BigDecimal(amount)))));
+    }
+}
