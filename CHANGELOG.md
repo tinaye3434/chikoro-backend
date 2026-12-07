@@ -35,6 +35,17 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   data-table components, and `components/crud/` (`PageHeading`, `ListError`/`ListSkeleton`/`ListEmpty`,
   `RecordDetailsDialog`, `DeleteRecordDialog`, `useSaveMutation`, `useDeleteMutation`). (`71f61db`)
 - Frontend: `api/lookups.ts` with the shared `listSchools`/`listUsers` option loaders. (`71f61db`)
+- Frontend: `/programmes` module on the shared table stack - URL-driven paging and
+  `code`/`name`/`durationYears` sort over `/api/programmes`, a numeric duration field whose zod schema
+  mirrors `@Min(1)` only, CRUD through the CRUD shell, and the `409` "Programme code already exists"
+  rendered as the form's root error (the body carries no `fieldErrors`). (`84542a2`)
+- Frontend: `/courses` module - `/api/courses` only (`code`/`name` catalogue, `code`/`name` sort,
+  same root-error path for "Course code already exists"); `/api/class-courses` stays deferred until
+  `/classes` ships. (`84542a2`)
+- Docs: `/programmes` implemented and `/courses` partial in the `specs/00` matrix, the four-module
+  reference hierarchy, root-error path and no-`getX` rule in `specs/30`, the per-module
+  `search.test.ts` list in `specs/40`, the playbook's duplicate-error step, and the `AGENTS.md` /
+  `README.md` status. (`84542a2`)
 
 ### Changed
 
