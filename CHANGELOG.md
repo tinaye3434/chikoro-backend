@@ -142,3 +142,11 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   (no bulk endpoints exist) and the duplicated option loaders in `api/students.ts`. (`71f61db`)
 - Frontend: inherited `frontend/CHANGELOG.md` - the template's own release notes, not this
   project's history. Its MIT licence notice stays in `frontend/LICENSE`.
+
+### Fixed
+
+- Frontend: `/` no longer crashes with "useSidebar must be used within a SidebarProvider" - the
+  launcher rendered `ConfigDrawer`, whose Layout section drives the sidebar. `ConfigDrawer` now takes
+  `withSidebar` (default `true`) and drops its Layout section and sidebar reset when it is false;
+  `LauncherLayout` renders `<ConfigDrawer withSidebar={false} />`. Covered by two browser cases in
+  `config-drawer.test.tsx`. (`7a1ebdd`)
