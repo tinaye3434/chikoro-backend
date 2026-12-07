@@ -296,6 +296,43 @@ class BackendWorkflowTests {
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 
+    @Test
+    void filtersClassAcademicYearsByClassAndYear() throws Exception {
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "CAY School", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse programme =
+                programmes.create(new ProgrammeRequest("CAY", "Programme CAY", 3));
+        ResourceResponse year = years.create(new AcademicYearRequest(
+                "2026-CAY", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+        ResourceResponse nextYear = years.create(new AcademicYearRequest(
+                "2027-CAY", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31), school.id()));
+        ResourceResponse first = classes.create(new SchoolClassRequest(
+                "Class CAY 1", school.id(), programme.id(), year.id(), nextYear.id()));
+        ResourceResponse second = classes.create(new SchoolClassRequest(
+                "Class CAY 2", school.id(), programme.id(), year.id(), nextYear.id()));
+        ResourceResponse firstLink = classYears.create(
+                new ClassAcademicYearRequest(1, first.id(), year.id()));
+        classYears.create(new ClassAcademicYearRequest(2, first.id(), nextYear.id()));
+        classYears.create(new ClassAcademicYearRequest(1, second.id(), year.id()));
+
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
+        mvc.perform(get("/api/class-academic-years")
+                        .param("schoolClassId", first.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/class-academic-years")
+                        .param("schoolClassId", first.id().toString())
+                        .param("academicYearId", year.id().toString())
+                        .param("sort", "studyYear,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(firstLink.id()));
+        mvc.perform(get("/api/class-academic-years")
+                        .param("schoolId", school.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3));
+    }
+
     private void assertCrudRoute(String route) {
         assertMapping(route, RequestMethod.GET);
         assertMapping(route, RequestMethod.POST);

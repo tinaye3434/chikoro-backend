@@ -20,6 +20,8 @@ import { Route as AuthenticatedModuleRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authenticated/settings/route'
 import { Route as AuthenticatedAcademicYearsIndexRouteImport } from './routes/_authenticated/academic-years/index'
 import { Route as AuthenticatedAcademicYearsTermsRouteImport } from './routes/_authenticated/academic-years/terms'
+import { Route as AuthenticatedClassesIndexRouteImport } from './routes/_authenticated/classes/index'
+import { Route as AuthenticatedClassesClassYearsRouteImport } from './routes/_authenticated/classes/class-years'
 import { Route as AuthenticatedCoursesIndexRouteImport } from './routes/_authenticated/courses/index'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
 import { Route as AuthenticatedHelpCenterIndexRouteImport } from './routes/_authenticated/help-center/index'
@@ -87,6 +89,18 @@ const AuthenticatedAcademicYearsTermsRoute =
   AuthenticatedAcademicYearsTermsRouteImport.update({
     id: '/academic-years/terms',
     path: '/academic-years/terms',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedClassesIndexRoute =
+  AuthenticatedClassesIndexRouteImport.update({
+    id: '/classes/',
+    path: '/classes/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedClassesClassYearsRoute =
+  AuthenticatedClassesClassYearsRouteImport.update({
+    id: '/classes/class-years',
+    path: '/classes/class-years',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedCoursesIndexRoute =
@@ -166,12 +180,14 @@ export interface FileRoutesByFullPath {
   '/503': typeof errors503Route
   '/$module': typeof AuthenticatedModuleRoute
   '/academic-years/terms': typeof AuthenticatedAcademicYearsTermsRoute
+  '/classes/class-years': typeof AuthenticatedClassesClassYearsRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/display': typeof AuthenticatedSettingsDisplayRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
   '/academic-years/': typeof AuthenticatedAcademicYearsIndexRoute
+  '/classes/': typeof AuthenticatedClassesIndexRoute
   '/courses/': typeof AuthenticatedCoursesIndexRoute
   '/help-center/': typeof AuthenticatedHelpCenterIndexRoute
   '/programmes/': typeof AuthenticatedProgrammesIndexRoute
@@ -188,12 +204,14 @@ export interface FileRoutesByTo {
   '/$module': typeof AuthenticatedModuleRoute
   '/': typeof AuthenticatedIndexRoute
   '/academic-years/terms': typeof AuthenticatedAcademicYearsTermsRoute
+  '/classes/class-years': typeof AuthenticatedClassesClassYearsRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/display': typeof AuthenticatedSettingsDisplayRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
   '/academic-years': typeof AuthenticatedAcademicYearsIndexRoute
+  '/classes': typeof AuthenticatedClassesIndexRoute
   '/courses': typeof AuthenticatedCoursesIndexRoute
   '/help-center': typeof AuthenticatedHelpCenterIndexRoute
   '/programmes': typeof AuthenticatedProgrammesIndexRoute
@@ -213,12 +231,14 @@ export interface FileRoutesById {
   '/_authenticated/$module': typeof AuthenticatedModuleRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/academic-years/terms': typeof AuthenticatedAcademicYearsTermsRoute
+  '/_authenticated/classes/class-years': typeof AuthenticatedClassesClassYearsRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/_authenticated/settings/display': typeof AuthenticatedSettingsDisplayRoute
   '/_authenticated/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
   '/_authenticated/academic-years/': typeof AuthenticatedAcademicYearsIndexRoute
+  '/_authenticated/classes/': typeof AuthenticatedClassesIndexRoute
   '/_authenticated/courses/': typeof AuthenticatedCoursesIndexRoute
   '/_authenticated/help-center/': typeof AuthenticatedHelpCenterIndexRoute
   '/_authenticated/programmes/': typeof AuthenticatedProgrammesIndexRoute
@@ -238,12 +258,14 @@ export interface FileRouteTypes {
     | '/503'
     | '/$module'
     | '/academic-years/terms'
+    | '/classes/class-years'
     | '/errors/$error'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/display'
     | '/settings/notifications'
     | '/academic-years/'
+    | '/classes/'
     | '/courses/'
     | '/help-center/'
     | '/programmes/'
@@ -260,12 +282,14 @@ export interface FileRouteTypes {
     | '/$module'
     | '/'
     | '/academic-years/terms'
+    | '/classes/class-years'
     | '/errors/$error'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/display'
     | '/settings/notifications'
     | '/academic-years'
+    | '/classes'
     | '/courses'
     | '/help-center'
     | '/programmes'
@@ -284,12 +308,14 @@ export interface FileRouteTypes {
     | '/_authenticated/$module'
     | '/_authenticated/'
     | '/_authenticated/academic-years/terms'
+    | '/_authenticated/classes/class-years'
     | '/_authenticated/errors/$error'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/appearance'
     | '/_authenticated/settings/display'
     | '/_authenticated/settings/notifications'
     | '/_authenticated/academic-years/'
+    | '/_authenticated/classes/'
     | '/_authenticated/courses/'
     | '/_authenticated/help-center/'
     | '/_authenticated/programmes/'
@@ -384,6 +410,20 @@ declare module '@tanstack/react-router' {
       path: '/academic-years/terms'
       fullPath: '/academic-years/terms'
       preLoaderRoute: typeof AuthenticatedAcademicYearsTermsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/classes/': {
+      id: '/_authenticated/classes/'
+      path: '/classes'
+      fullPath: '/classes/'
+      preLoaderRoute: typeof AuthenticatedClassesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/classes/class-years': {
+      id: '/_authenticated/classes/class-years'
+      path: '/classes/class-years'
+      fullPath: '/classes/class-years'
+      preLoaderRoute: typeof AuthenticatedClassesClassYearsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/courses/': {
@@ -494,8 +534,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedModuleRoute: typeof AuthenticatedModuleRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAcademicYearsTermsRoute: typeof AuthenticatedAcademicYearsTermsRoute
+  AuthenticatedClassesClassYearsRoute: typeof AuthenticatedClassesClassYearsRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedAcademicYearsIndexRoute: typeof AuthenticatedAcademicYearsIndexRoute
+  AuthenticatedClassesIndexRoute: typeof AuthenticatedClassesIndexRoute
   AuthenticatedCoursesIndexRoute: typeof AuthenticatedCoursesIndexRoute
   AuthenticatedHelpCenterIndexRoute: typeof AuthenticatedHelpCenterIndexRoute
   AuthenticatedProgrammesIndexRoute: typeof AuthenticatedProgrammesIndexRoute
@@ -508,8 +550,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedModuleRoute: AuthenticatedModuleRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAcademicYearsTermsRoute: AuthenticatedAcademicYearsTermsRoute,
+  AuthenticatedClassesClassYearsRoute: AuthenticatedClassesClassYearsRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedAcademicYearsIndexRoute: AuthenticatedAcademicYearsIndexRoute,
+  AuthenticatedClassesIndexRoute: AuthenticatedClassesIndexRoute,
   AuthenticatedCoursesIndexRoute: AuthenticatedCoursesIndexRoute,
   AuthenticatedHelpCenterIndexRoute: AuthenticatedHelpCenterIndexRoute,
   AuthenticatedProgrammesIndexRoute: AuthenticatedProgrammesIndexRoute,

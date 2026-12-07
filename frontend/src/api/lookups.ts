@@ -48,3 +48,16 @@ export function listAcademicYearOptions(): Promise<Reference[]> {
     labelField: 'name',
   })
 }
+
+/** Programme options for `Select`s, sorted by code. */
+export function listProgrammeOptions(): Promise<Reference[]> {
+  return listOptions('/programmes', { sort: 'code,asc', labelField: 'name' })
+}
+
+/** School-class options for `Select`s, sorted by name. */
+export function listSchoolClassOptions(): Promise<Reference[]> {
+  return listOptions('/school-classes', {
+    sort: 'name,asc',
+    labelField: 'name',
+  })
+}

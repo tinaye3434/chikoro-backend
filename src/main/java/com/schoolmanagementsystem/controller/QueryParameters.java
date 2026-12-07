@@ -8,4 +8,5 @@ record QueryParameters(
         Long attendanceSessionId,
         Long invoiceId,
         String status,
-        Long academicYearId) {}
+        Long academicYearId,
+        Long schoolClassId) {}

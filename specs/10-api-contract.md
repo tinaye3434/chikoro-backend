@@ -77,6 +77,7 @@ defaults. There are no `PATCH` endpoints.
 | `attendanceSessionId` | long | — | idem |
 | `invoiceId` | long | — | idem |
 | `academicYearId` | long | — | idem |
+| `schoolClassId` | long | — | idem |
 | `status` | string | — | Enum name, case-insensitive (`paid`), or `true`/`false` for `attendance-records`. Unknown value → `400`. |
 
 Filters a resource does not declare are accepted and **ignored** (they are part of the shared
@@ -94,7 +95,7 @@ base signature). Never rely on a filter the matrix does not list.
 | `programmes` | — | `code`, `name`, `durationYears` |
 | `courses` | — | `code`, `name` |
 | `school-classes` | `schoolId` | `name` |
-| `class-academic-years` | `schoolId` | `studyYear` |
+| `class-academic-years` | `schoolId` (via class), `schoolClassId`, `academicYearId` | `studyYear` |
 | `lecturers` | `schoolId` | `firstName`, `lastName`, `email` |
 | `students` | `schoolId`, `studentId` (row id) | `firstName`, `surname`, `email`, `studentNumber` |
 | `student-enrollments` | `schoolId` (via student), `studentId`, `status` | `enrollmentDate`, `status` |

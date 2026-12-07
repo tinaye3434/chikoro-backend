@@ -43,8 +43,8 @@ If you skip step 3 the UI silently falls back to the default sort; if you skip s
 
 ## C. Add a list filter
 
-The eight filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
-`attendanceSessionId`, `invoiceId`, `academicYearId`, `status`) are declared once in
+The nine filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
+`attendanceSessionId`, `invoiceId`, `academicYearId`, `schoolClassId`, `status`) are declared once in
 `BaseCrudController.list(...)`. So:
 
 1. Reuse an existing param if it fits — only override `specification(QueryParameters)` in the

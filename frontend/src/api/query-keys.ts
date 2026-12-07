@@ -5,8 +5,13 @@ export const queryKeys = {
   schoolOptions: ['schools', 'options'] as const,
   userOptions: ['users', 'options'] as const,
   programmes: (params?: unknown) => ['programmes', params] as const,
+  programmeOptions: ['programmes', 'options'] as const,
   courses: (params?: unknown) => ['courses', params] as const,
   academicYears: (params?: unknown) => ['academic-years', params] as const,
   academicYearOptions: ['academic-years', 'options'] as const,
   terms: (params?: unknown) => ['terms', params] as const,
+  schoolClasses: (params?: unknown) => ['school-classes', params] as const,
+  schoolClassOptions: ['school-classes', 'options'] as const,
+  classAcademicYears: (params?: unknown) =>
+    ['class-academic-years', params] as const,
 }

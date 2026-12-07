@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ClassAcademicYearController
         extends BaseCrudController<ClassAcademicYear, ClassAcademicYearRequest, ResourceResponse> {
     private final ClassAcademicYearService classAcademicYearService;
-    private record Filter(Long schoolId) {}
+    private record Filter(Long schoolId, Long schoolClassId, Long academicYearId) {}
 
     public ClassAcademicYearController(ClassAcademicYearService classAcademicYearService) {
         super(classAcademicYearService);
@@ -24,8 +24,12 @@ public class ClassAcademicYearController
     @Override protected ResourceResponse createResource(ClassAcademicYearRequest request) { return classAcademicYearService.create(request); }
     @Override protected ResourceResponse updateResource(Long id, ClassAcademicYearRequest request) { return classAcademicYearService.update(id, request); }
     @Override protected Specification<ClassAcademicYear> specification(QueryParameters parameters) {
-        Filter filter = new Filter(parameters.schoolId());
-        return Specifications.equal("schoolClass.school.id", filter.schoolId());
+        Filter filter = new Filter(
+                parameters.schoolId(), parameters.schoolClassId(), parameters.academicYearId());
+        return Specifications.all(
+                Specifications.equal("schoolClass.school.id", filter.schoolId()),
+                Specifications.equal("schoolClass.id", filter.schoolClassId()),
+                Specifications.equal("academicYear.id", filter.academicYearId()));
     }
     @Override protected Set<String> sortableFields() { return sortableFields("studyYear"); }
 }
