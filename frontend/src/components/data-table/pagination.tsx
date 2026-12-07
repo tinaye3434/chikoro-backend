@@ -18,11 +18,16 @@ import {
 type DataTablePaginationProps<TData> = {
   table: Table<TData>
   className?: string
+  /** Rows-per-page choices; defaults to the API's allow-list (10/20/50/100). */
+  pageSizes?: readonly number[]
 }
+
+const DEFAULT_PAGE_SIZES = [10, 20, 50, 100]
 
 export function DataTablePagination<TData>({
   table,
   className,
+  pageSizes = DEFAULT_PAGE_SIZES,
 }: DataTablePaginationProps<TData>) {
   const currentPage = table.getState().pagination.pageIndex + 1
   const totalPages = table.getPageCount()
@@ -52,7 +57,7 @@ export function DataTablePagination<TData>({
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
             <SelectContent side='top'>
-              {[10, 20, 30, 40, 50].map((pageSize) => (
+              {pageSizes.map((pageSize) => (
                 <SelectItem key={pageSize} value={`${pageSize}`}>
                   {pageSize}
                 </SelectItem>

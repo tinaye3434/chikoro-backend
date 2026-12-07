@@ -1,0 +1,37 @@
+import { apiClient } from './client'
+import type { Reference, ResourceResponse, SpringPage } from './types'
+
+type LookupParams = {
+  /** Backend sort, e.g. `name,asc`. */
+  sort: string
+  /** `fields` key used as the option label. */
+  labelField: string
+  /** Option lists are capped by the API (100 max). */
+  size?: number
+}
+
+/**
+ * Fetches the first page of a resource and maps it to `{ id, label }` pairs for
+ * `Select` options. Option loaders are shared across modules — keep them here,
+ * not in a per-resource `api/*.ts` file.
+ */
+async function listOptions(
+  path: string,
+  { sort, labelField, size = 100 }: LookupParams
+): Promise<Reference[]> {
+  const response = await apiClient.get<
+    SpringPage<ResourceResponse<Record<string, unknown>>>
+  >(path, { params: { page: 0, size, sort } })
+  return response.data.content.map((item) => ({
+    id: item.id,
+    label: String(item.fields[labelField] ?? `${labelField} ${item.id}`),
+  }))
+}
+
+export function listSchools(): Promise<Reference[]> {
+  return listOptions('/schools', { sort: 'name,asc', labelField: 'name' })
+}
+
+export function listUsers(): Promise<Reference[]> {
+  return listOptions('/users', { sort: 'username,asc', labelField: 'username' })
+}

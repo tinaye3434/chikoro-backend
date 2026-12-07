@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import {
+  normalizeSort,
+  parseEnum,
+  parsePage,
+  parsePageSize,
+  parsePositiveInt,
+  sortFromSortingState,
+  sortStateFromSort,
+} from '@/lib/list-search'
+
+const FIELDS = ['id', 'firstName', 'studentNumber'] as const
+
+describe('parsePage', () => {
+  it('accepts zero and positive integers', () => {
+    expect(parsePage(0)).toBe(0)
+    expect(parsePage('3')).toBe(3)
+  })
+
+  it('falls back to the first page for anything else', () => {
+    expect(parsePage(undefined)).toBe(0)
+    expect(parsePage(-1)).toBe(0)
+    expect(parsePage(1.5)).toBe(0)
+    expect(parsePage('abc')).toBe(0)
+  })
+})
+
+describe('parsePageSize', () => {
+  it('accepts only the allowed page sizes', () => {
+    expect(parsePageSize(10)).toBe(10)
+    expect(parsePageSize('100')).toBe(100)
+  })
+
+  it('falls back for unknown or missing sizes', () => {
+    expect(parsePageSize(undefined)).toBe(20)
+    expect(parsePageSize(30)).toBe(20)
+    expect(parsePageSize(500, 10)).toBe(10)
+  })
+})
+
+describe('parsePositiveInt', () => {
+  it('returns positive integers only', () => {
+    expect(parsePositiveInt(4)).toBe(4)
+    expect(parsePositiveInt('7')).toBe(7)
+  })
+
+  it('returns undefined for absent or invalid values', () => {
+    expect(parsePositiveInt(undefined)).toBeUndefined()
+    expect(parsePositiveInt('')).toBeUndefined()
+    expect(parsePositiveInt(0)).toBeUndefined()
+    expect(parsePositiveInt(-2)).toBeUndefined()
+    expect(parsePositiveInt('x')).toBeUndefined()
+  })
+})
+
+describe('parseEnum', () => {
+  it('returns the value when allowed and the fallback otherwise', () => {
+    expect(parseEnum('asc', ['asc', 'desc'] as const, 'asc')).toBe('asc')
+    expect(parseEnum('nope', ['asc', 'desc'] as const, 'desc')).toBe('desc')
+    expect(parseEnum(undefined, ['asc', 'desc'] as const, 'desc')).toBe('desc')
+  })
+})
+
+describe('normalizeSort', () => {
+  it('keeps allow-listed field and direction', () => {
+    expect(normalizeSort('firstName,desc', FIELDS, 'studentNumber,asc')).toBe(
+      'firstName,desc'
+    )
+  })
+
+  it('rejects fields outside the allow-list', () => {
+    expect(normalizeSort('password,asc', FIELDS, 'studentNumber,asc')).toBe(
+      'studentNumber,asc'
+    )
+  })
+
+  it('rejects malformed sort strings', () => {
+    expect(normalizeSort('firstName', FIELDS, 'id,asc')).toBe('id,asc')
+    expect(normalizeSort('firstName,up', FIELDS, 'id,asc')).toBe('id,asc')
+    expect(normalizeSort(42, FIELDS, 'id,asc')).toBe('id,asc')
+  })
+})
+
+describe('sortStateFromSort', () => {
+  it('maps a valid sort to a single sorting entry', () => {
+    expect(sortStateFromSort('firstName,desc', FIELDS, 'id,asc')).toEqual([
+      { id: 'firstName', desc: true },
+    ])
+  })
+
+  it('uses the fallback when the sort is invalid', () => {
+    expect(
+      sortStateFromSort('bogus,desc', FIELDS, 'studentNumber,asc')
+    ).toEqual([{ id: 'studentNumber', desc: false }])
+  })
+})
+
+describe('sortFromSortingState', () => {
+  it('serialises the first sortable entry', () => {
+    expect(
+      sortFromSortingState([{ id: 'firstName', desc: true }], FIELDS, 'id,asc')
+    ).toBe('firstName,desc')
+  })
+
+  it('skips entries that are not sortable', () => {
+    expect(
+      sortFromSortingState(
+        [
+          { id: 'actions', desc: false },
+          { id: 'studentNumber', desc: true },
+        ],
+        FIELDS,
+        'id,asc'
+      )
+    ).toBe('studentNumber,desc')
+  })
+
+  it('falls back when nothing is sortable', () => {
+    expect(sortFromSortingState([], FIELDS, 'studentNumber,asc')).toBe(
+      'studentNumber,asc'
+    )
+    expect(
+      sortFromSortingState([{ id: 'actions', desc: false }], FIELDS, 'id,asc')
+    ).toBe('id,asc')
+  })
+})

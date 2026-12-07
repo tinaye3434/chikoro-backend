@@ -49,7 +49,8 @@ Last verified: 2026-12-07
    spec says otherwise. Today the single exception is `InvoiceResponse` on `/api/invoices`.
 3. `DELETE` is a soft delete (`active = false`) and returns `204`. All reads filter `active = true`.
 4. `sort` is an allow-list per resource: `Controller.sortableFields()`. Adding a sortable field
-   means updating the frontend `sort` regex as well (`specs/31-frontend-backend-sync.md`).
+   means updating `<MODULE>_SORT_FIELDS` in `features/<module>/search.ts` as well
+   (`specs/31-frontend-backend-sync.md`).
 5. Passwords are write-only (`UserRequest.password`), BCrypt-hashed on the server, and never
    appear in any response.
 6. Frontend: `console.*` is a lint error, `import type` is mandatory, `src/components/ui/**` is
@@ -62,7 +63,9 @@ Last verified: 2026-12-07
 ## Current status (2026-12-07)
 
 - Backend: 21 resources exposed, all CRUD + filters; 8 integration tests green (`mvn -B test`).
-- Frontend: only `/students` is implemented. Every other sidebar entry renders `ComingSoonPage`
-  through `frontend/src/routes/_authenticated/$module.tsx`.
+- Frontend: `/students` is the reference module and runs on the shared TanStack Table stack
+  (`components/data-table` + `components/crud` + `lib/list-search` + `hooks/use-server-sort`). Every
+  other sidebar entry renders `ComingSoonPage` through
+  `frontend/src/routes/_authenticated/$module.tsx`.
 - Known log noise on boot (harmless): Flyway "MariaDB 12.x is newer than verified 11.x" and
   `Unknown system variable 'WSREP_ON'`.

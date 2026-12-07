@@ -23,6 +23,12 @@ type UseTableUrlStateParams = {
     pageSizeKey?: string
     defaultPage?: number
     defaultPageSize?: number
+    /**
+     * `one-based` (template default) stores `page` as 1, 2, 3…
+     * `zero-based` matches Spring Data: `page` is the API's page index and the
+     * first page is omitted from the URL. Defaults to `one-based`.
+     */
+    pageNumbering?: 'one-based' | 'zero-based'
   }
   globalFilter?: {
     enabled?: boolean
@@ -78,7 +84,8 @@ export function useTableUrlState(
 
   const pageKey = paginationCfg?.pageKey ?? ('page' as string)
   const pageSizeKey = paginationCfg?.pageSizeKey ?? ('pageSize' as string)
-  const defaultPage = paginationCfg?.defaultPage ?? 1
+  const zeroBasedPage = paginationCfg?.pageNumbering === 'zero-based'
+  const defaultPage = paginationCfg?.defaultPage ?? (zeroBasedPage ? 0 : 1)
   const defaultPageSize = paginationCfg?.defaultPageSize ?? 10
 
   const globalFilterKey = globalFilterCfg?.key ?? ('filter' as string)
@@ -116,12 +123,22 @@ export function useTableUrlState(
     const pageNum = typeof rawPage === 'number' ? rawPage : defaultPage
     const pageSizeNum =
       typeof rawPageSize === 'number' ? rawPageSize : defaultPageSize
-    return { pageIndex: Math.max(0, pageNum - 1), pageSize: pageSizeNum }
-  }, [search, pageKey, pageSizeKey, defaultPage, defaultPageSize])
+    return {
+      pageIndex: Math.max(0, zeroBasedPage ? pageNum : pageNum - 1),
+      pageSize: pageSizeNum,
+    }
+  }, [
+    search,
+    pageKey,
+    pageSizeKey,
+    defaultPage,
+    defaultPageSize,
+    zeroBasedPage,
+  ])
 
   const onPaginationChange: OnChangeFn<PaginationState> = (updater) => {
     const next = typeof updater === 'function' ? updater(pagination) : updater
-    const nextPage = next.pageIndex + 1
+    const nextPage = zeroBasedPage ? next.pageIndex : next.pageIndex + 1
     const nextPageSize = next.pageSize
     navigate({
       search: (prev) => ({
@@ -196,12 +213,16 @@ export function useTableUrlState(
   ) => {
     const currentPage = (search as SearchRecord)[pageKey]
     const pageNum = typeof currentPage === 'number' ? currentPage : defaultPage
-    if (pageCount > 0 && pageNum > pageCount) {
+    const outOfRange = zeroBasedPage
+      ? pageNum >= pageCount
+      : pageNum > pageCount
+    if (pageCount > 0 && outOfRange) {
+      const lastPage = zeroBasedPage ? pageCount - 1 : pageCount
       navigate({
         replace: true,
         search: (prev) => ({
           ...(prev as SearchRecord),
-          [pageKey]: opts.resetTo === 'last' ? pageCount : undefined,
+          [pageKey]: opts.resetTo === 'last' ? lastPage : undefined,
         }),
       })
     }

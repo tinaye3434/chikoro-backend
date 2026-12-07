@@ -14,7 +14,7 @@ restyle by hand".
 | Language | TypeScript ~6.0, `strict`, `noUnusedLocals`, `noUnusedParameters` |
 | Routing | TanStack Router 1.x, **file-based**, auto code splitting; `src/routeTree.gen.ts` is generated |
 | Server state | TanStack Query 5 (no redux/RTK) |
-| Tables | TanStack Table 8 (`components/data-table/*`) — the students page uses a plain `<Table>` |
+| Tables | TanStack Table 8 (`components/data-table/*`): `useReactTable` in **manual** mode — the server paginates, sorts and filters |
 | HTTP | axios, single instance in `src/api/client.ts`, `baseURL: '/api'` |
 | Forms | react-hook-form 7 + zod 4 via `@hookform/resolvers/zod` |
 | UI | shadcn/ui on Radix, Tailwind v4, `lucide-react` icons, `sonner` toasts, `recharts` |
@@ -28,14 +28,15 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 | Folder | Purpose | Notes |
 | --- | --- | --- |
-| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`) | The only place that knows URL paths |
-| `src/features/<module>/` | Page + dialogs + zod schema for a module | `index.tsx` exports the page component |
+| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`), shared option loaders (`lookups.ts`) | The only place that knows URL paths |
+| `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
 | `src/components/layout/` | Shell: `header`, `main`, sidebar (`data/sidebar-data.ts`), theme/config switches | |
-| `src/components/data-table/` | Reusable table toolbar/pagination/column-header/faceted filter | Available, not used by `/students` |
-| `src/hooks/` | `use-table-url-state`, `use-dialog-state`, `use-mobile` | URL-state helper lives here |
-| `src/lib/` | `utils.ts` (`cn`), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
+| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by `/students` |
+| `src/components/crud/` | Cross-module page shell: `PageHeading`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module |
+| `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-dialog-state`, `use-mobile` | URL-state helpers live here |
+| `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
 | `src/context/`, `src/config/`, `src/styles/`, `src/assets/` | theme/direction/font/layout/search providers, fonts, Tailwind entry `styles/index.css` | Template infrastructure |
 | `src/stores/` | zustand is installed but this folder is currently **empty** | Don't add state here unless it must outlive routing |
 | `src/test-utils/` | render helpers for Vitest | Excluded from coverage |
@@ -58,16 +59,31 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 ### URL as state (mandatory)
 
-Table page/size/sort/`schoolId` are **URL search params**, not `useState`:
+Table page/size/sort/filters are **URL search params**, not `useState`:
 
-1. Route declares `validateSearch: normalizeSearch` which coerces and clamps every param
-   (`page ≥ 0`, `size ∈ {10,20,50,100}`, `sort` must match the allow-list regex, ids must be
-   positive integers) and falls back to defaults.
-2. The page component receives `search` + `onSearchChange` and calls it for every interaction.
-3. The route translates that into `navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })`.
+1. Each feature owns its contract in `features/<module>/search.ts`: the `ThingSearch` type,
+   `<MODULE>_SORT_FIELDS` (the controller's `sortableFields()` plus `id, createdAt, updatedAt`),
+   `<MODULE>_DEFAULT_SORT` and `parseThingSearch`. The parser is assembled from
+   `src/lib/list-search.ts` (`parsePage`, `parsePageSize`, `parsePositiveInt`, `parseEnum`,
+   `normalizeSort`) so every module clamps identically — and it is unit-tested.
+2. The route declares `validateSearch: parseThingSearch`; nothing else. No parsing logic in the
+   route file (it is excluded from coverage).
+3. The page takes `search` + `onSearchChange` and wires three pieces:
+   - `useTableUrlState` (page/size ⇄ `pagination`) with `pageKey: 'page'`, `pageSizeKey: 'size'`
+     and `pageNumbering: 'zero-based'` — the backend's `page` **is** TanStack's `pageIndex`;
+   - `useServerSort` (`?sort=` ⇄ `SortingState`, allow-listed, resets to page 0);
+   - `columnFilters` **derived from `search`** plus an `onColumnFiltersChange` that writes the
+     filter back through `onSearchChange`. Deriving (not `useState`) keeps back/forward and deep
+     links correct.
+4. The route translates that into `navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })`.
 
-Consequences: deep links and back/forward work, and the `sort` regex is the frontend half of the
-backend allow-list (see `31-frontend-backend-sync.md`).
+The table runs in **manual** mode (`manualPagination`, `manualSorting`, `manualFiltering`,
+`pageCount: result.totalPages`) because the server paginates. Consequence: a search box would only
+filter the current page, so `DataTableToolbar` takes `showSearch={false}` until the resource has a
+backend `q` param. Column ids in `columns.tsx` **are** the backend sort field names.
+
+Consequences: deep links and back/forward work, and the sort allow-list in `search.ts` is the
+frontend half of the backend allow-list (see `31-frontend-backend-sync.md`).
 
 ## Data fetching
 
@@ -75,14 +91,16 @@ backend allow-list (see `31-frontend-backend-sync.md`).
   `StudentFields` (typed from `11-resource-fields.md`), `Student = ResourceResponse<StudentFields>`,
   `StudentInput` (the `*Request` payload), `StudentListParams`, and plain `async` functions
   (`listStudents`, `getStudent`, `createStudent`, `updateStudent`, `deleteStudent`).
-  Option loaders (`listSchools`, `listUsers`) live here too and map to `{ id, label }`.
+  Option loaders shared by several modules live in `src/api/lookups.ts` (`listSchools`,
+  `listUsers`, built on `listOptions`) and map to `{ id, label }`.
 - Query keys are centralised in `src/api/query-keys.ts`. List keys take the params object
   (`queryKeys.students(params)`), detail keys take the id (`queryKeys.student(id)`), and static
   option keys are constants (`queryKeys.schools`). Add a key **before** writing the `useQuery`.
-- Mutations invalidate by prefix: `invalidateQueries({ queryKey: ['students'] })` (matches both the
-  list and detail keys). Do not hand-roll cache updates.
-- The page reads `isPending` → skeletons, `isError` → error card with `refetch()`, and always
-  renders the pagination from the server's `totalPages` (never from a local guess).
+- Mutations come from `src/components/crud/`: `useSaveMutation` (create vs update by id, invalidates
+  the resource prefix, toasts) and `useDeleteMutation` (soft delete + error toast). Field errors stay
+  in the form dialog. Do not hand-roll cache updates.
+- The page reads `isError` → `ListError` with `refetch()`, `isPending`/no data → `ListSkeleton`, and
+  always renders pagination from the server's `totalPages` (never from a local guess).
 
 ## Errors
 
@@ -136,5 +154,8 @@ Never add a `// eslint-disable` unless the rule genuinely cannot apply (the rout
 `npm run test:browser:install`). Config lives inside `vite.config.ts` under `test`:
 browser provider `playwright`, coverage excludes `components/ui`, `assets`,
 `tanstack-table.d.ts`, `routeTree.gen.ts`, `test-utils`, and `routes/**`. See
-`40-testing-and-quality.md` for what to cover.
+`40-testing-and-quality.md` for what to cover. The URL-contract seams are covered today:
+`src/lib/list-search.test.ts`, `src/hooks/use-table-url-state.test.ts`,
+`src/hooks/use-server-sort.test.ts` and `src/features/students/search.test.ts` — put new parsers
+there rather than in a route file.
 

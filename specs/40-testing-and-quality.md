@@ -35,7 +35,8 @@ Test files live next to the code as `*.test.ts(x)` and run in real Chromium
 Coverage is collected only from what the tests import and excludes `components/ui`, `assets`,
 `tanstack-table.d.ts`, `routeTree.gen.ts`, `test-utils` and `routes/**`. Existing examples:
 `src/api/client.test.ts` (error normalisation), `src/hooks/use-table-url-state.test.ts`,
-`src/lib/*.test.ts`, `src/components/*.test.tsx`.
+`src/hooks/use-server-sort.test.ts`, `src/lib/list-search.test.ts`,
+`src/features/students/search.test.ts`, `src/lib/*.test.ts`, `src/components/*.test.tsx`.
 
 Every frontend change must:
 
@@ -45,8 +46,9 @@ Every frontend change must:
 3. not add `eslint-disable` comments (the route-file `react-refresh` one is the only exception),
 4. not grow `knip`'s ignore list to hide a genuinely unused export.
 
-`src/routes/**` is excluded from coverage, so **do not** put logic in a route file — move
-`normalizeSearch`-style functions into the feature or `src/lib` if you want them tested.
+`src/routes/**` is excluded from coverage, so **do not** put logic in a route file — a
+`validateSearch` parser belongs in `features/<module>/search.ts` (built from `src/lib/list-search.ts`)
+so it can be tested.
 
 ## Spec hygiene
 

@@ -373,4 +373,127 @@ describe('useTableUrlState', () => {
       tag: 'x|y',
     })
   })
+
+  it('reads zero-based pagination straight from search', async () => {
+    const navigate = vi.fn() as Mock<NavigateFn>
+    const { result } = await renderHook(() =>
+      useTableUrlState({
+        search: { page: 2, size: 50 },
+        navigate,
+        pagination: {
+          pageSizeKey: 'size',
+          defaultPageSize: 20,
+          pageNumbering: 'zero-based',
+        },
+      })
+    )
+
+    expect(result.current.pagination).toEqual({ pageIndex: 2, pageSize: 50 })
+  })
+
+  it('defaults a zero-based table to the first page', async () => {
+    const navigate = vi.fn() as Mock<NavigateFn>
+    const { result } = await renderHook(() =>
+      useTableUrlState({
+        search: {},
+        navigate,
+        pagination: {
+          pageSizeKey: 'size',
+          defaultPageSize: 20,
+          pageNumbering: 'zero-based',
+        },
+      })
+    )
+
+    expect(result.current.pagination).toEqual({ pageIndex: 0, pageSize: 20 })
+  })
+
+  it('omits zero-based page 0 and the default size from search', async () => {
+    const navigate = vi.fn() as Mock<NavigateFn>
+    const prev = { page: 4, size: 100, sort: 'email,asc' }
+    const { result, act } = await renderHook(() =>
+      useTableUrlState({
+        search: prev,
+        navigate,
+        pagination: {
+          pageSizeKey: 'size',
+          defaultPageSize: 20,
+          pageNumbering: 'zero-based',
+        },
+      })
+    )
+
+    await act(() => {
+      result.current.onPaginationChange({ pageIndex: 0, pageSize: 20 })
+    })
+
+    expect(applyLastSearchFn(navigate, prev)).toEqual({
+      page: undefined,
+      size: undefined,
+      sort: 'email,asc',
+    })
+  })
+
+  it('writes the raw page index when zero-based', async () => {
+    const navigate = vi.fn() as Mock<NavigateFn>
+    const prev = { sort: 'email,asc' }
+    const { result, act } = await renderHook(() =>
+      useTableUrlState({
+        search: { ...prev, page: 0, size: 20 },
+        navigate,
+        pagination: {
+          pageSizeKey: 'size',
+          defaultPageSize: 20,
+          pageNumbering: 'zero-based',
+        },
+      })
+    )
+
+    await act(() => {
+      result.current.onPaginationChange({ pageIndex: 1, pageSize: 50 })
+    })
+
+    expect(applyLastSearchFn(navigate, prev)).toMatchObject({
+      page: 1,
+      size: 50,
+      sort: 'email,asc',
+    })
+  })
+
+  it('resets a zero-based index equal to pageCount to the last page', async () => {
+    const navigate = vi.fn() as Mock<NavigateFn>
+    const { result, act } = await renderHook(() =>
+      useTableUrlState({
+        search: { page: 3 },
+        navigate,
+        pagination: { pageNumbering: 'zero-based' },
+      })
+    )
+
+    await act(() => {
+      result.current.ensurePageInRange(2, { resetTo: 'last' })
+    })
+
+    expect(lastNavigateOpts(navigate)?.replace).toBe(true)
+    expect(applyLastSearchFn(navigate, { page: 3 })).toMatchObject({
+      page: 1,
+    })
+  })
+
+  it('keeps the last valid zero-based page in range', async () => {
+    const navigate = vi.fn() as Mock<NavigateFn>
+    const { result, act } = await renderHook(() =>
+      useTableUrlState({
+        search: { page: 1 },
+        navigate,
+        pagination: { pageNumbering: 'zero-based' },
+      })
+    )
+
+    await act(() => {
+      result.current.ensurePageInRange(2)
+    })
+
+    expect(navigate).not.toHaveBeenCalled()
+  })
 })

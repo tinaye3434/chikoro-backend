@@ -10,7 +10,7 @@ reference tables stay in `10-api-contract.md` and `11-resource-fields.md`.
 
 | Invariant | Backend half | Frontend half |
 | --- | --- | --- |
-| Sort allow-list | `*Controller.sortableFields(...)` | `sort` regex in `routes/_authenticated/<module>/index.tsx` + the `SortableHead` columns |
+| Sort allow-list | `*Controller.sortableFields(...)` | `<MODULE>_SORT_FIELDS` in `features/<module>/search.ts` + the `columns.tsx` ids (sortable columns only) |
 | Field catalog | `EntityMapper.map(...)` | `XFields` in `src/api/<resource>.ts` + `fields.*` reads in the feature |
 | Request payload | `dto/*Request.java` | `XInput` in `src/api/<resource>.ts` + zod schema in `features/<module>/schema.ts` |
 | Enum values | `enums/*.java` (+ MariaDB `ENUM(...)` column) | option arrays / `z.enum([...])` in the feature |
@@ -34,9 +34,9 @@ reference tables stay in `10-api-contract.md` and `11-resource-fields.md`.
 1. `*Controller.sortableFields()` — add the field name (must be an entity property path the JPA
    query can order by, i.e. a real column).
 2. Specs: the matrix in `10-api-contract.md`.
-3. `routes/_authenticated/<module>/index.tsx` — add it to the `validateSearch` regex:
-   `/^(id|createdAt|updatedAt|<newField>),(asc|desc)$/`.
-4. The table — add/replace a `<SortableHead field='<newField>'>`.
+3. `features/<module>/search.ts` — add it to `<MODULE>_SORT_FIELDS` (the `normalizeSort` allow-list).
+4. `features/<module>/columns.tsx` — make the column sortable (id = field name, header via
+   `DataTableColumnHeader`); leave `enableSorting: false` off it.
 
 If you skip step 3 the UI silently falls back to the default sort; if you skip step 1 the UI gets a
 `400 Unsupported sort field` as soon as the user clicks the header.
@@ -53,8 +53,9 @@ So:
    `BaseCrudController`, which changes the signature for every resource (harmless: unused filters
    are ignored). Then update the params table in `10-api-contract.md`.
 3. Specs: the filter/sort matrix in `10-api-contract.md`.
-4. Frontend: add it to the search type, to `validateSearch` (coerce + validate), to the API params
-   type, and to a control (`Select`/input). **Reset `page` to 0 whenever a filter changes.**
+4. Frontend: add it to `features/<module>/search.ts` (`parsePositiveInt`/`parseEnum`) and to the API
+   params type, then wire a toolbar faceted filter or `Select` that writes it through
+   `onSearchChange`. **Reset `page` to 0 whenever a filter changes.**
 5. Add `SomeResourceListParams` coverage in `src/api/<resource>.test.ts` if you add one.
 
 ## D. Add or change an enum value

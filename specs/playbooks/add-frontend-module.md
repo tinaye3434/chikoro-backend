@@ -67,46 +67,90 @@ export type ThingFormValues = z.infer<typeof thingSchema>
 
 Mirror the backend's `@NotBlank`/`@NotNull`/`@Min`, and reuse its wording style.
 
-## 4. Page — `frontend/src/features/things/index.tsx`
+## 4. Search contract — `frontend/src/features/things/search.ts`
 
-Start from `features/students/index.tsx` and strip what you do not need. Keep:
+```ts
+import {
+  normalizeSort,
+  parsePage,
+  parsePageSize,
+  parsePositiveInt,
+} from '@/lib/list-search'
 
-- `export type ThingSearch = { page: number; size: number; sort: string; schoolId?: number }`
-- props `{ search, onSearchChange }`, no local pagination state
-- `useQuery` for the list **and** for every option list (schools, users, …) used by the form
-- one `saveMutation` (`create`/`update` by id) + one `deleteMutation`, both invalidating
-  `['things']` and toasting via `sonner`
-- `isError` branch using `normalizeApiError(...).message` + a retry button
-- `isPending` skeletons, empty-state row, pagination from `result.totalPages`
-- dialogs in their own files: `thing-form-dialog.tsx` (+ optionally details/delete dialogs)
+export type ThingSearch = {
+  page: number
+  size: number
+  sort: string
+  schoolId?: number
+}
+
+export const THING_SORT_FIELDS = ['id', 'createdAt', 'updatedAt', 'name'] as const
+export const THING_DEFAULT_SORT = 'name,asc'
+export const THING_DEFAULT_PAGE_SIZE = 20
+
+export function parseThingSearch(search: Record<string, unknown>): ThingSearch {
+  return {
+    page: parsePage(search.page),
+    size: parsePageSize(search.size, THING_DEFAULT_PAGE_SIZE),
+    sort: normalizeSort(search.sort, THING_SORT_FIELDS, THING_DEFAULT_SORT),
+    schoolId: parsePositiveInt(search.schoolId),
+  }
+}
+```
+
+`THING_SORT_FIELDS` must be the controller's `sortableFields()` **plus** `id, createdAt, updatedAt`.
+Add a `search.test.ts` next to it (defaults, clamping, rejected sort, non-positive id) — this is the
+only place the URL rules are allowed to live.
+
+## 5. Columns — `frontend/src/features/things/columns.tsx`
+
+A `thingColumns({ onView, onEdit, onDelete })` factory returning `ColumnDef<Thing>[]`. Column `id`s
+**are** the backend sort field names (that is what `useServerSort` writes into `?sort=`). Sortable
+columns use `DataTableColumnHeader`; the rest set `enableSorting: false`; the actions column sets
+`enableHiding: false` and `meta: { tdClassName: 'text-right' }`.
+
+## 6. Page — `frontend/src/features/things/index.tsx`
+
+Copy `features/students/index.tsx`, which already is the whole pattern:
+
+- props `{ search, onSearchChange }` — no local pagination/sort/filter state;
+- `useTableUrlState({ pageKey: 'page', pageSizeKey: 'size', pageNumbering: 'zero-based' })`,
+  `useServerSort({ sort, sortableFields, fallbackSort, onSortChange })`, and a `columnFilters` value
+  **derived from `search`** (never `useState`);
+- `useReactTable` with `manualPagination`/`manualSorting`/`manualFiltering` and
+  `pageCount: result.totalPages`;
+- `useQuery` for the list **and** for every option list (schools, users, …) used by the form;
+- `useSaveMutation` / `useDeleteMutation` from `@/components/crud`, plus `PageHeading`, `ListError`,
+  `ListSkeleton`, `ListEmpty`, `RecordDetailsDialog`, `DeleteRecordDialog`;
+- `DataTableToolbar` with `showSearch={false}` (no backend `q` yet) and one faceted filter per
+  enum/id filter the API exposes; feature modules keep their own `thing-form-dialog.tsx`.
 
 Every table interaction calls `onSearchChange` — never `setState` for page/size/sort/filter.
 
-## 5. Form dialog — `frontend/src/features/things/thing-form-dialog.tsx`
+## 7. Form dialog — `frontend/src/features/things/thing-form-dialog.tsx`
 
 `useForm<ThingFormValues>({ resolver: zodResolver(thingSchema), defaultValues })`; reset with
 `form.reset(...)` in an effect when the editing record changes; select fields map
 `String(id)` ↔ `Number(value)`; call `await onSubmit(values)` inside a `try/catch` so a rejected
 `mutateAsync` keeps the dialog open.
 
-## 6. Route — `frontend/src/routes/_authenticated/things/index.tsx`
+## 8. Route — `frontend/src/routes/_authenticated/things/index.tsx`
 
 ```tsx
 /* eslint-disable react-refresh/only-export-components */
 export const Route = createFileRoute('/_authenticated/things/')({
-  validateSearch: normalizeSearch,
+  validateSearch: parseThingSearch,
   component: ThingsRoute,
 })
 ```
 
-`normalizeSearch` must clamp exactly like the students route (`page ≥ 0`,
-`size ∈ [10,20,50,100]`, ids positive) and its `sort` regex must list **the same fields as the
-controller's `sortableFields()` plus `id, createdAt, updatedAt`**. Pass `search` and
+The route imports `parseThingSearch` from `@/features/things/search` — it holds **no** parsing logic
+(route files are excluded from coverage). Pass `search` and
 `onSearchChange={(next) => navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })}`.
 
 Do **not** touch `routes/_authenticated/$module.tsx` — the new route wins automatically.
 
-## 7. Verify
+## 9. Verify
 
 ```bash
 cd frontend
@@ -121,7 +165,7 @@ npm run knip
 Sanity-check the network tab: paths `/api/things`, `sort` values the backend accepts, no `console`
 output, and a 409 duplicate rendered as a toast message.
 
-## 8. Specs
+## 10. Specs
 
 Update `../00-domain-and-scope.md` (status matrix) — and `../31-frontend-backend-sync.md` only if
 you had to add a new invariant.

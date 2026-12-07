@@ -56,25 +56,3 @@ export async function updateStudent(id: number, input: StudentInput) {
 export async function deleteStudent(id: number) {
   await apiClient.delete(`/students/${id}`)
 }
-
-export type OptionResource = ResourceResponse<Record<string, unknown>>
-
-export async function listSchools() {
-  const response = await apiClient.get<SpringPage<OptionResource>>('/schools', {
-    params: { page: 0, size: 100, sort: 'name,asc' },
-  })
-  return response.data.content.map((item) => ({
-    id: item.id,
-    label: String(item.fields.name ?? `School ${item.id}`),
-  }))
-}
-
-export async function listUsers() {
-  const response = await apiClient.get<SpringPage<OptionResource>>('/users', {
-    params: { page: 0, size: 100, sort: 'username,asc' },
-  })
-  return response.data.content.map((item) => ({
-    id: item.id,
-    label: String(item.fields.username ?? `User ${item.id}`),
-  }))
-}

@@ -1,46 +1,28 @@
-import { useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Eye, Pencil, Plus, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  type ColumnFiltersState,
+  type OnChangeFn,
+} from '@tanstack/react-table'
+import { Plus } from 'lucide-react'
 import { normalizeApiError } from '@/api/client'
+import { listSchools, listUsers } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import {
   createStudent,
   deleteStudent,
-  listSchools,
   listStudents,
-  listUsers,
   updateStudent,
   type Student,
   type StudentInput,
 } from '@/api/students'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { useServerSort } from '@/hooks/use-server-sort'
+import { type NavigateFn, useTableUrlState } from '@/hooks/use-table-url-state'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -50,17 +32,29 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ConfigDrawer } from '@/components/config-drawer'
+import {
+  DeleteRecordDialog,
+  ListEmpty,
+  ListError,
+  ListSkeleton,
+  PageHeading,
+  RecordDetailsDialog,
+  useDeleteMutation,
+  useSaveMutation,
+  type DetailRow,
+} from '@/components/crud'
+import { DataTablePagination, DataTableToolbar } from '@/components/data-table'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ThemeSwitch } from '@/components/theme-switch'
+import { studentColumns } from './columns'
+import {
+  STUDENT_DEFAULT_PAGE_SIZE,
+  STUDENT_DEFAULT_SORT,
+  STUDENT_SORT_FIELDS,
+  type StudentSearch,
+} from './search'
 import { StudentFormDialog } from './student-form-dialog'
-
-export type StudentSearch = {
-  page: number
-  size: number
-  sort: string
-  schoolId?: number
-}
 
 type Props = {
   search: StudentSearch
@@ -68,16 +62,14 @@ type Props = {
 }
 
 export function StudentsPage({ search, onSearchChange }: Props) {
-  const queryClient = useQueryClient()
-  const [editing, setEditing] = useState<Student | null>(null)
   const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<Student | null>(null)
   const [viewing, setViewing] = useState<Student | null>(null)
   const [deleting, setDeleting] = useState<Student | null>(null)
-  const params = useMemo(() => ({ ...search }), [search])
 
   const studentsQuery = useQuery({
-    queryKey: queryKeys.students(params),
-    queryFn: () => listStudents(params),
+    queryKey: queryKeys.students(search),
+    queryFn: () => listStudents(search),
   })
   const schoolsQuery = useQuery({
     queryKey: queryKeys.schools,
@@ -85,40 +77,141 @@ export function StudentsPage({ search, onSearchChange }: Props) {
   })
   const usersQuery = useQuery({ queryKey: queryKeys.users, queryFn: listUsers })
 
-  const saveMutation = useMutation({
-    mutationFn: ({
-      student,
-      input,
-    }: {
-      student: Student | null
-      input: StudentInput
-    }) => (student ? updateStudent(student.id, input) : createStudent(input)),
-    onSuccess: async (_, variables) => {
-      await queryClient.invalidateQueries({ queryKey: ['students'] })
-      toast.success(variables.student ? 'Student updated' : 'Student created')
-    },
+  const saveMutation = useSaveMutation<StudentInput>({
+    resourceKey: ['students'],
+    create: createStudent,
+    update: updateStudent,
+    createdMessage: 'Student created',
+    updatedMessage: 'Student updated',
   })
-  const deleteMutation = useMutation({
-    mutationFn: (student: Student) => deleteStudent(student.id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['students'] })
-      setDeleting(null)
-      toast.success('Student deleted')
-    },
-    onError: (error) => toast.error(normalizeApiError(error).message),
+  const deleteMutation = useDeleteMutation<Student>({
+    resourceKey: ['students'],
+    remove: deleteStudent,
+    successMessage: 'Student deleted',
+    onDeleted: () => setDeleting(null),
   })
 
-  function changeSort(field: string) {
-    const [currentField, currentDirection = 'asc'] = search.sort.split(',')
-    const direction =
-      currentField === field && currentDirection === 'asc' ? 'desc' : 'asc'
-    onSearchChange({ sort: `${field},${direction}`, page: 0 })
+  // `useTableUrlState` speaks `NavigateFn`; the page owns the actual navigation.
+  const navigate: NavigateFn = useCallback(
+    (options) => {
+      if (options.search === true) return
+      const next =
+        typeof options.search === 'function'
+          ? options.search(search)
+          : options.search
+      onSearchChange(next as Partial<StudentSearch>)
+    },
+    [onSearchChange, search]
+  )
+
+  const { pagination, onPaginationChange, ensurePageInRange } =
+    useTableUrlState({
+      search,
+      navigate,
+      pagination: {
+        pageKey: 'page',
+        pageSizeKey: 'size',
+        defaultPageSize: STUDENT_DEFAULT_PAGE_SIZE,
+        pageNumbering: 'zero-based',
+      },
+    })
+
+  const { sorting, onSortingChange } = useServerSort({
+    sort: search.sort,
+    sortableFields: STUDENT_SORT_FIELDS,
+    fallbackSort: STUDENT_DEFAULT_SORT,
+    onSortChange: (sort) => onSearchChange({ sort, page: 0 }),
+  })
+
+  // The URL is the only filter state: back/forward and deep links stay honest.
+  const columnFilters = useMemo<ColumnFiltersState>(
+    () =>
+      search.schoolId
+        ? [{ id: 'school', value: [String(search.schoolId)] }]
+        : [],
+    [search.schoolId]
+  )
+
+  const onColumnFiltersChange: OnChangeFn<ColumnFiltersState> = (updater) => {
+    const next =
+      typeof updater === 'function' ? updater(columnFilters) : updater
+    const selected = next.find((filter) => filter.id === 'school')?.value
+    const schoolId =
+      Array.isArray(selected) && selected.length
+        ? Number(selected[0])
+        : undefined
+    onSearchChange({
+      schoolId: Number.isInteger(schoolId) ? schoolId : undefined,
+      page: 0,
+    })
   }
+
+  // Column ids are the backend sort keys, so a header click maps 1:1.
+  const columns = useMemo(
+    () =>
+      studentColumns({
+        onView: setViewing,
+        onEdit: (student) => {
+          setEditing(student)
+          setFormOpen(true)
+        },
+        onDelete: setDeleting,
+      }),
+    []
+  )
 
   const page = studentsQuery.data
   const students = page?.content ?? []
-  const schools = schoolsQuery.data ?? []
-  const users = usersQuery.data ?? []
+
+  const table = useReactTable({
+    data: students,
+    columns,
+    state: { pagination, sorting, columnFilters },
+    pageCount: page?.totalPages ?? 0,
+    manualPagination: true,
+    manualSorting: true,
+    manualFiltering: true,
+    onPaginationChange,
+    onSortingChange,
+    onColumnFiltersChange,
+    getCoreRowModel: getCoreRowModel(),
+  })
+
+  // Deleting the last row of the last page leaves `?page=` dangling.
+  const totalPages = page?.totalPages
+  useEffect(() => {
+    if (totalPages !== undefined) {
+      ensurePageInRange(totalPages, { resetTo: 'last' })
+    }
+  }, [ensurePageInRange, totalPages])
+
+  const schoolOptions = (schoolsQuery.data ?? []).map((school) => ({
+    label: school.label,
+    value: String(school.id),
+  }))
+
+  const detailRows: DetailRow[] = viewing
+    ? [
+        { label: 'Student number', value: viewing.fields.studentNumber },
+        {
+          label: 'Name',
+          value: `${viewing.fields.firstName} ${viewing.fields.surname}`,
+        },
+        { label: 'Email', value: viewing.fields.email },
+        { label: 'Phone', value: viewing.fields.phoneNumber || '—' },
+        { label: 'Address', value: viewing.fields.address || '—' },
+        { label: 'School', value: viewing.fields.school.label },
+        { label: 'User account', value: viewing.fields.user.label },
+        {
+          label: 'Created',
+          value: new Date(viewing.audit.createdAt).toLocaleString(),
+        },
+        {
+          label: 'Updated',
+          value: new Date(viewing.audit.updatedAt).toLocaleString(),
+        },
+      ]
+    : []
 
   return (
     <>
@@ -130,13 +223,10 @@ export function StudentsPage({ search, onSearchChange }: Props) {
         <ConfigDrawer />
       </Header>
       <Main>
-        <div className='mb-6 flex flex-wrap items-start justify-between gap-4'>
-          <div>
-            <h1 className='text-2xl font-bold tracking-tight'>Students</h1>
-            <p className='text-muted-foreground'>
-              Manage student profiles and their linked school accounts.
-            </p>
-          </div>
+        <PageHeading
+          title='Students'
+          description='Manage student profiles and their linked school accounts.'
+        >
           <Button
             onClick={() => {
               setEditing(null)
@@ -147,170 +237,92 @@ export function StudentsPage({ search, onSearchChange }: Props) {
             <Plus />
             Add student
           </Button>
-        </div>
+        </PageHeading>
 
         <Card>
           <CardContent className='space-y-4 pt-6'>
-            <div className='flex flex-wrap items-center gap-3'>
-              <Select
-                value={search.schoolId ? String(search.schoolId) : 'all'}
-                onValueChange={(value) =>
-                  onSearchChange({
-                    schoolId: value === 'all' ? undefined : Number(value),
-                    page: 0,
-                  })
-                }
-              >
-                <SelectTrigger className='w-64'>
-                  <SelectValue placeholder='All schools' />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='all'>All schools</SelectItem>
-                  {schools.map((school) => (
-                    <SelectItem key={school.id} value={String(school.id)}>
-                      {school.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <span className='text-sm text-muted-foreground'>
-                {page
-                  ? `${page.totalElements} student${page.totalElements === 1 ? '' : 's'}`
-                  : 'Loading students…'}
-              </span>
-            </div>
-
             {studentsQuery.isError ? (
-              <div className='rounded-md border border-destructive/30 bg-destructive/5 p-6 text-sm'>
-                <p className='font-medium text-destructive'>
-                  Students could not be loaded.
-                </p>
-                <p className='mt-1 text-muted-foreground'>
-                  {normalizeApiError(studentsQuery.error).message}
-                </p>
-                <Button
-                  className='mt-4'
-                  variant='outline'
-                  onClick={() => studentsQuery.refetch()}
-                >
-                  Try again
-                </Button>
-              </div>
-            ) : studentsQuery.isPending ? (
-              <div className='space-y-3'>
-                {Array.from({ length: 5 }, (_, index) => (
-                  <Skeleton key={index} className='h-12 w-full' />
-                ))}
-              </div>
+              <ListError
+                title='Students could not be loaded.'
+                message={normalizeApiError(studentsQuery.error).message}
+                onRetry={() => void studentsQuery.refetch()}
+              />
+            ) : !page ? (
+              <ListSkeleton rows={5} />
             ) : (
-              <div className='overflow-x-auto rounded-md border'>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <SortableHead
-                        label='Student number'
-                        field='studentNumber'
-                        search={search}
-                        onSort={changeSort}
-                      />
-                      <SortableHead
-                        label='First name'
-                        field='firstName'
-                        search={search}
-                        onSort={changeSort}
-                      />
-                      <SortableHead
-                        label='Surname'
-                        field='surname'
-                        search={search}
-                        onSort={changeSort}
-                      />
-                      <SortableHead
-                        label='Email'
-                        field='email'
-                        search={search}
-                        onSort={changeSort}
-                      />
-                      <TableHead>Phone</TableHead>
-                      <TableHead>School</TableHead>
-                      <TableHead>Updated</TableHead>
-                      <TableHead className='text-right'>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {students.length ? (
-                      students.map((student) => (
-                        <TableRow key={student.id}>
-                          <TableCell className='font-medium'>
-                            {student.fields.studentNumber}
-                          </TableCell>
-                          <TableCell>{student.fields.firstName}</TableCell>
-                          <TableCell>{student.fields.surname}</TableCell>
-                          <TableCell>{student.fields.email}</TableCell>
-                          <TableCell>
-                            {student.fields.phoneNumber || '—'}
-                          </TableCell>
-                          <TableCell>{student.fields.school.label}</TableCell>
-                          <TableCell>
-                            {new Date(
-                              student.audit.updatedAt
-                            ).toLocaleDateString()}
-                          </TableCell>
-                          <TableCell>
-                            <div className='flex justify-end gap-1'>
-                              <Button
-                                size='icon'
-                                variant='ghost'
-                                aria-label='View student'
-                                onClick={() => setViewing(student)}
+              <>
+                <DataTableToolbar
+                  table={table}
+                  showSearch={false}
+                  filters={[
+                    {
+                      columnId: 'school',
+                      title: 'School',
+                      options: schoolOptions,
+                    },
+                  ]}
+                />
+                <div className='overflow-x-auto rounded-md border'>
+                  <Table>
+                    <TableHeader>
+                      {table.getHeaderGroups().map((headerGroup) => (
+                        <TableRow key={headerGroup.id}>
+                          {headerGroup.headers.map((header) => (
+                            <TableHead
+                              key={header.id}
+                              colSpan={header.colSpan}
+                              className={
+                                header.column.columnDef.meta?.thClassName
+                              }
+                            >
+                              {header.isPlaceholder
+                                ? null
+                                : flexRender(
+                                    header.column.columnDef.header,
+                                    header.getContext()
+                                  )}
+                            </TableHead>
+                          ))}
+                        </TableRow>
+                      ))}
+                    </TableHeader>
+                    <TableBody>
+                      {table.getRowModel().rows.length ? (
+                        table.getRowModel().rows.map((row) => (
+                          <TableRow key={row.id}>
+                            {row.getVisibleCells().map((cell) => (
+                              <TableCell
+                                key={cell.id}
+                                className={
+                                  cell.column.columnDef.meta?.tdClassName
+                                }
                               >
-                                <Eye />
-                              </Button>
-                              <Button
-                                size='icon'
-                                variant='ghost'
-                                aria-label='Edit student'
-                                onClick={() => {
-                                  setEditing(student)
-                                  setFormOpen(true)
-                                }}
-                              >
-                                <Pencil />
-                              </Button>
-                              <Button
-                                size='icon'
-                                variant='ghost'
-                                aria-label='Delete student'
-                                onClick={() => setDeleting(student)}
-                              >
-                                <Trash2 />
-                              </Button>
-                            </div>
+                                {flexRender(
+                                  cell.column.columnDef.cell,
+                                  cell.getContext()
+                                )}
+                              </TableCell>
+                            ))}
+                          </TableRow>
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={columns.length}>
+                            <ListEmpty message='No students match the selected filters.' />
                           </TableCell>
                         </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell
-                          colSpan={8}
-                          className='h-28 text-center text-muted-foreground'
-                        >
-                          No students match the selected school.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-
-            {page && (
-              <Pagination
-                page={page.number}
-                totalPages={page.totalPages}
-                size={search.size}
-                onChange={(next) => onSearchChange(next)}
-              />
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+                <div className='flex flex-col gap-3'>
+                  <span className='text-sm text-muted-foreground'>
+                    {page.totalElements} student
+                    {page.totalElements === 1 ? '' : 's'}
+                  </span>
+                  <DataTablePagination table={table} />
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -319,188 +331,37 @@ export function StudentsPage({ search, onSearchChange }: Props) {
       <StudentFormDialog
         open={formOpen}
         student={editing}
-        schools={schools}
-        users={users}
+        schools={schoolsQuery.data ?? []}
+        users={usersQuery.data ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>
-          saveMutation.mutateAsync({ student: editing, input })
+          saveMutation.mutateAsync({ id: editing?.id ?? null, input })
         }
       />
-      <StudentDetails
-        student={viewing}
+      <RecordDetailsDialog
+        open={!!viewing}
+        title='Student details'
+        description='Full student and audit information.'
+        rows={detailRows}
         onOpenChange={(open) => !open && setViewing(null)}
       />
-      <DeleteDialog
-        student={deleting}
+      <DeleteRecordDialog
+        open={!!deleting}
+        title='Delete student?'
+        description={
+          <>
+            This will remove {deleting?.fields.firstName}{' '}
+            {deleting?.fields.surname} from active student records. This action
+            cannot be undone from the frontend.
+          </>
+        }
+        confirmLabel='Delete student'
         pending={deleteMutation.isPending}
         onOpenChange={(open) => !open && setDeleting(null)}
-        onConfirm={() => deleting && deleteMutation.mutate(deleting)}
+        onConfirm={() => {
+          if (deleting) deleteMutation.mutate(deleting)
+        }}
       />
     </>
-  )
-}
-
-function SortableHead({
-  label,
-  field,
-  search,
-  onSort,
-}: {
-  label: string
-  field: string
-  search: StudentSearch
-  onSort: (field: string) => void
-}) {
-  const [active, direction] = search.sort.split(',')
-  return (
-    <TableHead>
-      <Button
-        variant='ghost'
-        className='-ml-3 h-8'
-        onClick={() => onSort(field)}
-      >
-        {label}
-        {active === field &&
-          (direction === 'desc' ? <ArrowDown /> : <ArrowUp />)}
-      </Button>
-    </TableHead>
-  )
-}
-
-function Pagination({
-  page,
-  totalPages,
-  size,
-  onChange,
-}: {
-  page: number
-  totalPages: number
-  size: number
-  onChange: (next: Partial<StudentSearch>) => void
-}) {
-  return (
-    <div className='flex flex-wrap items-center justify-between gap-3'>
-      <div className='flex items-center gap-2 text-sm text-muted-foreground'>
-        <span>Rows per page</span>
-        <Select
-          value={String(size)}
-          onValueChange={(value) => onChange({ size: Number(value), page: 0 })}
-        >
-          <SelectTrigger className='w-20'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {[10, 20, 50, 100].map((value) => (
-              <SelectItem key={value} value={String(value)}>
-                {value}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className='flex items-center gap-2'>
-        <span className='text-sm text-muted-foreground'>
-          Page {totalPages ? page + 1 : 0} of {totalPages}
-        </span>
-        <Button
-          variant='outline'
-          size='sm'
-          disabled={page <= 0}
-          onClick={() => onChange({ page: page - 1 })}
-        >
-          Previous
-        </Button>
-        <Button
-          variant='outline'
-          size='sm'
-          disabled={page + 1 >= totalPages}
-          onClick={() => onChange({ page: page + 1 })}
-        >
-          Next
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-function StudentDetails({
-  student,
-  onOpenChange,
-}: {
-  student: Student | null
-  onOpenChange: (open: boolean) => void
-}) {
-  if (!student) return null
-  const rows = [
-    ['Student number', student.fields.studentNumber],
-    ['Name', `${student.fields.firstName} ${student.fields.surname}`],
-    ['Email', student.fields.email],
-    ['Phone', student.fields.phoneNumber || '—'],
-    ['Address', student.fields.address || '—'],
-    ['School', student.fields.school.label],
-    ['User account', student.fields.user.label],
-    ['Created', new Date(student.audit.createdAt).toLocaleString()],
-    ['Updated', new Date(student.audit.updatedAt).toLocaleString()],
-  ]
-  return (
-    <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Student details</DialogTitle>
-          <DialogDescription>
-            Full student and audit information.
-          </DialogDescription>
-        </DialogHeader>
-        <dl className='grid gap-3 sm:grid-cols-2'>
-          {rows.map(([label, value]) => (
-            <div key={label}>
-              <dt className='text-xs font-medium text-muted-foreground uppercase'>
-                {label}
-              </dt>
-              <dd className='mt-1 text-sm'>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function DeleteDialog({
-  student,
-  pending,
-  onOpenChange,
-  onConfirm,
-}: {
-  student: Student | null
-  pending: boolean
-  onOpenChange: (open: boolean) => void
-  onConfirm: () => void
-}) {
-  return (
-    <AlertDialog open={!!student} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete student?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This will remove {student?.fields.firstName}{' '}
-            {student?.fields.surname} from active student records. This action
-            cannot be undone from the frontend.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={pending}
-            onClick={(event) => {
-              event.preventDefault()
-              onConfirm()
-            }}
-          >
-            {pending ? 'Deleting…' : 'Delete student'}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   )
 }
