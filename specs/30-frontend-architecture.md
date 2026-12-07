@@ -33,10 +33,11 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 | --- | --- | --- |
 | `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`), shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths |
 | `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
+| `src/features/dashboard/` | `launcher.tsx` (`/`), `groups/<group>.tsx` (one dashboard per group), `use-counts.ts`, and the `kpi-card` / `count-bar-chart` / `planned-card` pieces | Counts come from `api/dashboard.ts#countResource`; a planned module renders `planned-card`, never demo data |
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
-| `src/components/layout/` | Shell: `header`, `main`, sidebar (`data/sidebar-data.ts`), theme/config switches | |
-| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by `/students`, `/schools`, `/programmes`, `/courses` (+ offerings), `/academic-years` (+ terms), `/classes` (+ class years) and `/lecturers` |
+| `src/components/layout/` | Shells (`launcher-layout` without a sidebar, `group-layout` with one), `app-sidebar` + `group-switcher`, `header`, `main`, and the nav registry `data/sidebar-data.ts` | The registry is the single navigation truth — see [The nav registry](#the-nav-registry) |
+| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students` and `/people/lecturers` |
 | `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module |
 | `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-dialog-state`, `use-mobile` | URL-state helpers live here |
 | `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `dates.ts` (`LocalDate` ⇄ `yyyy-MM-dd`, no timezone drift), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
@@ -46,19 +47,58 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 ## Routing
 
-- File-based: a file's path **is** the URL. `src/routes/_authenticated/students/index.tsx` →
-  `/students`. `_authenticated` is a layout route (`route.tsx`) with no URL segment.
-- `src/routes/_authenticated/$module.tsx` is a catch-all: any unmapped single segment
-  (`/invoices`, `/lecturers`, `/academic-years`, …) renders `ComingSoonPage`. Adding a real module
-  means creating `routes/_authenticated/<module>/index.tsx`, which then takes precedence — you do
-  not edit the catch-all.
-- Error routes live in the pathless `(errors)` group: `401`, `403`, `404`, `500`, `503`.
-  There is no auth guard today, so they are reachable only by navigation.
+- File-based: a file's path **is** the URL. `src/routes/_authenticated/academics/schools/index.tsx`
+  → `/academics/schools`. `_authenticated` is a layout route (`route.tsx`) with no URL segment.
+- Every page sits under one of four group prefixes — see [Grouped module URLs](#grouped-module-urls).
+  Any other top-level URL falls through to `(errors)/404`.
+- Error routes live in the pathless `(errors)` group: `401`, `403`, `404`, `500`, `503`. The
+  navigable error *page* is `/errors/$error`
+  (`routes/_authenticated/_launcher/errors/$error.tsx`), which renders inside the launcher shell and
+  therefore adds no `Header` of its own. There is no auth guard today, so they are reachable only by
+  navigation.
 - Never edit `src/routeTree.gen.ts`; the Vite plugin regenerates it on `npm run dev`/`build`.
 - Route files are the only place allowed to use `createFileRoute`, `Route.useSearch()` and
   `Route.useNavigate()`. They also carry
   `/* eslint-disable react-refresh/only-export-components */` because they export `Route` next to a
   component — keep that comment in new route files.
+
+### Grouped module URLs
+
+Four groups own the URL space (decision D4 in `ROADMAP.md`): **Academics** `/academics/*`,
+**People** `/people/*`, **Finance** `/finance/*` and **System** `/system/*`. `/` is the launcher;
+there are no flat module URLs and no redirects.
+
+- `routes/_authenticated/_launcher/` (`route.tsx` + `index.tsx`) renders `LauncherLayout`
+  (`components/layout/launcher-layout.tsx`): sticky top bar, **no sidebar**, and the group cards from
+  `features/dashboard/launcher.tsx`.
+- `routes/_authenticated/route.tsx` is providers only — `SearchProvider` + `LayoutProvider` and an
+  `<Outlet />`. The chrome belongs to the shells, which is what lets `/` be sidebar-free.
+- `routes/_authenticated/<group>/route.tsx` renders `GroupLayout` with that group's `ModuleGroup`
+  (`components/layout/group-layout.tsx`) and is the only place `AppSidebar` is mounted. It renders
+  the sidebar scoped to that group plus a `GroupSwitcher` footer (other groups + "All groups").
+- `routes/_authenticated/<group>/index.tsx` is the group dashboard
+  (`features/dashboard/groups/<group>.tsx`), and `routes/_authenticated/<group>/$module.tsx` is the
+  group's catch-all: any unmapped single segment (`/people/enrollments`, `/finance/invoices`,
+  `/system/users-and-roles`) renders `ComingSoonPage` **inside that group's shell**. Adding a real
+  module means creating `routes/_authenticated/<group>/<module>/index.tsx`, which then takes
+  precedence — you do not edit the catch-all and you do not add a top-level route.
+- Settings moved with the group: `/system/settings`, `/system/settings/account`, `.../appearance`,
+  `.../notifications`, `.../display`. `/settings/*` no longer exists.
+
+### The nav registry
+
+`components/layout/data/sidebar-data.ts` is the **single navigation truth**:
+
+| Export | Shape | Used by |
+| --- | --- | --- |
+| `moduleGroups` | `ModuleGroup[]` — `{ id, title, description, icon, to }` | launcher cards, group switcher, `CommandMenu`, `LauncherLayout` top nav |
+| `moduleGroupById` | `Record<ModuleGroupId, ModuleGroup>` | `routes/_authenticated/<group>/route.tsx` |
+| `navByGroup` | `Record<ModuleGroupId, NavGroup[]>` | `AppSidebar`, `CommandMenu`, group dashboards |
+| `moduleTitle` | `(groupId, slug) => string \| undefined` | `ComingSoonPage` heading |
+
+Register a module **once**, in `navByGroup[groupId]`, with a `url` prefixed by `/${groupId}/`.
+`sidebar-data.test.ts` enforces unique ids and URLs, one dashboard per group and every URL inside its
+own group prefix; never restate a module list in a component.
 
 ### Two-resource modules
 
@@ -66,9 +106,10 @@ Four sidebar entries are backed by two endpoints each. The convention (decision 
 is **one route per resource plus a shared tab strip** — not tabs inside a single route, because each
 resource needs its own `page`/`size`/`sort` and therefore its own `validateSearch`.
 
-- Routes are siblings in one folder: `routes/_authenticated/academic-years/index.tsx` →
-  `/academic-years` and `.../academic-years/terms.tsx` → `/academic-years/terms`. The first route is
-  the sidebar URL; the second is reached through the tabs or a deep link.
+- Routes are siblings in one folder: `routes/_authenticated/academics/academic-years/index.tsx` →
+  `/academics/academic-years` and `.../academic-years/terms.tsx` →
+  `/academics/academic-years/terms`. The first route is the sidebar URL; the second is reached
+  through the tabs or a deep link.
 - `features/<module>/tabs.ts` exports the `ModuleTab[]` (`{ label, to }`) for the whole entry;
   `components/crud/module-tabs.tsx` renders it with `TabsTrigger asChild` + `Link`, so a tab click is
   a real navigation.
@@ -203,5 +244,7 @@ browser provider `playwright`, coverage excludes `components/ui`, `assets`,
 `src/hooks/use-server-sort.test.ts`, and one `src/features/<module>/search.test.ts` per implemented
 module (`students`, `schools`, `programmes`, `courses`, `academic-years`, `terms`, `classes`,
 `class-academic-years`, `lecturers`, `class-courses`) — put new parsers there rather than in a route
-file.
+file. `src/components/layout/data/sidebar-data.test.ts` guards the nav registry (unique ids and URLs,
+every URL inside its group prefix) and `src/context/search-provider.test.tsx` covers the palette over
+that registry.
 

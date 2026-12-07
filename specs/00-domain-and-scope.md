@@ -69,27 +69,35 @@ Cross-school links raise `400` with "`<label>` belongs to another school"
 
 ## Module status matrix (2026-12-07)
 
-| Sidebar route | Backend endpoints | Frontend |
-| --- | --- | --- |
-| `/` | — (no dashboard API) | template dashboard, static demo data |
-| `/schools` | `/api/schools` | **implemented** (`features/schools/`) |
-| `/programmes` | `/api/programmes` | **implemented** (`features/programmes/`) |
-| `/classes` | `/api/school-classes`, `/api/class-academic-years` | **implemented** (`features/classes/`, `features/class-academic-years/`) |
-| `/courses` | `/api/courses`, `/api/class-courses` | **implemented** (`features/courses/`, `features/class-courses/`) |
-| `/academic-years` | `/api/academic-years`, `/api/terms` | **implemented** (`features/academic-years/`, `features/terms/`) |
-| `/students` | `/api/students` | **implemented** (`features/students/`) |
-| `/lecturers` | `/api/lecturers` | **implemented** (`features/lecturers/`) |
-| `/enrollments` | `/api/student-enrollments` | `ComingSoonPage` |
-| `/attendance` | `/api/attendance-sessions`, `/api/attendance-records` | `ComingSoonPage` |
-| `/results` | `/api/coursework-results`, `/api/annual-exam-results` | `ComingSoonPage` |
-| `/fees` | `/api/fee-types`, `/api/fee-structures` | `ComingSoonPage` |
-| `/invoices` | `/api/invoices` (+ `/{id}/items`) | `ComingSoonPage` |
-| `/payments` | `/api/payments` | `ComingSoonPage` |
-| `/users-and-roles` | `/api/users`, `/api/roles` | `ComingSoonPage` |
-| `/settings/*` | — | template pages |
+Every page lives under a group prefix; `/` is the group launcher (decision D4 in `ROADMAP.md`). The
+shells are `routes/_authenticated/_launcher/` (`LauncherLayout`, no sidebar) and
+`routes/_authenticated/<group>/route.tsx` (`GroupLayout`, sidebar). "`ComingSoonPage`" means the
+group's `<group>/$module.tsx` catch-all serves the placeholder **inside that group's shell**; there is
+no feature folder for it yet.
 
-"`ComingSoonPage`" means the route is served by the catch-all
-`frontend/src/routes/_authenticated/$module.tsx`; there is no feature folder for it yet.
+| Group | Route | Backend endpoints | Frontend |
+| --- | --- | --- | --- |
+| — | `/` | — (launcher is static; dashboards only count) | launcher, `features/dashboard/launcher.tsx` |
+| Academics | `/academics` | counts over `/api/schools`, `/api/programmes`, `/api/courses`, `/api/academic-years`, `/api/school-classes`, `/api/class-academic-years`, `/api/class-courses` | dashboard, `features/dashboard/groups/academics.tsx` |
+| Academics | `/academics/schools` | `/api/schools` | **implemented** (`features/schools/`) |
+| Academics | `/academics/programmes` | `/api/programmes` | **implemented** (`features/programmes/`) |
+| Academics | `/academics/courses` | `/api/courses`, `/api/class-courses` | **implemented** (`features/courses/`, `features/class-courses/`) |
+| Academics | `/academics/academic-years` | `/api/academic-years`, `/api/terms` | **implemented** (`features/academic-years/`, `features/terms/`) |
+| Academics | `/academics/classes` | `/api/school-classes`, `/api/class-academic-years` | **implemented** (`features/classes/`, `features/class-academic-years/`) |
+| People | `/people` | counts over `/api/students`, `/api/lecturers` | dashboard, `features/dashboard/groups/people.tsx` |
+| People | `/people/students` | `/api/students` | **implemented** (`features/students/`) |
+| People | `/people/lecturers` | `/api/lecturers` | **implemented** (`features/lecturers/`) |
+| People | `/people/enrollments` | `/api/student-enrollments` | `ComingSoonPage` |
+| People | `/people/attendance` | `/api/attendance-sessions`, `/api/attendance-records` | `ComingSoonPage` |
+| People | `/people/results` | `/api/coursework-results`, `/api/annual-exam-results` | `ComingSoonPage` |
+| Finance | `/finance` | counts over `/api/fee-types`, `/api/fee-structures` | dashboard, `features/dashboard/groups/finance.tsx` |
+| Finance | `/finance/fees` | `/api/fee-types`, `/api/fee-structures` | `ComingSoonPage` |
+| Finance | `/finance/invoices` | `/api/invoices` (+ `/{id}/items`) | `ComingSoonPage` |
+| Finance | `/finance/payments` | `/api/payments` | `ComingSoonPage` |
+| System | `/system` | counts over `/api/users`, `/api/roles` | dashboard, `features/dashboard/groups/system.tsx` |
+| System | `/system/users-and-roles` | `/api/users`, `/api/roles` | `ComingSoonPage` |
+| System | `/system/settings/*` | — | template pages (`features/settings/`) |
+| System | `/system/help-center` | — | template page |
 
 ## Explicitly out of scope (do not invent)
 

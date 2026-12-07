@@ -23,8 +23,4 @@ type NavGroup = {
   items: NavItem[]
 }
 
-type SidebarData = {
-  navGroups: NavGroup[]
-}
-
-export type { SidebarData, NavGroup, NavItem, NavCollapsible, NavLink }
+export type { NavGroup, NavItem, NavCollapsible, NavLink }

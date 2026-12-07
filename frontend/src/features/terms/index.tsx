@@ -238,7 +238,10 @@ export function TermsPage({ search, onSearchChange }: Props) {
           </Button>
         </PageHeading>
 
-        <ModuleTabs value='/academic-years/terms' tabs={ACADEMIC_YEAR_TABS} />
+        <ModuleTabs
+          value='/academics/academic-years/terms'
+          tabs={ACADEMIC_YEAR_TABS}
+        />
 
         <Card>
           <CardContent className='space-y-4 pt-6'>

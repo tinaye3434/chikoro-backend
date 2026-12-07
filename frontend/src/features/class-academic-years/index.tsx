@@ -255,7 +255,7 @@ export function ClassYearsPage({ search, onSearchChange }: Props) {
           </Button>
         </PageHeading>
 
-        <ModuleTabs value='/classes/class-years' tabs={CLASS_TABS} />
+        <ModuleTabs value='/academics/classes/class-years' tabs={CLASS_TABS} />
 
         <Card>
           <CardContent className='space-y-4 pt-6'>

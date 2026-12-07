@@ -1,4 +1,6 @@
 export const queryKeys = {
+  dashboard: (resource: string, filters?: unknown) =>
+    ['dashboard', resource, filters ?? {}] as const,
   students: (params?: unknown) => ['students', params] as const,
   student: (id: number) => ['students', id] as const,
   schools: (params?: unknown) => ['schools', params] as const,

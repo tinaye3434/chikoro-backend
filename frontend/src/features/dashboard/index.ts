@@ -1,0 +1,5 @@
+export { GroupLauncher } from './launcher'
+export { AcademicsDashboard } from './groups/academics'
+export { PeopleDashboard } from './groups/people'
+export { FinanceDashboard } from './groups/finance'
+export { SystemDashboard } from './groups/system'

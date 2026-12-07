@@ -1,10 +1,12 @@
 # Playbook — replace a `ComingSoonPage` with a real module
 
 Reference material: `../30-frontend-architecture.md`, `../31-frontend-backend-sync.md`,
-`../11-resource-fields.md`. Copy `features/students/` + `routes/_authenticated/students/index.tsx`
-(faceted filter + option lists), or one of the plain modules — `features/schools/`,
-`features/programmes/`, `features/courses/` + their `routes/_authenticated/<module>/index.tsx`
-(no filters, no option lists). Together they are the reference implementation.
+`../11-resource-fields.md`. Copy `features/students/` +
+`routes/_authenticated/people/students/index.tsx` (faceted filter + option lists), or one of the plain
+modules — `features/schools/`, `features/programmes/`, `features/courses/` + their
+`routes/_authenticated/academics/<module>/index.tsx` (no filters, no option lists). Together they are
+the reference implementation. Every module lives under its group prefix (`/academics`, `/people`,
+`/finance`, `/system`) — never at the top level.
 
 ## 0. Preconditions
 
@@ -148,11 +150,11 @@ Every table interaction calls `onSearchChange` — never `setState` for page/siz
 The picker blocks future days by default (the birth-date rule), so calendars pass
 `disabled={() => false}`.
 
-## 8. Route — `frontend/src/routes/_authenticated/things/index.tsx`
+## 8. Route — `frontend/src/routes/_authenticated/<group>/<module>/index.tsx`
 
 ```tsx
 /* eslint-disable react-refresh/only-export-components */
-export const Route = createFileRoute('/_authenticated/things/')({
+export const Route = createFileRoute('/_authenticated/academics/things/')({
   validateSearch: parseThingSearch,
   component: ThingsRoute,
 })
@@ -162,12 +164,18 @@ The route imports `parseThingSearch` from `@/features/things/search` — it hold
 (route files are excluded from coverage). Pass `search` and
 `onSearchChange={(next) => navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })}`.
 
-Do **not** touch `routes/_authenticated/$module.tsx` — the new route wins automatically.
+Do **not** touch `routes/_authenticated/<group>/$module.tsx` — the new route wins automatically.
+
+Then register the URL once in `components/layout/data/sidebar-data.ts` under `navByGroup[<group>]`
+(`{ title: 'Things', url: '/academics/things' }`). The sidebar, the command palette, the launcher and
+the group dashboards all read that registry, and `sidebar-data.test.ts` fails if the URL is missing,
+duplicated, or outside its group prefix.
 
 ### Two-resource entries
 
-When one sidebar URL is backed by two endpoints (`/academic-years` + `/academic-years/terms`), add a
-second sibling route (`routes/_authenticated/<module>/<second>.tsx`) with **its own** `validateSearch`,
+When one sidebar URL is backed by two endpoints (`/academics/academic-years` +
+`/academics/academic-years/terms`), add a second sibling route
+(`routes/_authenticated/<group>/<module>/<second>.tsx`) with **its own** `validateSearch`,
 feature folder and `search.ts`. The tab strip is `components/crud/module-tabs.tsx`, fed by
 `features/<module>/tabs.ts` (`ModuleTab[] = { label, to }`) and rendered between `PageHeading` and the
 `Card` on **both** pages with `value` set to the page's own route. Do not merge the two resources into
@@ -179,7 +187,7 @@ modules).
 
 ```bash
 cd frontend
-npm run dev            # visit /things, exercise filter/sort/pagination, create/edit/delete
+npm run dev            # visit /academics/things, exercise filter/sort/pagination, create/edit/delete
 npm run lint
 npm run format:check
 npm run test

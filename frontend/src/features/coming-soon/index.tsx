@@ -1,4 +1,4 @@
-import { Link, useParams } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Construction } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -8,34 +8,32 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import {
+  type ModuleGroup,
+  moduleTitle,
+} from '@/components/layout/data/sidebar-data'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 
-const moduleNames: Record<string, string> = {
-  'academic-years': 'Academic Years & Terms',
-  attendance: 'Attendance',
-  classes: 'Classes',
-  courses: 'Courses',
-  enrollments: 'Enrollments',
-  fees: 'Fee Types & Structures',
-  invoices: 'Invoices',
-  lecturers: 'Lecturers',
-  payments: 'Payments',
-  programmes: 'Programmes',
-  results: 'Coursework & Exam Results',
-  schools: 'Schools',
-  'users-and-roles': 'Users & Roles',
+type ComingSoonPageProps = {
+  /** The group whose shell renders this page; it decides the way back. */
+  group: ModuleGroup
+  /** `$module` URL segment, resolved through the nav registry for its title. */
+  module: string
 }
 
-export function ComingSoonPage() {
-  const { module } = useParams({ from: '/_authenticated/$module' })
-  const title = moduleNames[module] ?? 'This module'
+/**
+ * Placeholder for a module that has a URL but no page yet. Rendered inside the
+ * group shell, so the sidebar stays put while only the content area changes.
+ */
+export function ComingSoonPage({ group, module }: ComingSoonPageProps) {
+  const title = moduleTitle(group.id, module) ?? 'This module'
 
   return (
     <>
       <Header>
         <span className='text-sm font-medium text-muted-foreground'>
-          School Management
+          {group.title}
         </span>
       </Header>
       <Main className='grid flex-1 place-items-center'>
@@ -52,9 +50,9 @@ export function ComingSoonPage() {
           </CardHeader>
           <CardContent>
             <Button variant='outline' asChild>
-              <Link to='/'>
+              <Link to={group.to}>
                 <ArrowLeft />
-                Back to dashboard
+                Back to {group.title}
               </Link>
             </Button>
           </CardContent>

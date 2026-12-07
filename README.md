@@ -45,11 +45,12 @@ college money**. This system models exactly that spine:
 Intended users: the registrar/administrator (everything), lecturers (attendance and results for
 their own courses) and students or guardians (read-only invoices).
 
-> **Status.** The API for all of the above is implemented; the UI covers part of it. Four screens
-> are real today — **Students**, **Schools**, **Programmes**, and **Courses** (the course catalogue;
-> its `class-courses` half is still pending) — every other sidebar entry renders a "coming soon"
-> page. There is also **no authentication yet**: every `/api/**` endpoint is open and the
-> `User`/`Role` tables are data only. Treat this as a trusted-network system until access control
+> **Status.** The API for all of the above is implemented; the UI covers part of it. `/` is a group
+> launcher (Academics · People · Finance · System) and the real screens today are the academics
+> catalogue — schools, programmes, courses (+ offerings), academic years (+ terms), classes (+ class
+> years) — and the people directory — students, lecturers. Every other module renders a "coming soon"
+> page inside its group. There is also **no authentication yet**: every `/api/**` endpoint is open and
+> the `User`/`Role` tables are data only. Treat this as a trusted-network system until access control
 > is built.
 
 ## 2. Features
@@ -197,9 +198,9 @@ school-management-system/
 ├── frontend/                      React 19 + TypeScript + Vite SPA (see frontend/README.md)
 │   └── src/
 │       ├── api/                   axios client, types, query keys, one module per resource
-│       ├── features/              <module>/ page + dialogs + zod schema (students today)
-│       ├── routes/                TanStack file routes; $module.tsx = coming-soon catch-all
-│       ├── components/            ui/ (generated shadcn), layout/, data-table/
+│       ├── features/              <module>/ page + dialogs + zod schema; dashboard/ = launcher + group dashboards
+│       ├── routes/                TanStack file routes: _launcher/ (/) and <group>/$module.tsx coming-soon catch-alls
+│       ├── components/            ui/ (generated shadcn), layout/ (+ the nav registry), data-table/
 │       ├── hooks/, lib/, context/, styles/, test-utils/
 │       └── main.tsx, routeTree.gen.ts
 ├── specs/                         the written contract (API, fields, backend, schema, frontend, tests)
@@ -563,8 +564,8 @@ in. Before calling a change finished, grep your diff for the four drift points �
 | Area | Today | Intended |
 | --- | --- | --- |
 | Authentication | No auth: every endpoint is open and `User`/`Role` are inert data | Login, tokens, enforced roles (admin / lecturer / student-guardian) |
-| Frontend modules | `/students`, `/schools`, `/programmes`, `/courses` (with offerings), `/academic-years` (with terms), `/classes` (with class years) and `/lecturers` are real screens | One screen per sidebar entry, replacing the `ComingSoonPage` catch-all |
-| Dashboard | Template page with static demo data; there is no dashboard API | Aggregates for enrolments, attendance and outstanding balances |
+| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years) and `/people/*` (`/people/students`, `/people/lecturers`) are real screens behind their group sidebars | One screen per sidebar entry, replacing each group's `ComingSoonPage` catch-all |
+| Dashboard | `/` is a group launcher; each group dashboard counts real rows through `countResource` and marks the unbuilt modules as planned | Aggregates for enrolments, attendance and outstanding balances (`ROADMAP` T2) |
 | Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope | Accept the special case, or add an items projection to the envelope |
 | Restore / bulk / cursor paging | Not implemented | Restore soft-deleted rows, bulk import, cursor pagination |
 | Reporting | Results exist as data only | Transcripts, statements of account, receipt and invoice PDFs |

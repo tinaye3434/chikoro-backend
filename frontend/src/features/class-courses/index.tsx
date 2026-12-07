@@ -285,7 +285,7 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
           </Button>
         </PageHeading>
 
-        <ModuleTabs value='/courses/offerings' tabs={COURSE_TABS} />
+        <ModuleTabs value='/academics/courses/offerings' tabs={COURSE_TABS} />
 
         <Card>
           <CardContent className='space-y-4 pt-6'>

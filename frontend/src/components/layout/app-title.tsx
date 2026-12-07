@@ -9,7 +9,12 @@ import {
 } from '@/components/ui/sidebar'
 import { Button } from '../ui/button'
 
-export function AppTitle() {
+export function AppTitle({
+  subtitle = 'Administration',
+}: {
+  /** Second line under the app name; the group shell passes the group title. */
+  subtitle?: string
+}) {
   const { setOpenMobile } = useSidebar()
   return (
     <SidebarMenu>
@@ -26,7 +31,7 @@ export function AppTitle() {
               className='grid flex-1 text-start text-sm leading-tight'
             >
               <span className='truncate font-bold'>School Management</span>
-              <span className='truncate text-xs'>Administration</span>
+              <span className='truncate text-xs'>{subtitle}</span>
             </Link>
             <ToggleSidebar />
           </div>
