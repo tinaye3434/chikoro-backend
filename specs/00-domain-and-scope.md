@@ -72,7 +72,7 @@ Cross-school links raise `400` with "`<label>` belongs to another school"
 | Sidebar route | Backend endpoints | Frontend |
 | --- | --- | --- |
 | `/` | — (no dashboard API) | template dashboard, static demo data |
-| `/schools` | `/api/schools` | `ComingSoonPage` |
+| `/schools` | `/api/schools` | **implemented** (`features/schools/`) |
 | `/programmes` | `/api/programmes` | `ComingSoonPage` |
 | `/classes` | `/api/school-classes`, `/api/class-academic-years` | `ComingSoonPage` |
 | `/courses` | `/api/courses`, `/api/class-courses` | `ComingSoonPage` |

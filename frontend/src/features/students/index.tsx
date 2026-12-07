@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-table'
 import { Plus } from 'lucide-react'
 import { normalizeApiError } from '@/api/client'
-import { listSchools, listUsers } from '@/api/lookups'
+import { listSchoolOptions, listUserOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import {
   createStudent,
@@ -72,10 +72,13 @@ export function StudentsPage({ search, onSearchChange }: Props) {
     queryFn: () => listStudents(search),
   })
   const schoolsQuery = useQuery({
-    queryKey: queryKeys.schools,
-    queryFn: listSchools,
+    queryKey: queryKeys.schoolOptions,
+    queryFn: listSchoolOptions,
   })
-  const usersQuery = useQuery({ queryKey: queryKeys.users, queryFn: listUsers })
+  const usersQuery = useQuery({
+    queryKey: queryKeys.userOptions,
+    queryFn: listUserOptions,
+  })
 
   const saveMutation = useSaveMutation<StudentInput>({
     resourceKey: ['students'],

@@ -28,10 +28,15 @@ async function listOptions(
   }))
 }
 
-export function listSchools(): Promise<Reference[]> {
+/**
+ * School options for `Select`s, sorted by name. Named `…Options` so it cannot be
+ * confused with `api/schools.ts#listSchools` (the pageable resource list).
+ */
+export function listSchoolOptions(): Promise<Reference[]> {
   return listOptions('/schools', { sort: 'name,asc', labelField: 'name' })
 }
 
-export function listUsers(): Promise<Reference[]> {
+/** User options for `Select`s, sorted by username. */
+export function listUserOptions(): Promise<Reference[]> {
   return listOptions('/users', { sort: 'username,asc', labelField: 'username' })
 }

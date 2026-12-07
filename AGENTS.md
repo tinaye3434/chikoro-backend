@@ -63,9 +63,9 @@ Last verified: 2026-12-07
 ## Current status (2026-12-07)
 
 - Backend: 21 resources exposed, all CRUD + filters; 8 integration tests green (`mvn -B test`).
-- Frontend: `/students` is the reference module and runs on the shared TanStack Table stack
-  (`components/data-table` + `components/crud` + `lib/list-search` + `hooks/use-server-sort`). Every
-  other sidebar entry renders `ComingSoonPage` through
-  `frontend/src/routes/_authenticated/$module.tsx`.
+- Frontend: `/students` and `/schools` are the two implemented modules on the shared TanStack Table
+  stack (`components/data-table` + `components/crud` + `lib/list-search` + `hooks/use-server-sort`);
+  `/students` stays the richer reference (faceted filter, option lists). Every other sidebar entry
+  renders `ComingSoonPage` through `frontend/src/routes/_authenticated/$module.tsx`.
 - Known log noise on boot (harmless): Flyway "MariaDB 12.x is newer than verified 11.x" and
   `Unknown system variable 'WSREP_ON'`.

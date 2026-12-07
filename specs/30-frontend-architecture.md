@@ -2,9 +2,10 @@
 
 Last verified: 2026-12-07
 
-`frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with one real
-feature (`features/students/`). Assume the template parts are "vendor code you may delete but not
-restyle by hand".
+`frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with two real
+feature modules (`features/students/`, `features/schools/`), both on the shared table stack.
+`features/students/` is the richer reference (faceted filter + option lists). Assume the template
+parts are "vendor code you may delete but not restyle by hand".
 
 ## Stack
 
@@ -28,12 +29,12 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 | Folder | Purpose | Notes |
 | --- | --- | --- |
-| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`), shared option loaders (`lookups.ts`) | The only place that knows URL paths |
+| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `schools.ts`), shared option loaders (`lookups.ts`) | The only place that knows URL paths |
 | `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
 | `src/components/layout/` | Shell: `header`, `main`, sidebar (`data/sidebar-data.ts`), theme/config switches | |
-| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by `/students` |
+| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by `/students`, `/schools` |
 | `src/components/crud/` | Cross-module page shell: `PageHeading`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module |
 | `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-dialog-state`, `use-mobile` | URL-state helpers live here |
 | `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
@@ -82,6 +83,12 @@ The table runs in **manual** mode (`manualPagination`, `manualSorting`, `manualF
 filter the current page, so `DataTableToolbar` takes `showSearch={false}` until the resource has a
 backend `q` param. Column ids in `columns.tsx` **are** the backend sort field names.
 
+The same honesty rule applies to filters: `BaseCrudController.list()` accepts `schoolId`, `status`,
+… for *every* resource, but a controller that does not override `specification()` silently ignores
+them. Render a faceted filter only for a filter the resource actually declares in
+`10-api-contract.md` — `/api/schools` declares none, so `/schools` derives no `columnFilters` state
+and its toolbar carries column visibility only.
+
 Consequences: deep links and back/forward work, and the sort allow-list in `search.ts` is the
 frontend half of the backend allow-list (see `31-frontend-backend-sync.md`).
 
@@ -91,11 +98,16 @@ frontend half of the backend allow-list (see `31-frontend-backend-sync.md`).
   `StudentFields` (typed from `11-resource-fields.md`), `Student = ResourceResponse<StudentFields>`,
   `StudentInput` (the `*Request` payload), `StudentListParams`, and plain `async` functions
   (`listStudents`, `getStudent`, `createStudent`, `updateStudent`, `deleteStudent`).
-  Option loaders shared by several modules live in `src/api/lookups.ts` (`listSchools`,
-  `listUsers`, built on `listOptions`) and map to `{ id, label }`.
+  Option loaders shared by several modules live in `src/api/lookups.ts`
+  (`listSchoolOptions`, `listUserOptions`, built on `listOptions`) and map to `{ id, label }`.
+  They are suffixed `…Options` because `listSchools`/`listUsers` in the per-resource modules are the
+  pageable list endpoints.
 - Query keys are centralised in `src/api/query-keys.ts`. List keys take the params object
-  (`queryKeys.students(params)`), detail keys take the id (`queryKeys.student(id)`), and static
-  option keys are constants (`queryKeys.schools`). Add a key **before** writing the `useQuery`.
+  (`queryKeys.students(params)`, `queryKeys.schools(params)`), detail keys take the id
+  (`queryKeys.student(id)`), and static option keys are constants
+  (`queryKeys.schoolOptions`, `queryKeys.userOptions`). Add a key **before** writing the `useQuery`;
+  option keys stay under the resource prefix (`['schools', …]`) so saving a record invalidates the
+  option lists with it.
 - Mutations come from `src/components/crud/`: `useSaveMutation` (create vs update by id, invalidates
   the resource prefix, toasts) and `useDeleteMutation` (soft delete + error toast). Field errors stay
   in the form dialog. Do not hand-roll cache updates.
@@ -156,6 +168,6 @@ browser provider `playwright`, coverage excludes `components/ui`, `assets`,
 `tanstack-table.d.ts`, `routeTree.gen.ts`, `test-utils`, and `routes/**`. See
 `40-testing-and-quality.md` for what to cover. The URL-contract seams are covered today:
 `src/lib/list-search.test.ts`, `src/hooks/use-table-url-state.test.ts`,
-`src/hooks/use-server-sort.test.ts` and `src/features/students/search.test.ts` — put new parsers
-there rather than in a route file.
+`src/hooks/use-server-sort.test.ts`, `src/features/students/search.test.ts` and
+`src/features/schools/search.test.ts` — put new parsers there rather than in a route file.
 

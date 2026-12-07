@@ -1,8 +1,9 @@
 # Playbook — replace a `ComingSoonPage` with a real module
 
 Reference material: `../30-frontend-architecture.md`, `../31-frontend-backend-sync.md`,
-`../11-resource-fields.md`. Copy `features/students/` + `routes/_authenticated/students/index.tsx`,
-they are the reference implementation.
+`../11-resource-fields.md`. Copy `features/students/` + `routes/_authenticated/students/index.tsx`
+(faceted filter + option lists) or `features/schools/` + `routes/_authenticated/schools/index.tsx`
+(no filters, no option lists); together they are the reference implementation.
 
 ## 0. Preconditions
 
@@ -54,6 +55,10 @@ Types must match `../11-resource-fields.md` exactly — `Ref` → `Reference`, b
 things: (params?: unknown) => ['things', params] as const,
 thing: (id: number) => ['things', id] as const,
 ```
+
+Static option-list keys stay under the resource prefix (`schoolOptions: ['schools', 'options']`) so a
+save invalidates the list and the option lists together. If the resource also needs an option loader
+in `api/lookups.ts`, name it `listThingOptions` — `listThings` is the pageable list endpoint.
 
 ## 3. Zod schema — `frontend/src/features/things/schema.ts`
 
@@ -123,7 +128,10 @@ Copy `features/students/index.tsx`, which already is the whole pattern:
 - `useSaveMutation` / `useDeleteMutation` from `@/components/crud`, plus `PageHeading`, `ListError`,
   `ListSkeleton`, `ListEmpty`, `RecordDetailsDialog`, `DeleteRecordDialog`;
 - `DataTableToolbar` with `showSearch={false}` (no backend `q` yet) and one faceted filter per
-  enum/id filter the API exposes; feature modules keep their own `thing-form-dialog.tsx`.
+  filter the API **declares** in `../10-api-contract.md` — `BaseCrudController` accepts the same
+  query params for every resource but a controller without a `specification()` override ignores
+  them, so a chip there would filter nothing (`/schools` has no filters and no chip). Feature
+  modules keep their own `thing-form-dialog.tsx`.
 
 Every table interaction calls `onSearchChange` — never `setState` for page/size/sort/filter.
 
