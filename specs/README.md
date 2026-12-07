@@ -17,6 +17,7 @@ Last verified: 2026-12-07
 | Frontend | `30-frontend-architecture.md` | Folders, routing, URL state, query keys, forms, error normalisation, lint/format traps | Enum lists, field names, error codes (link to project tier instead) |
 | Bridge | `31-frontend-backend-sync.md` | The checklist: "changed X on one side, touch these files on the other" | Copied tables |
 | Quality | `40-testing-and-quality.md` | Gates, what a change must test | Product decisions |
+| History | `../CHANGELOG.md` | Dated, user-visible changes: "what landed when" | Current-state facts, field lists, rules (the specs own those) |
 | Recipes | `playbooks/*.md` | Ordered, file-by-file walkthroughs | Reference material (link out) |
 
 If a fact would otherwise appear twice, keep it in the **project** tier and link to it.
@@ -28,7 +29,9 @@ If a fact would otherwise appear twice, keep it in the **project** tier and link
 - Cite code instead of copying it: `src/main/java/.../BaseCrudController.java` beats a pasted method
   that silently rots.
 - Tables for anything enumerable (endpoints, fields, enums). Prose only for rules.
-- No tutorials, no restating of Spring/React/library docs, no changelogs (git has those).
+- No tutorials, no restating of Spring/React/library docs, and no second changelog: dated history
+  lives in the root [`../CHANGELOG.md`](../CHANGELOG.md). Specs record what is true now, not when
+  it changed.
 
 ## Definition of "spec is up to date"
 

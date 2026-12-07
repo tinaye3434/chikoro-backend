@@ -578,6 +578,7 @@ verified against, and MariaDB logs `Unknown system variable 'WSREP_ON'`. Neither
 | File | Read it for |
 | --- | --- |
 | [`AGENTS.md`](AGENTS.md) | Fast orientation: commands, hard rules, where each fact lives |
+| [`CHANGELOG.md`](CHANGELOG.md) | When each change landed, grouped per unreleased/released version |
 | [`specs/README.md`](specs/README.md) | How the spec set is organised ("one fact, one home") |
 | [`specs/00-domain-and-scope.md`](specs/00-domain-and-scope.md) | Glossary, entity graph, enforced business rules, module status |
 | [`specs/10-api-contract.md`](specs/10-api-contract.md) | Envelope, verbs, paging/filter/sort matrix, errors, enums |
@@ -598,7 +599,7 @@ that cover the part you are about to touch.
 
 ## 14. Contributing
 
-Five rules matter most; the long form is in [`specs/40-testing-and-quality.md`](specs/40-testing-and-quality.md)
+Six rules matter most; the long form is in [`specs/40-testing-and-quality.md`](specs/40-testing-and-quality.md)
 and [`AGENTS.md`](AGENTS.md).
 
 1. **Schema changes go through Flyway** — add a new `V<n>__*.sql`, never edit an applied migration,
@@ -610,6 +611,8 @@ and [`AGENTS.md`](AGENTS.md).
    `sort` regex (see [`specs/31-frontend-backend-sync.md`](specs/31-frontend-backend-sync.md)).
 5. **Move code and spec together** — the matching `specs/*.md` table changes in the same commit, and
    its `Last verified` date is bumped.
+6. **Record the change** — one line under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md), grouped,
+   ending with the commit's short SHA.
 
 Branch and commit as you like, but keep the tree runnable: `mvn -B test` for the backend and the
 five npm gates for the frontend, both green before you push. New to the codebase? The recipes in
@@ -619,7 +622,8 @@ five npm gates for the frontend, both green before you push. New to the codebase
 
 - The frontend began from the **shadcn-admin** template (MIT, © 2024 Sat Naing); its licence text is
   kept verbatim in [`frontend/LICENSE`](frontend/LICENSE). Components under
-  `frontend/src/components/ui/` are generated shadcn/ui code — do not hand-edit them.
+  `frontend/src/components/ui/` are generated shadcn/ui code — do not hand-edit them. The template's
+  own `CHANGELOG.md` was removed so it cannot be mistaken for this project's history.
 - Backend and frontend source written for this project: **no licence has been declared yet.** Add a
   `LICENSE` file at the repository root before distributing or open-sourcing it.
 

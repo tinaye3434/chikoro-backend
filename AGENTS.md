@@ -15,6 +15,7 @@ Last verified: 2026-12-07
 | `frontend/` | React 19 + TypeScript + Vite 8 SPA (TanStack Router + TanStack Query, Tailwind v4, shadcn/ui). Dev server on 5173, proxies `/api` to 8080. |
 | `specs/` | Written contract for both sides. Update in the same change as the code. |
 | `README.md` | Human-facing entry point: what the system does, how to run it, the API on one page. |
+| `CHANGELOG.md` | Dated, human-facing history. One line per change under `[Unreleased]`; specs stay current-state. |
 | `HELP.md` | Local Spring help notes. Git-ignored — never put anything durable here. |
 
 ## Commands
@@ -55,6 +56,8 @@ Last verified: 2026-12-07
    generated (do not hand-edit), and table/search state lives in the URL, not in `useState`.
 7. Run the gates listed in `specs/40-testing-and-quality.md` before calling a task done.
 8. If you change behaviour, change the matching spec in the same edit.
+9. Every behaviour change gets a `CHANGELOG.md` line under `[Unreleased]` (grouped, short SHA at
+   the end). Never rewrite a dated section.
 
 ## Current status (2026-12-07)
 

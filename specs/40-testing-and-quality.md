@@ -52,6 +52,8 @@ Every frontend change must:
 
 - A behaviour change updates the matching table in `specs/` in the same edit, and bumps
   `Last verified`.
+- A behaviour change gets one line under `[Unreleased]` in `../CHANGELOG.md`, grouped, ending with
+  the commit's short SHA. Never edit a dated section that already shipped.
 - Cross-check the two halves after any contract change using `31-frontend-backend-sync.md`.
 - Before claiming a task finished, grep your own diff for the four drift points: sort allow-lists,
   `fields` keys, `*Request` payloads, enum values.
@@ -68,4 +70,5 @@ npm run build
 npm run knip
 ```
 
-Then: `git status` — new specs present, no stray build output, no `node_modules`/`dist` staged.
+Then: `git status` — new specs and `CHANGELOG.md` present, no stray build output, no
+`node_modules`/`dist` staged.
