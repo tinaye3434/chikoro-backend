@@ -78,6 +78,9 @@ defaults. There are no `PATCH` endpoints.
 | `invoiceId` | long | — | idem |
 | `academicYearId` | long | — | idem |
 | `schoolClassId` | long | — | idem |
+| `classAcademicYearId` | long | — | idem |
+| `courseId` | long | — | idem |
+| `lecturerId` | long | — | idem |
 | `status` | string | — | Enum name, case-insensitive (`paid`), or `true`/`false` for `attendance-records`. Unknown value → `400`. |
 
 Filters a resource does not declare are accepted and **ignored** (they are part of the shared
@@ -99,7 +102,7 @@ base signature). Never rely on a filter the matrix does not list.
 | `lecturers` | `schoolId` | `firstName`, `lastName`, `email` |
 | `students` | `schoolId`, `studentId` (row id) | `firstName`, `surname`, `email`, `studentNumber` |
 | `student-enrollments` | `schoolId` (via student), `studentId`, `status` | `enrollmentDate`, `status` |
-| `class-courses` | `schoolId`, `classCourseId` (row id) | — |
+| `class-courses` | `schoolId` (via class), `classCourseId` (row id), `classAcademicYearId`, `courseId`, `lecturerId` | `course.name`, `lecturer.lastName`, `classAcademicYear.studyYear` |
 | `attendance-sessions` | `schoolId`, `termId`, `classCourseId` | `sessionDate` |
 | `attendance-records` | `schoolId`, `studentId`, `attendanceSessionId`, `status` (`true`/`false`) | `status` |
 | `coursework-results` | `schoolId`, `studentId`, `termId`, `classCourseId`, `status` (`ResultStatus`) | `mark`, `maxMark`, `status` |
@@ -110,7 +113,8 @@ base signature). Never rely on a filter the matrix does not list.
 | `payments` | `schoolId`, `invoiceId`, `status` (`PaymentStatus`) | `receiptNumber`, `amount`, `status` |
 
 The frontend mirrors the sort allow-lists in the `sort` regex of each route's
-`validateSearch` (see `31-frontend-backend-sync.md`).
+`validateSearch` (see `31-frontend-backend-sync.md`). A sort key may be **dotted** (`course.name`): it
+is a JPA property path on the resource's own entity, so ordering happens on the related row.
 
 ## 4. Errors
 

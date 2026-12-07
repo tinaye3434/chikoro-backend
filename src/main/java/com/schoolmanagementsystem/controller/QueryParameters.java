@@ -9,4 +9,7 @@ record QueryParameters(
         Long invoiceId,
         String status,
         Long academicYearId,
-        Long schoolClassId) {}
+        Long schoolClassId,
+        Long classAcademicYearId,
+        Long courseId,
+        Long lecturerId) {}

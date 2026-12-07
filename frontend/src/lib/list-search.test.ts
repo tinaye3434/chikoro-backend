@@ -10,6 +10,7 @@ import {
 } from '@/lib/list-search'
 
 const FIELDS = ['id', 'firstName', 'studentNumber'] as const
+const DOTTED_FIELDS = ['id', 'course.name', 'lecturer.lastName'] as const
 
 describe('parsePage', () => {
   it('accepts zero and positive integers', () => {
@@ -79,6 +80,27 @@ describe('normalizeSort', () => {
     expect(normalizeSort('firstName,up', FIELDS, 'id,asc')).toBe('id,asc')
     expect(normalizeSort(42, FIELDS, 'id,asc')).toBe('id,asc')
   })
+
+  it('accepts a dotted allow-listed key', () => {
+    expect(normalizeSort('course.name,asc', DOTTED_FIELDS, 'id,asc')).toBe(
+      'course.name,asc'
+    )
+    expect(
+      normalizeSort('lecturer.lastName,desc', DOTTED_FIELDS, 'id,asc')
+    ).toBe('lecturer.lastName,desc')
+  })
+
+  it('rejects dotted keys outside the allow-list or malformed paths', () => {
+    expect(normalizeSort('school.name,asc', DOTTED_FIELDS, 'id,asc')).toBe(
+      'id,asc'
+    )
+    expect(normalizeSort('course..name,asc', DOTTED_FIELDS, 'id,asc')).toBe(
+      'id,asc'
+    )
+    expect(normalizeSort('course.name,extra,asc', FIELDS, 'id,asc')).toBe(
+      'id,asc'
+    )
+  })
 })
 
 describe('sortStateFromSort', () => {
@@ -92,6 +114,12 @@ describe('sortStateFromSort', () => {
     expect(
       sortStateFromSort('bogus,desc', FIELDS, 'studentNumber,asc')
     ).toEqual([{ id: 'studentNumber', desc: false }])
+  })
+
+  it('keeps a dotted key as one sorting entry', () => {
+    expect(
+      sortStateFromSort('course.name,desc', DOTTED_FIELDS, 'id,asc')
+    ).toEqual([{ id: 'course.name', desc: true }])
   })
 })
 

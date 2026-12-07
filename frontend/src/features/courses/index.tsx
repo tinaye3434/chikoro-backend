@@ -34,6 +34,7 @@ import {
   ListEmpty,
   ListError,
   ListSkeleton,
+  ModuleTabs,
   PageHeading,
   RecordDetailsDialog,
   useDeleteMutation,
@@ -52,6 +53,7 @@ import {
   COURSE_SORT_FIELDS,
   type CourseSearch,
 } from './search'
+import { COURSE_TABS } from './tabs'
 
 type Props = {
   search: CourseSearch
@@ -191,6 +193,8 @@ export function CoursesPage({ search, onSearchChange }: Props) {
             Add course
           </Button>
         </PageHeading>
+
+        <ModuleTabs value='/courses' tabs={COURSE_TABS} />
 
         <Card>
           <CardContent className='space-y-4 pt-6'>

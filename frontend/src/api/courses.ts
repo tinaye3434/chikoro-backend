@@ -22,7 +22,7 @@ export type CourseListParams = {
   sort: string
 }
 
-/** `/api/class-courses` is still deferred; this module covers `/api/courses` only. */
+/** The class-course offerings live in `api/class-courses.ts`. */
 export async function listCourses(params: CourseListParams) {
   const response = await apiClient.get<SpringPage<Course>>('/courses', {
     params,

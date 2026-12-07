@@ -32,7 +32,8 @@ reference tables stay in `10-api-contract.md` and `11-resource-fields.md`.
 ## B. Make a field sortable
 
 1. `*Controller.sortableFields()` — add the field name (must be an entity property path the JPA
-   query can order by, i.e. a real column).
+   query can order by, i.e. a real column). A dotted path is allowed and sorts on the related row:
+   `sortableFields("course.name", "lecturer.lastName", "classAcademicYear.studyYear")`.
 2. Specs: the matrix in `10-api-contract.md`.
 3. `features/<module>/search.ts` — add it to `<MODULE>_SORT_FIELDS` (the `normalizeSort` allow-list).
 4. `features/<module>/columns.tsx` — make the column sortable (id = field name, header via
@@ -43,9 +44,9 @@ If you skip step 3 the UI silently falls back to the default sort; if you skip s
 
 ## C. Add a list filter
 
-The nine filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
-`attendanceSessionId`, `invoiceId`, `academicYearId`, `schoolClassId`, `status`) are declared once in
-`BaseCrudController.list(...)`. So:
+The twelve filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
+`attendanceSessionId`, `invoiceId`, `academicYearId`, `schoolClassId`, `classAcademicYearId`,
+`courseId`, `lecturerId`, `status`) are declared once in `BaseCrudController.list(...)`. So:
 
 1. Reuse an existing param if it fits — only override `specification(QueryParameters)` in the
    controller plus its private `record Filter(...)` and `Specifications.equal(...)` calls.

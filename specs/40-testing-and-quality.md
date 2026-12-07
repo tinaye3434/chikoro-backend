@@ -8,7 +8,7 @@ A change is done when the gates for **both** sides it touches pass, and the spec
 
 | Item | Detail |
 | --- | --- |
-| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios) and `SchoolManagementSystemApplicationTests.java` (context load). 10 tests today. |
+| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios) and `SchoolManagementSystemApplicationTests.java` (context load). 11 tests today. |
 | Command | `mvn -B test` |
 | Database | In-memory H2 in `MODE=MariaDB`, migrations replayed by Flyway, `ddl-auto=validate`, `open-in-view=false`. No external DB required. |
 | Style | `@SpringBootTest` + `MockMvc`-style workflow tests against real HTTP paths; assert status codes and the `fields`/`audit` envelope, not internal classes. |
@@ -37,8 +37,8 @@ Coverage is collected only from what the tests import and excludes `components/u
 `src/api/client.test.ts` (error normalisation), `src/hooks/use-table-url-state.test.ts`,
 `src/hooks/use-server-sort.test.ts`, `src/lib/list-search.test.ts`, one `search.test.ts` per
 implemented module (`students`, `schools`, `programmes`, `courses`, `academic-years`, `terms`,
-`classes`, `class-academic-years`, `lecturers`), `src/lib/*.test.ts` (`list-search`, `dates`),
-`src/components/*.test.tsx`.
+`classes`, `class-academic-years`, `lecturers`, `class-courses`), `src/lib/*.test.ts`
+(`list-search`, `dates`), `src/components/*.test.tsx`.
 
 Every frontend change must:
 

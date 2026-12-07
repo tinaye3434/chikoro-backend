@@ -4,6 +4,7 @@ import com.schoolmanagementsystem.dto.ClassCourseRequest;
 import com.schoolmanagementsystem.dto.ResourceResponse;
 import com.schoolmanagementsystem.entity.ClassCourse;
 import com.schoolmanagementsystem.service.ClassCourseService;
+import java.util.Set;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,7 +14,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class ClassCourseController
         extends BaseCrudController<ClassCourse, ClassCourseRequest, ResourceResponse> {
     private final ClassCourseService classCourseService;
-    private record Filter(Long schoolId, Long classCourseId) {}
+    private record Filter(
+            Long schoolId,
+            Long classCourseId,
+            Long classAcademicYearId,
+            Long courseId,
+            Long lecturerId) {}
 
     public ClassCourseController(ClassCourseService classCourseService) {
         super(classCourseService);
@@ -23,9 +29,20 @@ public class ClassCourseController
     @Override protected ResourceResponse createResource(ClassCourseRequest request) { return classCourseService.create(request); }
     @Override protected ResourceResponse updateResource(Long id, ClassCourseRequest request) { return classCourseService.update(id, request); }
     @Override protected Specification<ClassCourse> specification(QueryParameters parameters) {
-        Filter filter = new Filter(parameters.schoolId(), parameters.classCourseId());
+        Filter filter = new Filter(
+                parameters.schoolId(),
+                parameters.classCourseId(),
+                parameters.classAcademicYearId(),
+                parameters.courseId(),
+                parameters.lecturerId());
         return Specifications.all(
                 Specifications.equal("classAcademicYear.schoolClass.school.id", filter.schoolId()),
+                Specifications.equal("classAcademicYear.id", filter.classAcademicYearId()),
+                Specifications.equal("course.id", filter.courseId()),
+                Specifications.equal("lecturer.id", filter.lecturerId()),
                 Specifications.equal("id", filter.classCourseId()));
+    }
+    @Override protected Set<String> sortableFields() {
+        return sortableFields("course.name", "lecturer.lastName", "classAcademicYear.studyYear");
     }
 }

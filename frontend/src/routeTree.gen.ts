@@ -23,6 +23,7 @@ import { Route as AuthenticatedAcademicYearsTermsRouteImport } from './routes/_a
 import { Route as AuthenticatedClassesIndexRouteImport } from './routes/_authenticated/classes/index'
 import { Route as AuthenticatedClassesClassYearsRouteImport } from './routes/_authenticated/classes/class-years'
 import { Route as AuthenticatedCoursesIndexRouteImport } from './routes/_authenticated/courses/index'
+import { Route as AuthenticatedCoursesOfferingsRouteImport } from './routes/_authenticated/courses/offerings'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
 import { Route as AuthenticatedHelpCenterIndexRouteImport } from './routes/_authenticated/help-center/index'
 import { Route as AuthenticatedLecturersIndexRouteImport } from './routes/_authenticated/lecturers/index'
@@ -110,6 +111,12 @@ const AuthenticatedCoursesIndexRoute =
     path: '/courses/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCoursesOfferingsRoute =
+  AuthenticatedCoursesOfferingsRouteImport.update({
+    id: '/courses/offerings',
+    path: '/courses/offerings',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedErrorsErrorRoute =
   AuthenticatedErrorsErrorRouteImport.update({
     id: '/errors/$error',
@@ -188,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/$module': typeof AuthenticatedModuleRoute
   '/academic-years/terms': typeof AuthenticatedAcademicYearsTermsRoute
   '/classes/class-years': typeof AuthenticatedClassesClassYearsRoute
+  '/courses/offerings': typeof AuthenticatedCoursesOfferingsRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -213,6 +221,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/academic-years/terms': typeof AuthenticatedAcademicYearsTermsRoute
   '/classes/class-years': typeof AuthenticatedClassesClassYearsRoute
+  '/courses/offerings': typeof AuthenticatedCoursesOfferingsRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -241,6 +250,7 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/academic-years/terms': typeof AuthenticatedAcademicYearsTermsRoute
   '/_authenticated/classes/class-years': typeof AuthenticatedClassesClassYearsRoute
+  '/_authenticated/courses/offerings': typeof AuthenticatedCoursesOfferingsRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -269,6 +279,7 @@ export interface FileRouteTypes {
     | '/$module'
     | '/academic-years/terms'
     | '/classes/class-years'
+    | '/courses/offerings'
     | '/errors/$error'
     | '/settings/account'
     | '/settings/appearance'
@@ -294,6 +305,7 @@ export interface FileRouteTypes {
     | '/'
     | '/academic-years/terms'
     | '/classes/class-years'
+    | '/courses/offerings'
     | '/errors/$error'
     | '/settings/account'
     | '/settings/appearance'
@@ -321,6 +333,7 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/_authenticated/academic-years/terms'
     | '/_authenticated/classes/class-years'
+    | '/_authenticated/courses/offerings'
     | '/_authenticated/errors/$error'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/appearance'
@@ -446,6 +459,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCoursesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/courses/offerings': {
+      id: '/_authenticated/courses/offerings'
+      path: '/courses/offerings'
+      fullPath: '/courses/offerings'
+      preLoaderRoute: typeof AuthenticatedCoursesOfferingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/errors/$error': {
       id: '/_authenticated/errors/$error'
       path: '/errors/$error'
@@ -555,6 +575,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAcademicYearsTermsRoute: typeof AuthenticatedAcademicYearsTermsRoute
   AuthenticatedClassesClassYearsRoute: typeof AuthenticatedClassesClassYearsRoute
+  AuthenticatedCoursesOfferingsRoute: typeof AuthenticatedCoursesOfferingsRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedAcademicYearsIndexRoute: typeof AuthenticatedAcademicYearsIndexRoute
   AuthenticatedClassesIndexRoute: typeof AuthenticatedClassesIndexRoute
@@ -572,6 +593,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAcademicYearsTermsRoute: AuthenticatedAcademicYearsTermsRoute,
   AuthenticatedClassesClassYearsRoute: AuthenticatedClassesClassYearsRoute,
+  AuthenticatedCoursesOfferingsRoute: AuthenticatedCoursesOfferingsRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedAcademicYearsIndexRoute: AuthenticatedAcademicYearsIndexRoute,
   AuthenticatedClassesIndexRoute: AuthenticatedClassesIndexRoute,

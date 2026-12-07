@@ -31,12 +31,12 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 | Folder | Purpose | Notes |
 | --- | --- | --- |
-| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`), shared option loaders (`lookups.ts`) | The only place that knows URL paths |
+| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`), shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths |
 | `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
 | `src/components/layout/` | Shell: `header`, `main`, sidebar (`data/sidebar-data.ts`), theme/config switches | |
-| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by `/students`, `/schools`, `/programmes`, `/courses`, `/academic-years` (+ terms), `/classes` (+ class years) and `/lecturers` |
+| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by `/students`, `/schools`, `/programmes`, `/courses` (+ offerings), `/academic-years` (+ terms), `/classes` (+ class years) and `/lecturers` |
 | `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module |
 | `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-dialog-state`, `use-mobile` | URL-state helpers live here |
 | `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `dates.ts` (`LocalDate` ⇄ `yyyy-MM-dd`, no timezone drift), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
@@ -96,6 +96,10 @@ Table page/size/sort/filters are **URL search params**, not `useState`:
      filter back through `onSearchChange`. Deriving (not `useState`) keeps back/forward and deep
      links correct.
 4. The route translates that into `navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })`.
+
+Column ids may be **dotted** (`course.name`, `lecturer.lastName`) when the controller sorts on a
+related row. A faceted filter then reuses the same column id (`columnId: 'course.name'`), so one map
+holds both the sort key and the filter key — see `features/class-courses/`.
 
 The table runs in **manual** mode (`manualPagination`, `manualSorting`, `manualFiltering`,
 `pageCount: result.totalPages`) because the server paginates. Consequence: a search box would only
@@ -198,5 +202,6 @@ browser provider `playwright`, coverage excludes `components/ui`, `assets`,
 `src/lib/list-search.test.ts`, `src/lib/dates.test.ts`, `src/hooks/use-table-url-state.test.ts`,
 `src/hooks/use-server-sort.test.ts`, and one `src/features/<module>/search.test.ts` per implemented
 module (`students`, `schools`, `programmes`, `courses`, `academic-years`, `terms`, `classes`,
-`class-academic-years`, `lecturers`) — put new parsers there rather than in a route file.
+`class-academic-years`, `lecturers`, `class-courses`) — put new parsers there rather than in a route
+file.
 

@@ -8,7 +8,8 @@ const PAGE_SIZES = [10, 20, 50, 100] as const
 
 export type SortState = { id: string; desc: boolean }
 
-const SORT_PATTERN = /^([A-Za-z][A-Za-z0-9]*),(asc|desc)$/
+const SORT_PATTERN =
+  /^([A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)*),(asc|desc)$/
 
 /** `page` is 0-based; anything non-integer or negative falls back to the first page. */
 export function parsePage(raw: unknown): number {
@@ -42,6 +43,8 @@ export function parseEnum<T extends string>(
 /**
  * The frontend half of the backend allow-list: only `field,asc|desc` with a
  * field the controller exposes survives, otherwise the resource default wins.
+ * `field` may be dotted (`course.name`) — the backend allow-lists those keys
+ * and `BaseCrudController.parseSort` passes them straight to JPA.
  */
 export function normalizeSort(
   raw: unknown,

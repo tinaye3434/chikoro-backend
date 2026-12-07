@@ -15,4 +15,8 @@ export const queryKeys = {
   classAcademicYears: (params?: unknown) =>
     ['class-academic-years', params] as const,
   lecturers: (params?: unknown) => ['lecturers', params] as const,
+  lecturerOptions: ['lecturers', 'options'] as const,
+  courseOptions: ['courses', 'options'] as const,
+  classYearOptions: ['class-academic-years', 'options'] as const,
+  classCourses: (params?: unknown) => ['class-courses', params] as const,
 }

@@ -2,10 +2,12 @@ import { apiClient } from './client'
 import type { Reference, ResourceResponse, SpringPage } from './types'
 
 type LookupParams = {
-  /** Backend sort, e.g. `name,asc`. */
+  /** Backend sort, e.g. `name,asc`; dotted keys (`course.name`) are allowed. */
   sort: string
-  /** `fields` key used as the option label. */
-  labelField: string
+  /** `fields` key used as the option label; ignored when `label` is given. */
+  labelField?: string
+  /** Composite label built from several `fields` keys. */
+  label?: (fields: Record<string, unknown>) => string
   /** Option lists are capped by the API (100 max). */
   size?: number
 }
@@ -17,14 +19,16 @@ type LookupParams = {
  */
 async function listOptions(
   path: string,
-  { sort, labelField, size = 100 }: LookupParams
+  { sort, labelField = 'id', label, size = 100 }: LookupParams
 ): Promise<Reference[]> {
   const response = await apiClient.get<
     SpringPage<ResourceResponse<Record<string, unknown>>>
   >(path, { params: { page: 0, size, sort } })
   return response.data.content.map((item) => ({
     id: item.id,
-    label: String(item.fields[labelField] ?? `${labelField} ${item.id}`),
+    label: label
+      ? label(item.fields)
+      : String(item.fields[labelField] ?? `${labelField} ${item.id}`),
   }))
 }
 
@@ -59,5 +63,34 @@ export function listSchoolClassOptions(): Promise<Reference[]> {
   return listOptions('/school-classes', {
     sort: 'name,asc',
     labelField: 'name',
+  })
+}
+
+/** Course options for `Select`s, sorted by name. */
+export function listCourseOptions(): Promise<Reference[]> {
+  return listOptions('/courses', { sort: 'name,asc', labelField: 'name' })
+}
+
+/** Lecturer options for `Select`s, sorted by last name; label is `First Last`. */
+export function listLecturerOptions(): Promise<Reference[]> {
+  return listOptions('/lecturers', {
+    sort: 'lastName,asc',
+    label: (fields) => `${fields.firstName} ${fields.lastName}`,
+  })
+}
+
+/**
+ * Class-academic-year options, sorted by study year. The backend `Reference`
+ * label is only the class name, so the option adds the academic year and the
+ * study year.
+ */
+export function listClassYearOptions(): Promise<Reference[]> {
+  return listOptions('/class-academic-years', {
+    sort: 'studyYear,asc',
+    label: (fields) => {
+      const schoolClass = fields.schoolClass as Reference
+      const academicYear = fields.academicYear as Reference
+      return `${schoolClass.label} · ${academicYear.label} (study year ${fields.studyYear})`
+    },
   })
 }

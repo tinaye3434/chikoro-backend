@@ -333,6 +333,64 @@ class BackendWorkflowTests {
                 .andExpect(jsonPath("$.totalElements").value(3));
     }
 
+    @Test
+    void filtersAndSortsClassCoursesByYearCourseAndLecturer() throws Exception {
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Offering School", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse role = roles.create(new RoleRequest("ROLE_OFFERING"));
+        ResourceResponse firstUser =
+                users.create(new UserRequest("offering_a", "password1", role.id()));
+        ResourceResponse secondUser =
+                users.create(new UserRequest("offering_b", "password1", role.id()));
+        ResourceResponse programme =
+                programmes.create(new ProgrammeRequest("OFF", "Programme OFF", 3));
+        ResourceResponse year = years.create(new AcademicYearRequest(
+                "2026-OFF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
+                "Class OFF", school.id(), programme.id(), year.id(), year.id()));
+        ResourceResponse classYear = classYears.create(
+                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+        ResourceResponse lecturerA = lecturers.create(new LecturerRequest(
+                "Grace", "Hopper", 'F', "grace@example.com", null, firstUser.id(), school.id()));
+        ResourceResponse lecturerB = lecturers.create(new LecturerRequest(
+                "Alan", "Turing", 'M', "alan@example.com", null, secondUser.id(), school.id()));
+        ResourceResponse zoology = courses.create(new CourseRequest("ZOO", "Zoology"));
+        ResourceResponse algebra = courses.create(new CourseRequest("ALG", "Algebra"));
+        ResourceResponse algebraOffering = classCourses.create(
+                new ClassCourseRequest(classYear.id(), algebra.id(), lecturerB.id()));
+        classCourses.create(new ClassCourseRequest(classYear.id(), zoology.id(), lecturerA.id()));
+
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
+        mvc.perform(get("/api/class-courses")
+                        .param("classAcademicYearId", classYear.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/class-courses")
+                        .param("courseId", algebra.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(algebraOffering.id()));
+        mvc.perform(get("/api/class-courses")
+                        .param("lecturerId", lecturerA.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].fields.lecturer.label")
+                        .value("Grace Hopper"));
+        mvc.perform(get("/api/class-courses")
+                        .param("classAcademicYearId", classYear.id().toString())
+                        .param("sort", "course.name,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].fields.course.label").value("Algebra"))
+                .andExpect(jsonPath("$.content[1].fields.course.label").value("Zoology"));
+        mvc.perform(get("/api/class-courses")
+                        .param("classAcademicYearId", classYear.id().toString())
+                        .param("sort", "classAcademicYear.studyYear,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/class-courses").param("sort", "lecturer,asc"))
+                .andExpect(status().isBadRequest());
+    }
+
     private void assertCrudRoute(String route) {
         assertMapping(route, RequestMethod.GET);
         assertMapping(route, RequestMethod.POST);
