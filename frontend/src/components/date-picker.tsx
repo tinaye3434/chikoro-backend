@@ -12,12 +12,21 @@ type DatePickerProps = {
   selected: Date | undefined
   onSelect: (date: Date | undefined) => void
   placeholder?: string
+  /**
+   * Days the calendar refuses. Defaults to “no future date” (the birth-date
+   * rule); academic calendars pass their own predicate.
+   */
+  disabled?: (date: Date) => boolean
 }
+
+const noFutureDates = (date: Date) =>
+  date > new Date() || date < new Date('1900-01-01')
 
 export function DatePicker({
   selected,
   onSelect,
   placeholder = 'Pick a date',
+  disabled = noFutureDates,
 }: DatePickerProps) {
   return (
     <Popover>
@@ -41,9 +50,7 @@ export function DatePicker({
           captionLayout='dropdown'
           selected={selected}
           onSelect={onSelect}
-          disabled={(date: Date) =>
-            date > new Date() || date < new Date('1900-01-01')
-          }
+          disabled={disabled}
         />
       </PopoverContent>
     </Popover>

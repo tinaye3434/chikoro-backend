@@ -76,7 +76,7 @@ Cross-school links raise `400` with "`<label>` belongs to another school"
 | `/programmes` | `/api/programmes` | **implemented** (`features/programmes/`) |
 | `/classes` | `/api/school-classes`, `/api/class-academic-years` | `ComingSoonPage` |
 | `/courses` | `/api/courses`, `/api/class-courses` | **partial**: `/api/courses` implemented (`features/courses/`); `/api/class-courses` deferred ¹ |
-| `/academic-years` | `/api/academic-years`, `/api/terms` | `ComingSoonPage` |
+| `/academic-years` | `/api/academic-years`, `/api/terms` | **implemented** (`features/academic-years/`, `features/terms/`) |
 | `/students` | `/api/students` | **implemented** (`features/students/`) |
 | `/lecturers` | `/api/lecturers` | `ComingSoonPage` |
 | `/enrollments` | `/api/student-enrollments` | `ComingSoonPage` |

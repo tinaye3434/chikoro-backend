@@ -6,4 +6,7 @@ export const queryKeys = {
   userOptions: ['users', 'options'] as const,
   programmes: (params?: unknown) => ['programmes', params] as const,
   courses: (params?: unknown) => ['courses', params] as const,
+  academicYears: (params?: unknown) => ['academic-years', params] as const,
+  academicYearOptions: ['academic-years', 'options'] as const,
+  terms: (params?: unknown) => ['terms', params] as const,
 }

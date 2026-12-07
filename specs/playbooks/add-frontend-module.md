@@ -143,6 +143,11 @@ Every table interaction calls `onSearchChange` — never `setState` for page/siz
 `String(id)` ↔ `Number(value)`; call `await onSubmit(values)` inside a `try/catch` so a rejected
 `mutateAsync` keeps the dialog open.
 
+`LocalDate` fields stay `yyyy-MM-dd` strings in the schema and use `components/date-picker.tsx` with
+`toIsoDate`/`fromIsoDate` from `@/lib/dates` (`fromIsoDate(field.value)` in, `toIsoDate(date)` out).
+The picker blocks future days by default (the birth-date rule), so calendars pass
+`disabled={() => false}`.
+
 ## 8. Route — `frontend/src/routes/_authenticated/things/index.tsx`
 
 ```tsx
@@ -158,6 +163,17 @@ The route imports `parseThingSearch` from `@/features/things/search` — it hold
 `onSearchChange={(next) => navigate({ search: (prev) => ({ ...prev, ...next }), replace: true })}`.
 
 Do **not** touch `routes/_authenticated/$module.tsx` — the new route wins automatically.
+
+### Two-resource entries
+
+When one sidebar URL is backed by two endpoints (`/academic-years` + `/academic-years/terms`), add a
+second sibling route (`routes/_authenticated/<module>/<second>.tsx`) with **its own** `validateSearch`,
+feature folder and `search.ts`. The tab strip is `components/crud/module-tabs.tsx`, fed by
+`features/<module>/tabs.ts` (`ModuleTab[] = { label, to }`) and rendered between `PageHeading` and the
+`Card` on **both** pages with `value` set to the page's own route. Do not merge the two resources into
+one route: each needs its own `page`/`size`/`sort`. Reference implementation:
+`features/academic-years/` + `features/terms/` (see `../30-frontend-architecture.md` §Two-resource
+modules).
 
 ## 9. Verify
 

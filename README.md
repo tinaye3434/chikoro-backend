@@ -62,7 +62,7 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | Capability | API | UI |
 | --- | --- | --- |
 | Campuses / schools with contact details and `ACTIVE`/`INACTIVE` status | `/api/schools` | **✔** |
-| Academic years per school, split into numbered terms with date ranges | `/api/academic-years`, `/api/terms` | soon |
+| Academic years per school, split into numbered terms with date ranges | `/api/academic-years`, `/api/terms` | **✔** |
 | Programmes (`code`, `durationYears`) and courses (`code`) | `/api/programmes`, `/api/courses` | **✔** |
 | Classes with a start/end academic year | `/api/school-classes` | soon |
 | A class running in a specific academic year (`studyYear` within the programme duration) | `/api/class-academic-years` | soon |
@@ -375,7 +375,7 @@ There is no `PATCH`; send the whole record on update.
 | `page` | `0` | Negative values clamp to `0` |
 | `size` | `20` | Clamped to `1..100`; the UI offers 10/20/50/100 |
 | `sort` | `id,asc` | `field[,asc\|desc]`; the field must be in that resource's allow-list, else `400` |
-| `schoolId`, `studentId`, `termId`, `classCourseId`, `attendanceSessionId`, `invoiceId` | — | Applied only where the resource declares them — see the table below |
+| `schoolId`, `studentId`, `termId`, `classCourseId`, `attendanceSessionId`, `invoiceId`, `academicYearId` | — | Applied only where the resource declares them — see the table below |
 | `status` | — | Enum name (case-insensitive), or `true`/`false` on `attendance-records` |
 
 Undeclared filters are accepted and **ignored** (they come from the shared base signature), so never
@@ -391,7 +391,7 @@ Sortable fields always include `id`, `createdAt` and `updatedAt` in addition to 
 | `/api/roles` | — | `name` |
 | `/api/users` | — | `username` |
 | `/api/academic-years` | `schoolId` | `name`, `startDate`, `endDate` |
-| `/api/terms` | `schoolId`, `termId` | `name`, `termNumber`, `startDate`, `endDate` |
+| `/api/terms` | `schoolId`, `academicYearId`, `termId` | `name`, `termNumber`, `startDate`, `endDate` |
 | `/api/programmes` | — | `code`, `name`, `durationYears` |
 | `/api/courses` | — | `code`, `name` |
 | `/api/school-classes` | `schoolId` | `name` |
@@ -563,7 +563,7 @@ in. Before calling a change finished, grep your diff for the four drift points �
 | Area | Today | Intended |
 | --- | --- | --- |
 | Authentication | No auth: every endpoint is open and `User`/`Role` are inert data | Login, tokens, enforced roles (admin / lecturer / student-guardian) |
-| Frontend modules | `/students`, `/schools`, `/programmes` and `/courses` are real screens (the course catalogue; `class-courses` still pending) | One screen per sidebar entry, replacing the `ComingSoonPage` catch-all |
+| Frontend modules | `/students`, `/schools`, `/programmes`, `/courses` and `/academic-years` (with `/academic-years/terms`) are real screens; `class-courses` still pending | One screen per sidebar entry, replacing the `ComingSoonPage` catch-all |
 | Dashboard | Template page with static demo data; there is no dashboard API | Aggregates for enrolments, attendance and outstanding balances |
 | Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope | Accept the special case, or add an items projection to the envelope |
 | Restore / bulk / cursor paging | Not implemented | Restore soft-deleted rows, bulk import, cursor pagination |

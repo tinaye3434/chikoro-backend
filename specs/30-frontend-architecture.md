@@ -31,15 +31,15 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 | Folder | Purpose | Notes |
 | --- | --- | --- |
-| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `schools.ts`, `programmes.ts`, `courses.ts`), shared option loaders (`lookups.ts`) | The only place that knows URL paths |
+| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`), shared option loaders (`lookups.ts`) | The only place that knows URL paths |
 | `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
 | `src/components/layout/` | Shell: `header`, `main`, sidebar (`data/sidebar-data.ts`), theme/config switches | |
-| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by `/students`, `/schools`, `/programmes`, `/courses` |
-| `src/components/crud/` | Cross-module page shell: `PageHeading`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module |
+| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by `/students`, `/schools`, `/programmes`, `/courses`, `/academic-years`, `/academic-years/terms` |
+| `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module |
 | `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-dialog-state`, `use-mobile` | URL-state helpers live here |
-| `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
+| `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `dates.ts` (`LocalDate` ⇄ `yyyy-MM-dd`, no timezone drift), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
 | `src/context/`, `src/config/`, `src/styles/`, `src/assets/` | theme/direction/font/layout/search providers, fonts, Tailwind entry `styles/index.css` | Template infrastructure |
 | `src/stores/` | zustand is installed but this folder is currently **empty** | Don't add state here unless it must outlive routing |
 | `src/test-utils/` | render helpers for Vitest | Excluded from coverage |
@@ -59,6 +59,23 @@ Always import with `@/…`; relative paths are only used inside a feature folder
   `Route.useNavigate()`. They also carry
   `/* eslint-disable react-refresh/only-export-components */` because they export `Route` next to a
   component — keep that comment in new route files.
+
+### Two-resource modules
+
+Four sidebar entries are backed by two endpoints each. The convention (decision D1 in `ROADMAP.md`)
+is **one route per resource plus a shared tab strip** — not tabs inside a single route, because each
+resource needs its own `page`/`size`/`sort` and therefore its own `validateSearch`.
+
+- Routes are siblings in one folder: `routes/_authenticated/academic-years/index.tsx` →
+  `/academic-years` and `.../academic-years/terms.tsx` → `/academic-years/terms`. The first route is
+  the sidebar URL; the second is reached through the tabs or a deep link.
+- `features/<module>/tabs.ts` exports the `ModuleTab[]` (`{ label, to }`) for the whole entry;
+  `components/crud/module-tabs.tsx` renders it with `TabsTrigger asChild` + `Link`, so a tab click is
+  a real navigation.
+- Each page renders `<ModuleTabs value='<its own route>' tabs={…} />` between `PageHeading` and the
+  `Card`, and keeps its own feature folder, `search.ts`, `schema.ts`, `columns.tsx` and `api/*.ts`.
+- Do **not** share search state across the two routes: a filter that belongs to one resource
+  (`academicYearId`) is not part of the other resource's URL.
 
 ### URL as state (mandatory)
 
@@ -142,6 +159,10 @@ fields — `/programmes` and `/courses` are the reference for that path, because
 - The dialog receives option lists (`schools`, `users`) from the page's queries and is disabled until
   they resolve; the page owns the mutation (`mutateAsync`), the dialog owns only local form state.
 - Create vs update is the same component with `student`/`record = null` meaning "create".
+- Dates are `LocalDate` on the backend and `yyyy-MM-dd` strings in the schema: render
+  `components/date-picker.tsx` and convert with `lib/dates.ts` (`toIsoDate`/`fromIsoDate`). The picker
+  refuses future days by default (birth dates); academic calendars pass
+  `disabled={() => false}`. Never `new Date('2026-01-01')` — it parses as UTC and shifts the day.
 - Deletes use an `AlertDialog` with `event.preventDefault()` before `onConfirm` so the dialog stays
   open while the mutation runs.
 
@@ -174,8 +195,8 @@ Never add a `// eslint-disable` unless the rule genuinely cannot apply (the rout
 browser provider `playwright`, coverage excludes `components/ui`, `assets`,
 `tanstack-table.d.ts`, `routeTree.gen.ts`, `test-utils`, and `routes/**`. See
 `40-testing-and-quality.md` for what to cover. The URL-contract seams are covered today:
-`src/lib/list-search.test.ts`, `src/hooks/use-table-url-state.test.ts`,
+`src/lib/list-search.test.ts`, `src/lib/dates.test.ts`, `src/hooks/use-table-url-state.test.ts`,
 `src/hooks/use-server-sort.test.ts`, and one `src/features/<module>/search.test.ts` per implemented
-module (`students`, `schools`, `programmes`, `courses`) — put new parsers there rather than in a
-route file.
+module (`students`, `schools`, `programmes`, `courses`, `academic-years`, `terms`) — put new parsers
+there rather than in a route file.
 

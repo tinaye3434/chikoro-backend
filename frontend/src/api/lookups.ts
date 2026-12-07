@@ -40,3 +40,11 @@ export function listSchoolOptions(): Promise<Reference[]> {
 export function listUserOptions(): Promise<Reference[]> {
   return listOptions('/users', { sort: 'username,asc', labelField: 'username' })
 }
+
+/** Academic year options for `Select`s, newest first. */
+export function listAcademicYearOptions(): Promise<Reference[]> {
+  return listOptions('/academic-years', {
+    sort: 'startDate,desc',
+    labelField: 'name',
+  })
+}

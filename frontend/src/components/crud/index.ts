@@ -1,4 +1,5 @@
 export { PageHeading } from './page-heading'
+export { ModuleTabs, type ModuleTab } from './module-tabs'
 export { ListEmpty, ListError, ListSkeleton } from './list-state'
 export { DeleteRecordDialog } from './delete-record-dialog'
 export { RecordDetailsDialog, type DetailRow } from './record-details-dialog'

@@ -267,6 +267,35 @@ class BackendWorkflowTests {
                 .andExpect(jsonPath("$.content[0].id").value(fixture.studentId()));
     }
 
+    @Test
+    void filtersTermsByAcademicYear() throws Exception {
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Term Filter School", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse currentYear = years.create(new AcademicYearRequest(
+                "2026-TF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+        ResourceResponse nextYear = years.create(new AcademicYearRequest(
+                "2027-TF", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31), school.id()));
+        ResourceResponse firstTerm = terms.create(new TermRequest(
+                "Term 1", 1, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30), currentYear.id()));
+        terms.create(new TermRequest(
+                "Term 1", 1, LocalDate.of(2027, 1, 1), LocalDate.of(2027, 6, 30), nextYear.id()));
+
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
+        mvc.perform(get("/api/terms")
+                        .param("academicYearId", currentYear.id().toString())
+                        .param("sort", "termNumber,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(firstTerm.id()));
+        mvc.perform(get("/api/terms")
+                        .param("schoolId", school.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/terms").param("academicYearId", "999999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
     private void assertCrudRoute(String route) {
         assertMapping(route, RequestMethod.GET);
         assertMapping(route, RequestMethod.POST);
