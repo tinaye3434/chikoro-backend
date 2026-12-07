@@ -80,6 +80,12 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 - Docs: `schoolClassId` in the `specs/10` and `README.md` filter tables, the `/classes` modules in
   `specs/00`, `specs/30`, `specs/40` and `AGENTS.md`. (`229c85d`)
 
+- Frontend: `/lecturers` - a plain module over `/api/lecturers` (`firstName`/`lastName`/`email`
+  sort, school facet) with a nullable `gender` select (`M`/`F`/not specified), user + school pickers
+  and the duplicate-user `409` rendered as a form root error. No backend change. (`23ead3e`)
+- Docs: `/lecturers` implemented in the `specs/00` matrix, the module/test lists in `specs/30` and
+  `specs/40`, and the `README.md` / `AGENTS.md` status. (`23ead3e`)
+
 ### Changed
 
 - Docs: `specs/` conventions now name this file as the single home for dated history.

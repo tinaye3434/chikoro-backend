@@ -33,7 +33,7 @@ Last updated: 2026-12-07
 | 2 | `/programmes` and `/courses` catalogue half | `[x]` |
 | 3 | `/academic-years`: academic years and terms | `[x]` |
 | 4 | `/classes`: classes and class-academic-years | `[x]` |
-| 5 | `/lecturers` | `[ ]` |
+| 5 | `/lecturers` | `[x]` |
 | 6 | `/courses` second half: class-course offerings | `[ ]` |
 | 7 | `/enrollments` | `[ ]` |
 | 8 | `/attendance`: sessions and records | `[ ]` |
@@ -71,17 +71,13 @@ Academic years plus their terms, the first two-resource entry. Backend: `academi
 
 Classes plus the class-academic-year rows that put them into a year. Backend: `schoolClassId` joins `QueryParameters` / `BaseCrudController.list(...)` and `ClassAcademicYearController` filters `schoolClass.id` plus the shared `academicYearId`, covered by `filtersClassAcademicYearsByClassAndYear()`. Frontend: `api/school-classes.ts` / `api/class-academic-years.ts`, `listProgrammeOptions` / `listSchoolClassOptions`, and the `features/classes/` + `features/class-academic-years/` folders on `/classes` and `/classes/class-years` behind the same `ModuleTabs` convention. Commit `229c85d`.
 
+### Phase 5 — `/lecturers`
+
+A plain module (no backend change): `/api/lecturers` with `firstName`/`lastName`/`email` sort and a school facet, a nullable `gender` select (`M`/`F`/not specified), user + school pickers, and the duplicate-user `409` rendered as a form root error. Commit `23ead3e`.
+
 ## Remaining screens
 
 Each phase replaces one `ComingSoonPage` served by `frontend/src/routes/_authenticated/$module.tsx` with a real route folder, following the add-frontend-module playbook end to end.
-
-### Phase 5 — `/lecturers`
-
-- **Endpoints** — `/api/lecturers` (filter `schoolId`; sort `firstName`, `lastName`, `email`).
-- **Depends on** — phase 1 for school options; `listUserOptions` already exists.
-- **Backend** — none.
-- **Frontend** — a plain clone of `/schools` plus an optional user picker; one user maps to at most one lecturer and the server enforces it.
-- **Unblocks** — 6 for the lecturer picker and 13 for the reverse link.
 
 ### Phase 6 — `/courses` second half (class-course offerings)
 
