@@ -27,6 +27,19 @@ async function renderConfigDrawer({
   )
 }
 
+/** The `/` launcher shell: no `SidebarProvider` anywhere above the drawer. */
+async function renderLauncherConfigDrawer() {
+  return await render(
+    <DirectionProvider>
+      <ThemeProvider>
+        <LayoutProvider>
+          <ConfigDrawer withSidebar={false} />
+        </LayoutProvider>
+      </ThemeProvider>
+    </DirectionProvider>
+  )
+}
+
 async function openDrawer(screen: RenderResult) {
   await userEvent.click(
     screen.getByRole('button', { name: /^Open theme settings$/i })
@@ -315,5 +328,58 @@ describe('ConfigDrawer (integration)', () => {
     await vi.waitFor(() =>
       expect(document.documentElement.getAttribute('dir')).toBe('ltr')
     )
+  })
+
+  describe('without a SidebarProvider (launcher shell)', () => {
+    it('opens without crashing and hides the sidebar-only Layout section', async () => {
+      const screen = await renderLauncherConfigDrawer()
+
+      await openDrawer(screen)
+
+      const drawer = screen.getByRole('dialog', { name: /theme settings/i })
+
+      await expect.element(drawer.getByText(/^Theme$/i)).toBeInTheDocument()
+      await expect
+        .element(drawer.getByText(/^Sidebar$/i).first())
+        .toBeInTheDocument()
+      await expect.element(drawer.getByText(/^Direction$/i)).toBeInTheDocument()
+      await expect
+        .element(drawer.getByText(/^Layout$/i))
+        .not.toBeInTheDocument()
+      await expect
+        .element(screen.getByRole('radio', { name: /select full layout/i }))
+        .not.toBeInTheDocument()
+    })
+
+    it('resets theme, direction and layout without touching the sidebar', async () => {
+      const screen = await renderLauncherConfigDrawer()
+
+      await openDrawer(screen)
+
+      await userEvent.click(screen.getByRole('radio', { name: /select dark/i }))
+      await userEvent.click(
+        screen.getByRole('radio', { name: /select right to left/i })
+      )
+      await userEvent.click(
+        screen.getByRole('radio', { name: /select floating/i })
+      )
+
+      await vi.waitFor(() => expect(getCookie('vite-ui-theme')).toBe('dark'))
+      await vi.waitFor(() => expect(getCookie('dir')).toBe('rtl'))
+      await vi.waitFor(() =>
+        expect(getCookie('layout_variant')).toBe('floating')
+      )
+
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: /reset all settings to default values/i,
+        })
+      )
+
+      await vi.waitFor(() => expect(getCookie('vite-ui-theme')).toBeUndefined())
+      await vi.waitFor(() => expect(getCookie('dir')).toBeUndefined())
+      await vi.waitFor(() => expect(getCookie('layout_variant')).toBe('inset'))
+      expect(getCookie('sidebar_state')).toBeUndefined()
+    })
   })
 })

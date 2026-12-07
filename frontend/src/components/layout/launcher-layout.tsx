@@ -33,7 +33,8 @@ export function LauncherLayout({ children }: { children?: React.ReactNode }) {
           <TopNav className='ms-2 me-auto' links={links} />
           <Search className='hidden lg:flex lg:w-52 xl:w-64' />
           <ThemeSwitch />
-          <ConfigDrawer />
+          {/* No SidebarProvider here: the drawer hides its sidebar-only controls. */}
+          <ConfigDrawer withSidebar={false} />
         </div>
       </header>
       <div className='@container/content flex min-h-0 flex-1 flex-col'>

@@ -70,7 +70,10 @@ there are no flat module URLs and no redirects.
 
 - `routes/_authenticated/_launcher/` (`route.tsx` + `index.tsx`) renders `LauncherLayout`
   (`components/layout/launcher-layout.tsx`): sticky top bar, **no sidebar**, and the group cards from
-  `features/dashboard/launcher.tsx`.
+  `features/dashboard/launcher.tsx`. Since nothing here wraps the tree in a `SidebarProvider`, the
+  launcher renders `<ConfigDrawer withSidebar={false} />`: the drawer's Layout section and its reset
+  read the sidebar context and throw without a provider. Group shells use the default
+  `<ConfigDrawer />` because `GroupLayout` provides one — keep that split if you move the drawer.
 - `routes/_authenticated/route.tsx` is providers only — `SearchProvider` + `LayoutProvider` and an
   `<Outlet />`. The chrome belongs to the shells, which is what lets `/` be sidebar-free.
 - `routes/_authenticated/<group>/route.tsx` renders `GroupLayout` with that group's `ModuleGroup`

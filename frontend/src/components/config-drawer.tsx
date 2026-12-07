@@ -27,19 +27,17 @@ import {
 } from '@/components/ui/sheet'
 import { useSidebar } from './ui/sidebar'
 
-export function ConfigDrawer() {
-  const { setOpen } = useSidebar()
-  const { resetDir } = useDirection()
-  const { resetTheme } = useTheme()
-  const { resetLayout } = useLayout()
+type ConfigDrawerProps = {
+  /**
+   * The Layout section (and the reset button) drive the sidebar, so they need a
+   * `SidebarProvider` above the drawer. Shells without a sidebar — the `/`
+   * launcher — render `<ConfigDrawer withSidebar={false} />` and get the
+   * theme, sidebar *style* and direction controls only.
+   */
+  withSidebar?: boolean
+}
 
-  const handleReset = () => {
-    setOpen(true)
-    resetDir()
-    resetTheme()
-    resetLayout()
-  }
-
+export function ConfigDrawer({ withSidebar = true }: ConfigDrawerProps = {}) {
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -62,21 +60,46 @@ export function ConfigDrawer() {
         <div className='space-y-6 overflow-y-auto px-4'>
           <ThemeConfig />
           <SidebarConfig />
-          <LayoutConfig />
+          {withSidebar && <LayoutConfig />}
           <DirConfig />
         </div>
         <SheetFooter className='gap-2'>
-          <Button
-            variant='destructive'
-            onClick={handleReset}
-            aria-label='Reset all settings to default values'
-          >
-            Reset
-          </Button>
+          {withSidebar ? <SidebarResetButton /> : <ResetButton />}
         </SheetFooter>
       </SheetContent>
     </Sheet>
   )
+}
+
+/**
+ * Resets every preference. `onReset` is how the sidebar shell reopens the
+ * sidebar without this component reading the sidebar context itself.
+ */
+function ResetButton({ onReset }: { onReset?: () => void }) {
+  const { resetDir } = useDirection()
+  const { resetTheme } = useTheme()
+  const { resetLayout } = useLayout()
+
+  return (
+    <Button
+      variant='destructive'
+      onClick={() => {
+        onReset?.()
+        resetDir()
+        resetTheme()
+        resetLayout()
+      }}
+      aria-label='Reset all settings to default values'
+    >
+      Reset
+    </Button>
+  )
+}
+
+/** Reset for group shells: also reopens the sidebar (needs `SidebarProvider`). */
+function SidebarResetButton() {
+  const { setOpen } = useSidebar()
+  return <ResetButton onReset={() => setOpen(true)} />
 }
 
 function SectionTitle({
