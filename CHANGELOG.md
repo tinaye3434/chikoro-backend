@@ -26,6 +26,15 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 - Docs: `AGENTS.md` and the `specs/` contract (domain, API, fields, architecture, database,
   frontend, sync checklist, gates, playbooks). (`e0f5ca6`)
 - Docs: root `README.md` as the human-facing entry point (`ffaebab`); this changelog.
+- Frontend: `/schools` module on the shared table stack - URL-driven paging and `name`/`status` sort
+  over `/api/schools`, status badges, create/edit/delete through the CRUD shell, and a zod-validated
+  form with an optional email. No faceted filter: the resource declares none. (`0c1b220`)
+- Frontend: shared list foundation for the remaining modules - `lib/list-search.ts` (page/size/id/sort
+  parsers), `hooks/use-server-sort.ts` (`?sort=` <-> `SortingState`), `pageNumbering: 'zero-based'` and
+  honoured `pageKey`/`pageSizeKey` in `useTableUrlState`, `pageSizes`/`showSearch` props on the
+  data-table components, and `components/crud/` (`PageHeading`, `ListError`/`ListSkeleton`/`ListEmpty`,
+  `RecordDetailsDialog`, `DeleteRecordDialog`, `useSaveMutation`, `useDeleteMutation`). (`71f61db`)
+- Frontend: `api/lookups.ts` with the shared `listSchools`/`listUsers` option loaders. (`71f61db`)
 
 ### Changed
 
@@ -34,22 +43,13 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   (server pagination/sort/filter), URL-derived column filters, and column ids that are the backend
   sort keys. The sort allow-list now lives in `features/students/search.ts` instead of a regex inside
   the route file, so it is unit-tested. (`71f61db`)
-
-### Added
-
-- Frontend: shared list foundation for the remaining modules - `lib/list-search.ts` (page/size/id/sort
-  parsers), `hooks/use-server-sort.ts` (`?sort=` <-> `SortingState`), `pageNumbering: 'zero-based'` and
-  honoured `pageKey`/`pageSizeKey` in `useTableUrlState`, `pageSizes`/`showSearch` props on the
-  data-table components, and `components/crud/` (`PageHeading`, `ListError`/`ListSkeleton`/`ListEmpty`,
-  `RecordDetailsDialog`, `DeleteRecordDialog`, `useSaveMutation`, `useDeleteMutation`). (`71f61db`)
-- Frontend: `api/lookups.ts` with the shared `listSchools`/`listUsers` option loaders. (`71f61db`)
+- Frontend: option loaders renamed `listSchools`/`listUsers` -> `listSchoolOptions`/`listUserOptions`
+  (keys `queryKeys.schoolOptions`/`queryKeys.userOptions`) so a resource module can own
+  `listSchools(params)` as the playbook describes. (`0c1b220`)
 
 ### Removed
 
 - Frontend: template leftovers the new table stack made visibly dead - `data-table/bulk-actions.tsx`
   (no bulk endpoints exist) and the duplicated option loaders in `api/students.ts`. (`71f61db`)
-
-### Removed
-
 - Frontend: inherited `frontend/CHANGELOG.md` - the template's own release notes, not this
   project's history. Its MIT licence notice stays in `frontend/LICENSE`.
