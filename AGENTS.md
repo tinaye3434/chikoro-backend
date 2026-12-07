@@ -64,12 +64,14 @@ Last verified: 2026-12-07
 
 ## Current status (2026-12-07)
 
-- Backend: 21 resources exposed, all CRUD + filters; 8 integration tests green (`mvn -B test`).
-- Frontend: `/students`, `/schools`, `/programmes` and `/courses` are the implemented modules on the
-  shared TanStack Table stack (`components/data-table` + `components/crud` + `lib/list-search` +
-  `hooks/use-server-sort`); `/students` stays the richer reference (faceted filter, option lists),
-  `/schools` the plain one. `/courses` covers `/api/courses` only — `/api/class-courses` is deferred
-  until `/classes` exists. Every other sidebar entry renders `ComingSoonPage` through
-  `frontend/src/routes/_authenticated/$module.tsx`.
+- Backend: 21 resources exposed, all CRUD + filters; 9 integration tests green (`mvn -B test`).
+- Frontend: `/students`, `/schools`, `/programmes`, `/courses`, and `/academic-years` with
+  `/academic-years/terms`, are the implemented modules on the shared TanStack Table stack
+  (`components/data-table` + `components/crud` + `lib/list-search` + `hooks/use-server-sort`);
+  `/students` stays the richer reference (faceted filter, option lists), `/schools` the plain one.
+  A two-resource entry uses sibling routes plus `components/crud/module-tabs.tsx` (see the
+  *Two-resource modules* section of `specs/30`). `/courses` covers `/api/courses` only —
+  `/api/class-courses` is deferred until `/classes` exists. Every other sidebar entry renders
+  `ComingSoonPage` through `frontend/src/routes/_authenticated/$module.tsx`.
 - Known log noise on boot (harmless): Flyway "MariaDB 12.x is newer than verified 11.x" and
   `Unknown system variable 'WSREP_ON'`.

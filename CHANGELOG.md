@@ -51,6 +51,23 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   filter-gap table, open decisions D1-D3 and the per-phase exit criteria; linked from `README.md`,
   `specs/README.md` and `AGENTS.md`. (`a47c3e8`)
 
+- Backend: `academicYearId` list filter - it joins the shared `QueryParameters` /
+  `BaseCrudController.list(...)` signature and `TermController` applies it, so the terms of one
+  academic year can be listed; `filtersTermsByAcademicYear()` covers the filter and the ignored
+  filter case. (`5137d11`)
+- Frontend: `/academic-years` and `/academic-years/terms` - the first two-resource entry, on two
+  sibling routes plus the shared `ModuleTabs` strip. URL-driven paging,
+  `name`/`startDate`/`endDate` sort for years and `name`/`termNumber`/dates for terms, a school facet
+  on years and an academic-year facet on terms, zod forms with `DatePicker` date fields, and the
+  `409`/`400` messages (duplicate year, duplicate term number, term dates outside the year) rendered
+  as form root errors. (`5137d11`)
+- Frontend: `lib/dates.ts` (`toIsoDate`/`fromIsoDate`/`formatIsoDate`) so `LocalDate` fields never
+  shift a day through `new Date('yyyy-MM-dd')`, plus an optional `disabled` predicate on
+  `DatePicker` that defaults to the birth-date rule. (`5137d11`)
+- Docs: the two-resource convention (decision D1) in `specs/30`, `academicYearId` in the `specs/10`
+  and `README.md` filter tables, the date-field rule in the playbook, and the `specs/00` /
+  `AGENTS.md` status. (`5137d11`)
+
 ### Changed
 
 - Docs: `specs/` conventions now name this file as the single home for dated history.

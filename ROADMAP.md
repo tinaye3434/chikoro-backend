@@ -31,7 +31,7 @@ Last updated: 2026-12-07
 | 0 | Shared frontend list foundation (`lib/list-search`, `hooks/use-server-sort`, `components/crud`) | `[x]` |
 | 1 | `/schools` | `[x]` |
 | 2 | `/programmes` and `/courses` catalogue half | `[x]` |
-| 3 | `/academic-years`: academic years and terms | `[ ]` |
+| 3 | `/academic-years`: academic years and terms | `[x]` |
 | 4 | `/classes`: classes and class-academic-years | `[ ]` |
 | 5 | `/lecturers` | `[ ]` |
 | 6 | `/courses` second half: class-course offerings | `[ ]` |
@@ -63,17 +63,13 @@ Plain-module reference: URL-owned paging and `name`/`status` sort, status badges
 
 `/programmes` is full CRUD with a numeric `durationYears`; `/courses` covers `/api/courses` (`code`/`name`) only. A duplicate `code` returns `409` with a string message and no `fieldErrors`, so the dialogs render it as a form root error. `/api/class-courses` is deferred to phase 6. Commits `84542a2`, `c87280c`.
 
+### Phase 3 — `/academic-years`
+
+Academic years plus their terms, the first two-resource entry. Backend: `academicYearId` joins `QueryParameters` and `BaseCrudController.list(...)` and `TermController.Filter` applies it, covered by `filtersTermsByAcademicYear()`. Frontend: `lib/dates.ts` (+ tests), an optional `disabled` predicate on `DatePicker`, `components/crud/module-tabs.tsx`, `api/academic-years.ts` / `api/terms.ts`, `listAcademicYearOptions`, and the `features/academic-years/` + `features/terms/` folders on sibling routes `/academic-years` and `/academic-years/terms`. Decisions D1 (sibling routes + shared tabs) and D2 (per-phase filters) are recorded below. Commit `5137d11`.
+
 ## Remaining screens
 
 Each phase replaces one `ComingSoonPage` served by `frontend/src/routes/_authenticated/$module.tsx` with a real route folder, following the add-frontend-module playbook end to end.
-
-### Phase 3 — `/academic-years`
-
-- **Endpoints** — `/api/academic-years` (filter `schoolId`; sort `name`, `startDate`, `endDate`) and `/api/terms` (filter `schoolId`, `termId`; sort `name`, `termNumber`, `startDate`, `endDate`).
-- **Depends on** — phase 1 for school options.
-- **Backend** — add an `academicYearId` filter to `TermController.Filter`; today a term can only be addressed by its own row id, so the terms of a given year cannot be listed.
-- **Frontend** — the first two-resource module: settle the layout convention (decision D1) and document it in `specs/30`, then `api/academic-years.ts`, `api/terms.ts`, query keys and the feature folders.
-- **Unblocks** — 4, 8, 9 and 11, because each of them needs a year or term picker.
 
 ### Phase 4 — `/classes`
 
@@ -186,9 +182,7 @@ Add each one in the phase that first needs it, and document it in the owning spe
 | Piece | Why it is needed | First needed by |
 | --- | --- | --- |
 | Composite option labels in `api/lookups.ts` (a single `labelField` today) | Students are `firstName` plus `surname`; class-academic-years need `name` plus `StudyYear n` | 7, then 8, 9, 11, 12 |
-| Two-resource module layout convention | Four sidebar entries map to two endpoints each | 3, documented in `specs/30` |
 | Nested collection editing | Invoice line items are the first non-flat save payload | 11 |
-| Date inputs (`components/date-picker.tsx` exists but is unused) | Calendar, attendance, results and payments are all date-driven | 3, 8, 9, 12 |
 | A real `getX` detail fetch | Unused everywhere today; knip reports `getStudent` as an unused export | 8 or 11 |
 
 ## Known backend filter gaps
@@ -197,7 +191,6 @@ Verified against the controllers on 2026-12-07. Every endpoint not listed here h
 
 | Endpoint | Filter today | Gap |
 | --- | --- | --- |
-| `/api/terms` | `schoolId`, `termId` | no `academicYearId`, so the terms of a year cannot be listed |
 | `/api/class-academic-years` | `schoolId` | no `schoolClassId`, no `academicYearId` |
 | `/api/class-courses` | `schoolId`, `classCourseId` (row id) | no `classAcademicYearId`, `courseId` or `lecturerId`; also no `sortableFields()` override |
 
@@ -205,9 +198,14 @@ Verified against the controllers on 2026-12-07. Every endpoint not listed here h
 
 | # | Decision | Options | Blocks |
 | --- | --- | --- | --- |
-| D1 | Two-resource module layout | tabs inside one route, or child routes such as `/academic-years/years` and `/academic-years/terms` | phase 3 |
-| D2 | Backend filter gaps | close each one in the phase that needs it (smallest diff), or backfill all three first | 3, 4, 6 |
 | D3 | Invoice envelope | keep `InvoiceResponse` and model it explicitly, or add an items projection to the envelope | 11 |
+
+### Decided
+
+| # | Decision | Choice | Landed |
+| --- | --- | --- | --- |
+| D1 | Two-resource module layout | One route per resource plus a shared `ModuleTabs` strip, so each resource keeps its own `page`/`size`/`sort`. Documented in `specs/30` §Two-resource modules. | phase 3 (`5137d11`) |
+| D2 | Backend filter gaps | Close each gap in the phase that needs it: add the param to `QueryParameters` + `BaseCrudController.list(...)`, apply it in the controller's `Filter`, add a matrix row and a workflow test. | phase 3 (`academicYearId`, `5137d11`); 4 and 6 follow the same recipe |
 
 ## Per-phase exit criteria
 
