@@ -46,6 +46,10 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   reference hierarchy, root-error path and no-`getX` rule in `specs/30`, the per-module
   `search.test.ts` list in `specs/40`, the playbook's duplicate-error step, and the `AGENTS.md` /
   `README.md` status. (`84542a2`)
+- Docs: root `ROADMAP.md` - the phase-by-phase plan: progress table, phases 3-13 with endpoints,
+  dependencies and backend gaps, tracks T1-T5, O1, the unbuilt reusable pieces, the verified
+  filter-gap table, open decisions D1-D3 and the per-phase exit criteria; linked from `README.md`,
+  `specs/README.md` and `AGENTS.md`. (`a47c3e8`)
 
 ### Changed
 
