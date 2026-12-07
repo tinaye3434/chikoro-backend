@@ -1,0 +1,100 @@
+# 00 — Domain, scope and status
+
+Last verified: 2026-12-07
+
+## Scope
+
+Single-school-group administration for a school management system: campuses, academic
+calendar, classes, courses, people (students/lecturers), enrolments, attendance, results and
+finance (fees → invoices → payments). One REST API (Spring Boot) plus one SPA (React) that
+consumes it.
+
+**Actor model today.** Every `/api/**` endpoint is unauthenticated. `User`, `Role` and the
+`user` references on `Student`/`Lecturer` exist as data only; there is no login, no token and no
+role enforcement anywhere. Do not assume an authenticated principal exists.
+
+**Intended actors** (product intent, not implemented): registrar/admin (everything),
+lecturer (attendance + results for their courses), student or guardian (read-only invoices).
+
+## How the entities fit together
+
+```
+School ─┬─ AcademicYear ─ Term
+        ├─ Programme ─ SchoolClass ─ ClassAcademicYear ─ ClassCourse ─┬─ AttendanceSession ─ AttendanceRecord
+        │                                                            ├─ CourseworkResult
+        │                                                            └─ AnnualExamResult
+        ├─ Student ─┬─ StudentEnrollment ─ ClassAcademicYear
+        │           ├─ AttendanceRecord
+        │           └─ Invoice ─┬─ InvoiceItem ─ FeeType
+        │                       └─ Payment
+        ├─ Lecturer ─ ClassCourse
+        └─ FeeType ─ FeeStructure
+```
+
+Rules of the graph worth remembering:
+
+- A `Term` belongs to an `AcademicYear`; a `ClassAcademicYear` links one `SchoolClass` to one
+  `AcademicYear` for a given `studyYear`.
+- A `ClassCourse` = (class-academic-year, course, lecturer) — the teaching assignment.
+- `AttendanceRecord` hangs off an `AttendanceSession` (class-course + term + date).
+- `Invoice` is (student, term, currency, items); `Payment` belongs to an `Invoice`; an invoice's
+  `school` is derived from its student.
+
+## Glossary
+
+| Term | Meaning in this codebase |
+| --- | --- |
+| `fields` | The `Map<String, Object>` inside `ResourceResponse` that carries all resource attributes. Not a flattened DTO. |
+| `Reference` | `{ id, label }` — the compact projection of a related entity used inside `fields`. |
+| `audit` | `{ createdAt, updatedAt, active }` from `BaseEntity`. |
+| Soft delete | `DELETE` sets `active = false`; nothing is physically removed and every read filters `active = true`. |
+| School scoping | Child rows store or derive a `school`; cross-school links are rejected by `DomainSupport.sameSchool`. |
+| Normalisation | text `trim()`, codes `trim().toUpperCase()`, emails `trim().toLowerCase()` (`DomainSupport.normalize*`). |
+
+## Business rules that are actually enforced
+
+| Area | Rule | Where | Failure |
+| --- | --- | --- | --- |
+| Uniqueness | `Role.name`, `User.username`, `AcademicYear.name` per school, `Term.termNumber` per year, `Programme.code`, `Course.code`, `FeeType.code`, `Payment.receiptNumber` | each `*Service` | `409` |
+| Uniqueness | one `ClassAcademicYear` per (class, year); one `ClassCourse` per (class-year, course); one coursework/annual result per (student, key); one attendance record per (student, session); one student/lecturer per `User`; one enrolment per (student, class-year); duplicate student email | each `*Service` | `409` |
+| Calendar | `endDate` on/after `startDate`; term dates inside the academic year; attendance session inside the term; enrolment date inside the academic year; academic year inside the class duration; `studyYear` ≤ programme `durationYears` | `DomainSupport.ordered`, `TermService`, `AttendanceSessionService`, `StudentEnrollmentService`, `ClassAcademicYearService` | `400` |
+| Marks | `0 ≤ mark ≤ maxMark`, `maxMark > 0` | `ResultSupport` | `400` |
+| Invoices | `totalAmount` = sum of active item amounts; `amountPaid` = sum of `COMPLETED` payments; `balance = total − paid`; status `UNPAID` (paid = 0) / `PARTIALLY_PAID` / `PAID` (paid ≥ total) | `InvoiceTotals.apply` | — |
+| Invoices | total may not drop below completed payments; currency may not change once a completed payment exists; `invoiceNumber` auto `INV-XXXXXXXX`; update replaces items (old ones deactivated) | `InvoiceService` | `400` |
+| Payments | completed payments may not exceed invoice total; `receiptNumber` auto `RCT-XXXXXXXX` when blank; create/update/delete recalculate the parent invoice under a row lock, invoices locked in ascending id order | `PaymentService` | `400`, `409` |
+| Passwords | `UserRequest.password` min 8, BCrypt-hashed (`config/PasswordConfig.java`), never returned | `UserService` | `400` |
+
+Cross-school links raise `400` with "`<label>` belongs to another school"
+(`DomainSupport.sameSchool`).
+
+## Module status matrix (2026-12-07)
+
+| Sidebar route | Backend endpoints | Frontend |
+| --- | --- | --- |
+| `/` | — (no dashboard API) | template dashboard, static demo data |
+| `/schools` | `/api/schools` | `ComingSoonPage` |
+| `/programmes` | `/api/programmes` | `ComingSoonPage` |
+| `/classes` | `/api/school-classes`, `/api/class-academic-years` | `ComingSoonPage` |
+| `/courses` | `/api/courses`, `/api/class-courses` | `ComingSoonPage` |
+| `/academic-years` | `/api/academic-years`, `/api/terms` | `ComingSoonPage` |
+| `/students` | `/api/students` | **implemented** (`features/students/`) |
+| `/lecturers` | `/api/lecturers` | `ComingSoonPage` |
+| `/enrollments` | `/api/student-enrollments` | `ComingSoonPage` |
+| `/attendance` | `/api/attendance-sessions`, `/api/attendance-records` | `ComingSoonPage` |
+| `/results` | `/api/coursework-results`, `/api/annual-exam-results` | `ComingSoonPage` |
+| `/fees` | `/api/fee-types`, `/api/fee-structures` | `ComingSoonPage` |
+| `/invoices` | `/api/invoices` (+ `/{id}/items`) | `ComingSoonPage` |
+| `/payments` | `/api/payments` | `ComingSoonPage` |
+| `/users-and-roles` | `/api/users`, `/api/roles` | `ComingSoonPage` |
+| `/settings/*` | — | template pages |
+
+"`ComingSoonPage`" means the route is served by the catch-all
+`frontend/src/routes/_authenticated/$module.tsx`; there is no feature folder for it yet.
+
+## Explicitly out of scope (do not invent)
+
+- Authentication/authorisation, multi-tenancy, file uploads, notifications, reporting beyond the
+  result resources, soft-delete restore endpoints, bulk operations, cursor pagination.
+- `frontend/` is currently untracked in git; do not assume it is under version control.
+
+

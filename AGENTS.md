@@ -1,0 +1,64 @@
+# AGENTS.md — school-management-system
+
+Orientation for AI agents (and humans) working in this repo. Read this file first, then the
+`specs/` files it points to. `specs/` holds the contract; this file is only the map.
+
+Last verified: 2026-12-07
+
+## What is in this repo
+
+| Path | What it is |
+| --- | --- |
+| `pom.xml`, `src/main/java/com/schoolmanagementsystem/**` | Spring Boot 4.1 REST API, Java 25, JPA + MariaDB, Flyway-owned schema. Serves `/api/**` on port 8080. |
+| `src/main/resources/db/migration/*.sql` | The only place schema changes are made (`V1__initial_schema.sql` today). |
+| `src/test/java/**`, `src/test/resources/application.properties` | Integration tests on in-memory H2 with Flyway + Hibernate `validate`. |
+| `frontend/` | React 19 + TypeScript + Vite 8 SPA (TanStack Router + TanStack Query, Tailwind v4, shadcn/ui). Dev server on 5173, proxies `/api` to 8080. |
+| `specs/` | Written contract for both sides. Update in the same change as the code. |
+| `HELP.md` | Local Spring help notes. Git-ignored — never put anything durable here. |
+
+## Commands
+
+| Task | Command |
+| --- | --- |
+| Backend tests (H2, no external DB needed) | `mvn -B test` |
+| Run backend | `mvn spring-boot:run` (needs local MariaDB database `school_management_system`) |
+| Frontend dev server | `cd frontend` then `npm run dev` |
+| Frontend gates | `cd frontend` then `npm run lint` / `npm run format:check` / `npm run test` / `npm run build` / `npm run knip` |
+| OpenAPI UI (backend running) | http://localhost:8080/swagger-ui.html · JSON at `/v3/api-docs` |
+
+## Spec read order
+
+| You need to know | Read |
+| --- | --- |
+| Response envelope, paging/sort/filter rules, errors, enums | `specs/10-api-contract.md` |
+| Exact `fields` keys and create/update payloads per resource | `specs/11-resource-fields.md` |
+| Backend layering, base classes, how to add a resource | `specs/20-backend-architecture.md` |
+| Schema conventions and Flyway rules | `specs/21-database-and-migrations.md` |
+| Frontend folders, routing, URL state, queries, forms, lint | `specs/30-frontend-architecture.md` |
+| "I changed the backend — what do I touch in the UI?" | `specs/31-frontend-backend-sync.md` |
+| Definition of done / what tests to add | `specs/40-testing-and-quality.md` |
+| Step-by-step recipes | `specs/playbooks/add-backend-resource.md`, `add-frontend-module.md`, `change-schema.md` |
+
+## Hard rules
+
+1. Flyway owns the schema. Add `V2__...sql` (etc.); never edit an applied migration; keep
+   `spring.jpa.hibernate.ddl-auto=validate`.
+2. Every REST response is `ResourceResponse` (`id`, `resource`, `fields`, `audit`) unless the
+   spec says otherwise. Today the single exception is `InvoiceResponse` on `/api/invoices`.
+3. `DELETE` is a soft delete (`active = false`) and returns `204`. All reads filter `active = true`.
+4. `sort` is an allow-list per resource: `Controller.sortableFields()`. Adding a sortable field
+   means updating the frontend `sort` regex as well (`specs/31-frontend-backend-sync.md`).
+5. Passwords are write-only (`UserRequest.password`), BCrypt-hashed on the server, and never
+   appear in any response.
+6. Frontend: `console.*` is a lint error, `import type` is mandatory, `src/components/ui/**` is
+   generated (do not hand-edit), and table/search state lives in the URL, not in `useState`.
+7. Run the gates listed in `specs/40-testing-and-quality.md` before calling a task done.
+8. If you change behaviour, change the matching spec in the same edit.
+
+## Current status (2026-12-07)
+
+- Backend: 21 resources exposed, all CRUD + filters; 8 integration tests green (`mvn -B test`).
+- Frontend: only `/students` is implemented. Every other sidebar entry renders `ComingSoonPage`
+  through `frontend/src/routes/_authenticated/$module.tsx`.
+- Known log noise on boot (harmless): Flyway "MariaDB 12.x is newer than verified 11.x" and
+  `Unknown system variable 'WSREP_ON'`.

@@ -1,0 +1,87 @@
+# 31 — Frontend ⇄ backend sync
+
+Last verified: 2026-12-07
+
+The two halves of this repo are only coupled through `/api`. Nothing is generated from the OpenAPI
+document, so every contract change is a manual, two-sided edit. This file is the checklist; the
+reference tables stay in `10-api-contract.md` and `11-resource-fields.md`.
+
+## Invariants
+
+| Invariant | Backend half | Frontend half |
+| --- | --- | --- |
+| Sort allow-list | `*Controller.sortableFields(...)` | `sort` regex in `routes/_authenticated/<module>/index.tsx` + the `SortableHead` columns |
+| Field catalog | `EntityMapper.map(...)` | `XFields` in `src/api/<resource>.ts` + `fields.*` reads in the feature |
+| Request payload | `dto/*Request.java` | `XInput` in `src/api/<resource>.ts` + zod schema in `features/<module>/schema.ts` |
+| Enum values | `enums/*.java` (+ MariaDB `ENUM(...)` column) | option arrays / `z.enum([...])` in the feature |
+| Error contract | `ApiExceptionHandler` | `normalizeApiError` consumers (`toast`, form `fieldErrors`) |
+
+## A. Add a field to an existing resource
+
+1. `src/main/resources/db/migration/V2__….sql` — only if it is a new column (see `21`).
+2. `entity/X.java` — field + mapping.
+3. `dto/XRequest.java` — add it if it is writable, with validation annotations.
+4. `dto/EntityMapper.java` — add it to the `fields(...)` call (or the `Reference` if relational).
+5. `service/XService.java` — normalise/validate it if it is a code, email, date or foreign key.
+6. `src/test/java/.../BackendWorkflowTests.java` — assert it round-trips.
+7. Specs: `11-resource-fields.md` (response row **and** request row).
+8. `frontend/src/api/<resource>.ts` — `XFields` (and `XInput`).
+9. `frontend/src/features/<module>/schema.ts`, the form dialog's `defaultValues`, the table column
+   and/or details dialog.
+
+## B. Make a field sortable
+
+1. `*Controller.sortableFields()` — add the field name (must be an entity property path the JPA
+   query can order by, i.e. a real column).
+2. Specs: the matrix in `10-api-contract.md`.
+3. `routes/_authenticated/<module>/index.tsx` — add it to the `validateSearch` regex:
+   `/^(id|createdAt|updatedAt|<newField>),(asc|desc)$/`.
+4. The table — add/replace a `<SortableHead field='<newField>'>`.
+
+If you skip step 3 the UI silently falls back to the default sort; if you skip step 1 the UI gets a
+`400 Unsupported sort field` as soon as the user clicks the header.
+
+## C. Add a list filter
+
+The seven filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
+`attendanceSessionId`, `invoiceId`, `status`) are declared once in `BaseCrudController.list(...)`.
+So:
+
+1. Reuse an existing param if it fits — only override `specification(QueryParameters)` in the
+   controller plus its private `record Filter(...)` and `Specifications.equal(...)` calls.
+2. A brand-new param name means editing `QueryParameters` **and** the `@RequestParam`s in
+   `BaseCrudController`, which changes the signature for every resource (harmless: unused filters
+   are ignored). Then update the params table in `10-api-contract.md`.
+3. Specs: the filter/sort matrix in `10-api-contract.md`.
+4. Frontend: add it to the search type, to `validateSearch` (coerce + validate), to the API params
+   type, and to a control (`Select`/input). **Reset `page` to 0 whenever a filter changes.**
+5. Add `SomeResourceListParams` coverage in `src/api/<resource>.test.ts` if you add one.
+
+## D. Add or change an enum value
+
+1. `enums/X.java`.
+2. If the column is a MariaDB `ENUM(...)`, add a migration that `ALTER TABLE`s it — otherwise the
+   insert fails at the DB level while Hibernate stays happy.
+3. Specs: the enum table in `10-api-contract.md`.
+4. Frontend: the enum is **not** generated, so update the local union type, the option array, the
+   `z.enum([...])`, and any label map in the feature.
+
+## E. Change a status code or error shape
+
+1. Throw the right exception (`NotFoundException` 404 / `BusinessValidationException` 400 /
+   `ConflictException` 409) or extend `ApiExceptionHandler`.
+2. Specs: the error table in `10-api-contract.md`.
+3. Frontend: check every `normalizeApiError` consumer; if a new status needs different UI
+   (e.g. 409 → inline conflict hint), handle `error.status` explicitly.
+
+## F. Add a whole resource
+
+Backend: `playbooks/add-backend-resource.md`. Frontend: `playbooks/add-frontend-module.md`.
+Both, in that order, then `specs/00-domain-and-scope.md` status matrix + `11-resource-fields.md`.
+
+## Never do this
+
+- Call `axios`/`fetch` outside `src/api/` (or inline a URL in a component).
+- Re-declare response types in a component; import them from `src/api/<resource>.ts`.
+- Add a `useQuery` without a key in `src/api/query-keys.ts`.
+- Keep table state in `useState` and duplicate it in the URL.

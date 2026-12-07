@@ -1,0 +1,71 @@
+# 40 — Testing and quality gates
+
+Last verified: 2026-12-07
+
+A change is done when the gates for **both** sides it touches pass, and the specs are updated.
+
+## Backend
+
+| Item | Detail |
+| --- | --- |
+| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios) and `SchoolManagementSystemApplicationTests.java` (context load). 8 tests today. |
+| Command | `mvn -B test` |
+| Database | In-memory H2 in `MODE=MariaDB`, migrations replayed by Flyway, `ddl-auto=validate`, `open-in-view=false`. No external DB required. |
+| Style | `@SpringBootTest` + `MockMvc`-style workflow tests against real HTTP paths; assert status codes and the `fields`/`audit` envelope, not internal classes. |
+
+Every backend change must:
+
+1. keep `mvn -B test` green (it also proves the schema still validates),
+2. add or extend a workflow test when you add a rule, an endpoint or a field — happy path plus the
+   failure you introduced (400/404/409),
+3. not weaken the test configuration (`ddl-auto`, Flyway) to make a test pass.
+
+## Frontend
+
+| Gate | Command | Fails when |
+| --- | --- | --- |
+| Types + build | `npm run build` | any TS error, unused local, unused parameter |
+| Lint | `npm run lint` | `console.*`, non-type import of a type, duplicate import, hook misuse |
+| Format | `npm run format:check` | Prettier drift (semicolons, quotes, import order, class order) |
+| Tests | `npm run test` | any Vitest browser test fails (`--browser.headless`, Chromium) |
+| Dead code | `npm run knip` | an unused file/export/dependency |
+
+Test files live next to the code as `*.test.ts(x)` and run in real Chromium
+(`@vitest/browser-playwright`); first run may need `npm run test:browser:install`.
+Coverage is collected only from what the tests import and excludes `components/ui`, `assets`,
+`tanstack-table.d.ts`, `routeTree.gen.ts`, `test-utils` and `routes/**`. Existing examples:
+`src/api/client.test.ts` (error normalisation), `src/hooks/use-table-url-state.test.ts`,
+`src/lib/*.test.ts`, `src/components/*.test.tsx`.
+
+Every frontend change must:
+
+1. add a `*.test.ts(x)` for new pure logic (parsers, normalisers, hooks) — that is what the current
+   suite covers, and what the config rewards,
+2. keep the existing suite green without `--update`-style shortcuts,
+3. not add `eslint-disable` comments (the route-file `react-refresh` one is the only exception),
+4. not grow `knip`'s ignore list to hide a genuinely unused export.
+
+`src/routes/**` is excluded from coverage, so **do not** put logic in a route file — move
+`normalizeSearch`-style functions into the feature or `src/lib` if you want them tested.
+
+## Spec hygiene
+
+- A behaviour change updates the matching table in `specs/` in the same edit, and bumps
+  `Last verified`.
+- Cross-check the two halves after any contract change using `31-frontend-backend-sync.md`.
+- Before claiming a task finished, grep your own diff for the four drift points: sort allow-lists,
+  `fields` keys, `*Request` payloads, enum values.
+
+## Quick pre-flight checklist
+
+```
+mvn -B test
+cd frontend
+npm run lint
+npm run format:check
+npm run test
+npm run build
+npm run knip
+```
+
+Then: `git status` — new specs present, no stray build output, no `node_modules`/`dist` staged.
