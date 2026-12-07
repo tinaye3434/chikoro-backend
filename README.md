@@ -580,6 +580,7 @@ verified against, and MariaDB logs `Unknown system variable 'WSREP_ON'`. Neither
 | --- | --- |
 | [`AGENTS.md`](AGENTS.md) | Fast orientation: commands, hard rules, where each fact lives |
 | [`CHANGELOG.md`](CHANGELOG.md) | When each change landed, grouped per unreleased/released version |
+| [`ROADMAP.md`](ROADMAP.md) | Phase-by-phase plan: what is done, what is next, open decisions |
 | [`specs/README.md`](specs/README.md) | How the spec set is organised ("one fact, one home") |
 | [`specs/00-domain-and-scope.md`](specs/00-domain-and-scope.md) | Glossary, entity graph, enforced business rules, module status |
 | [`specs/10-api-contract.md`](specs/10-api-contract.md) | Envelope, verbs, paging/filter/sort matrix, errors, enums |

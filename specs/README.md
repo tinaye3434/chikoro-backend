@@ -18,6 +18,7 @@ Last verified: 2026-12-07
 | Bridge | `31-frontend-backend-sync.md` | The checklist: "changed X on one side, touch these files on the other" | Copied tables |
 | Quality | `40-testing-and-quality.md` | Gates, what a change must test | Product decisions |
 | History | `../CHANGELOG.md` | Dated, user-visible changes: "what landed when" | Current-state facts, field lists, rules (the specs own those) |
+| Plan | `../ROADMAP.md` | Sequence, phase status, open decisions | Current-state facts (the specs own those), dated history (the changelog owns that) |
 | Recipes | `playbooks/*.md` | Ordered, file-by-file walkthroughs | Reference material (link out) |
 
 If a fact would otherwise appear twice, keep it in the **project** tier and link to it.

@@ -16,6 +16,7 @@ Last verified: 2026-12-07
 | `specs/` | Written contract for both sides. Update in the same change as the code. |
 | `README.md` | Human-facing entry point: what the system does, how to run it, the API on one page. |
 | `CHANGELOG.md` | Dated, human-facing history. One line per change under `[Unreleased]`; specs stay current-state. |
+| `ROADMAP.md` | Phase-by-phase plan and progress. Tick the box you closed in the same commit. |
 | `HELP.md` | Local Spring help notes. Git-ignored — never put anything durable here. |
 
 ## Commands
@@ -40,6 +41,7 @@ Last verified: 2026-12-07
 | "I changed the backend — what do I touch in the UI?" | `specs/31-frontend-backend-sync.md` |
 | Definition of done / what tests to add | `specs/40-testing-and-quality.md` |
 | Step-by-step recipes | `specs/playbooks/add-backend-resource.md`, `add-frontend-module.md`, `change-schema.md` |
+| What is done, what is next, what is undecided | `ROADMAP.md` |
 
 ## Hard rules
 
