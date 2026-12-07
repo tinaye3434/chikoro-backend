@@ -73,7 +73,7 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | Capability | API | UI |
 | --- | --- | --- |
 | Students with student number, contact details, school and optional login | `/api/students` | **✔** |
-| Lecturers with contact details, gender, school and optional login | `/api/lecturers` | soon |
+| Lecturers with contact details, gender, school and optional login | `/api/lecturers` | **✔** |
 | Enrolments of students into class-academic-years, with `ENROLLED`/`COMPLETED`/`WITHDRAWN` | `/api/student-enrollments` | soon |
 | Users (write-only BCrypt password) and roles | `/api/users`, `/api/roles` | soon |
 
@@ -563,7 +563,7 @@ in. Before calling a change finished, grep your diff for the four drift points �
 | Area | Today | Intended |
 | --- | --- | --- |
 | Authentication | No auth: every endpoint is open and `User`/`Role` are inert data | Login, tokens, enforced roles (admin / lecturer / student-guardian) |
-| Frontend modules | `/students`, `/schools`, `/programmes`, `/courses`, `/academic-years` (with terms) and `/classes` (with class years) are real screens; `class-courses` still pending | One screen per sidebar entry, replacing the `ComingSoonPage` catch-all |
+| Frontend modules | `/students`, `/schools`, `/programmes`, `/courses`, `/academic-years` (with terms), `/classes` (with class years) and `/lecturers` are real screens; `class-courses` still pending | One screen per sidebar entry, replacing the `ComingSoonPage` catch-all |
 | Dashboard | Template page with static demo data; there is no dashboard API | Aggregates for enrolments, attendance and outstanding balances |
 | Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope | Accept the special case, or add an items projection to the envelope |
 | Restore / bulk / cursor paging | Not implemented | Restore soft-deleted rows, bulk import, cursor pagination |

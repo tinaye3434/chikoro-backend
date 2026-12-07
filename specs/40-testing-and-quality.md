@@ -37,7 +37,7 @@ Coverage is collected only from what the tests import and excludes `components/u
 `src/api/client.test.ts` (error normalisation), `src/hooks/use-table-url-state.test.ts`,
 `src/hooks/use-server-sort.test.ts`, `src/lib/list-search.test.ts`, one `search.test.ts` per
 implemented module (`students`, `schools`, `programmes`, `courses`, `academic-years`, `terms`,
-`classes`, `class-academic-years`), `src/lib/*.test.ts` (`list-search`, `dates`),
+`classes`, `class-academic-years`, `lecturers`), `src/lib/*.test.ts` (`list-search`, `dates`),
 `src/components/*.test.tsx`.
 
 Every frontend change must:
