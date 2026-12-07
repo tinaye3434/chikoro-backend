@@ -2,8 +2,9 @@
 
 Reference material: `../30-frontend-architecture.md`, `../31-frontend-backend-sync.md`,
 `../11-resource-fields.md`. Copy `features/students/` + `routes/_authenticated/students/index.tsx`
-(faceted filter + option lists) or `features/schools/` + `routes/_authenticated/schools/index.tsx`
-(no filters, no option lists); together they are the reference implementation.
+(faceted filter + option lists), or one of the plain modules — `features/schools/`,
+`features/programmes/`, `features/courses/` + their `routes/_authenticated/<module>/index.tsx`
+(no filters, no option lists). Together they are the reference implementation.
 
 ## 0. Preconditions
 
@@ -130,8 +131,8 @@ Copy `features/students/index.tsx`, which already is the whole pattern:
 - `DataTableToolbar` with `showSearch={false}` (no backend `q` yet) and one faceted filter per
   filter the API **declares** in `../10-api-contract.md` — `BaseCrudController` accepts the same
   query params for every resource but a controller without a `specification()` override ignores
-  them, so a chip there would filter nothing (`/schools` has no filters and no chip). Feature
-  modules keep their own `thing-form-dialog.tsx`.
+  them, so a chip there would filter nothing (`/schools`, `/programmes` and `/courses` declare no
+  filters and have no chip). Feature modules keep their own `thing-form-dialog.tsx`.
 
 Every table interaction calls `onSearchChange` — never `setState` for page/size/sort/filter.
 
@@ -171,7 +172,9 @@ npm run knip
 ```
 
 Sanity-check the network tab: paths `/api/things`, `sort` values the backend accepts, no `console`
-output, and a 409 duplicate rendered as a toast message.
+output, and a 409 duplicate rendered **inside the form** — a string `message` becomes
+`form.setError('root', …)`, not a toast. Save lowercase text where the service normalises it (codes
+come back upper-cased) and confirm the row shows the normalised value.
 
 ## 10. Specs
 

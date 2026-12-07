@@ -14,7 +14,7 @@ reference tables stay in `10-api-contract.md` and `11-resource-fields.md`.
 | Field catalog | `EntityMapper.map(...)` | `XFields` in `src/api/<resource>.ts` + `fields.*` reads in the feature |
 | Request payload | `dto/*Request.java` | `XInput` in `src/api/<resource>.ts` + zod schema in `features/<module>/schema.ts` |
 | Enum values | `enums/*.java` (+ MariaDB `ENUM(...)` column) | option arrays / `z.enum([...])` in the feature |
-| Error contract | `ApiExceptionHandler` | `normalizeApiError` consumers (`toast`, form `fieldErrors`) |
+| Error contract | `ApiExceptionHandler` | `normalizeApiError` consumers (`toast`, form `fieldErrors`, form root error) |
 
 ## A. Add a field to an existing resource
 

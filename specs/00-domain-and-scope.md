@@ -73,9 +73,9 @@ Cross-school links raise `400` with "`<label>` belongs to another school"
 | --- | --- | --- |
 | `/` | — (no dashboard API) | template dashboard, static demo data |
 | `/schools` | `/api/schools` | **implemented** (`features/schools/`) |
-| `/programmes` | `/api/programmes` | `ComingSoonPage` |
+| `/programmes` | `/api/programmes` | **implemented** (`features/programmes/`) |
 | `/classes` | `/api/school-classes`, `/api/class-academic-years` | `ComingSoonPage` |
-| `/courses` | `/api/courses`, `/api/class-courses` | `ComingSoonPage` |
+| `/courses` | `/api/courses`, `/api/class-courses` | **partial**: `/api/courses` implemented (`features/courses/`); `/api/class-courses` deferred ¹ |
 | `/academic-years` | `/api/academic-years`, `/api/terms` | `ComingSoonPage` |
 | `/students` | `/api/students` | **implemented** (`features/students/`) |
 | `/lecturers` | `/api/lecturers` | `ComingSoonPage` |
@@ -90,6 +90,10 @@ Cross-school links raise `400` with "`<label>` belongs to another school"
 
 "`ComingSoonPage`" means the route is served by the catch-all
 `frontend/src/routes/_authenticated/$module.tsx`; there is no feature folder for it yet.
+
+¹ `/api/class-courses` is a join row (class-academic-year × course × lecturer), so a usable screen
+needs the `/classes` pickers first. `/courses` therefore ships as a code/name catalogue on purpose;
+the "class offerings" section lands once `/classes` exists.
 
 ## Explicitly out of scope (do not invent)
 

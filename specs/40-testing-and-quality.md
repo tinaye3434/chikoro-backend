@@ -35,8 +35,8 @@ Test files live next to the code as `*.test.ts(x)` and run in real Chromium
 Coverage is collected only from what the tests import and excludes `components/ui`, `assets`,
 `tanstack-table.d.ts`, `routeTree.gen.ts`, `test-utils` and `routes/**`. Existing examples:
 `src/api/client.test.ts` (error normalisation), `src/hooks/use-table-url-state.test.ts`,
-`src/hooks/use-server-sort.test.ts`, `src/lib/list-search.test.ts`,
-`src/features/students/search.test.ts`, `src/features/schools/search.test.ts`, `src/lib/*.test.ts`,
+`src/hooks/use-server-sort.test.ts`, `src/lib/list-search.test.ts`, one `search.test.ts` per
+implemented module (`students`, `schools`, `programmes`, `courses`), `src/lib/*.test.ts`,
 `src/components/*.test.tsx`.
 
 Every frontend change must:

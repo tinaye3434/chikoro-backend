@@ -45,8 +45,9 @@ college money**. This system models exactly that spine:
 Intended users: the registrar/administrator (everything), lecturers (attendance and results for
 their own courses) and students or guardians (read-only invoices).
 
-> **Status.** The API for all of the above is implemented; the UI is not yet. Only the
-> **Students** screen is a real screen today — every other sidebar entry renders a "coming soon"
+> **Status.** The API for all of the above is implemented; the UI covers part of it. Four screens
+> are real today — **Students**, **Schools**, **Programmes**, and **Courses** (the course catalogue;
+> its `class-courses` half is still pending) — every other sidebar entry renders a "coming soon"
 > page. There is also **no authentication yet**: every `/api/**` endpoint is open and the
 > `User`/`Role` tables are data only. Treat this as a trusted-network system until access control
 > is built.
@@ -60,9 +61,9 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 
 | Capability | API | UI |
 | --- | --- | --- |
-| Campuses / schools with contact details and `ACTIVE`/`INACTIVE` status | `/api/schools` | soon |
+| Campuses / schools with contact details and `ACTIVE`/`INACTIVE` status | `/api/schools` | **✔** |
 | Academic years per school, split into numbered terms with date ranges | `/api/academic-years`, `/api/terms` | soon |
-| Programmes (`code`, `durationYears`) and courses (`code`) | `/api/programmes`, `/api/courses` | soon |
+| Programmes (`code`, `durationYears`) and courses (`code`) | `/api/programmes`, `/api/courses` | **✔** |
 | Classes with a start/end academic year | `/api/school-classes` | soon |
 | A class running in a specific academic year (`studyYear` within the programme duration) | `/api/class-academic-years` | soon |
 | Teaching assignments: class-academic-year + course + lecturer | `/api/class-courses` | soon |
@@ -562,7 +563,7 @@ in. Before calling a change finished, grep your diff for the four drift points �
 | Area | Today | Intended |
 | --- | --- | --- |
 | Authentication | No auth: every endpoint is open and `User`/`Role` are inert data | Login, tokens, enforced roles (admin / lecturer / student-guardian) |
-| Frontend modules | Only `/students` is a real screen | One screen per sidebar entry, replacing the `ComingSoonPage` catch-all |
+| Frontend modules | `/students`, `/schools`, `/programmes` and `/courses` are real screens (the course catalogue; `class-courses` still pending) | One screen per sidebar entry, replacing the `ComingSoonPage` catch-all |
 | Dashboard | Template page with static demo data; there is no dashboard API | Aggregates for enrolments, attendance and outstanding balances |
 | Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope | Accept the special case, or add an items projection to the envelope |
 | Restore / bulk / cursor paging | Not implemented | Restore soft-deleted rows, bulk import, cursor pagination |
