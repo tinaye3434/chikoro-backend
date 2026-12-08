@@ -2,6 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { Eye, Pencil, Trash2 } from 'lucide-react'
 import type { Student } from '@/api/students'
 import { Button } from '@/components/ui/button'
+import { AdminOnly } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
 type StudentColumnActions = {
@@ -93,22 +94,26 @@ export function studentColumns({
             >
               <Eye />
             </Button>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Edit student'
-              onClick={() => onEdit(student)}
-            >
-              <Pencil />
-            </Button>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Delete student'
-              onClick={() => onDelete(student)}
-            >
-              <Trash2 />
-            </Button>
+            <AdminOnly>
+              <Button
+                size='icon'
+                variant='ghost'
+                aria-label='Edit student'
+                onClick={() => onEdit(student)}
+              >
+                <Pencil />
+              </Button>
+            </AdminOnly>
+            <AdminOnly>
+              <Button
+                size='icon'
+                variant='ghost'
+                aria-label='Delete student'
+                onClick={() => onDelete(student)}
+              >
+                <Trash2 />
+              </Button>
+            </AdminOnly>
           </div>
         )
       },

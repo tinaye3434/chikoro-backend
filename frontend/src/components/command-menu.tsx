@@ -19,17 +19,20 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
-import { moduleGroups, navByGroup } from './layout/data/sidebar-data'
+import { useCurrentUser } from '@/features/auth/queries'
+import { moduleGroups, visibleNavGroups } from './layout/data/sidebar-data'
 import { ScrollArea } from './ui/scroll-area'
 
 /**
  * Palette over the whole nav registry: one group heading per module group,
- * plus "All groups" to get back to the launcher from anywhere.
+ * plus "All groups" to get back to the launcher from anywhere. Entries the
+ * signed-in role may not reach are filtered out by `visibleNavGroups`.
  */
 export function CommandMenu() {
   const navigate = useNavigate()
   const { setTheme } = useTheme()
   const { open, setOpen } = useSearch()
+  const { data: user } = useCurrentUser()
 
   const runCommand = React.useCallback(
     (command: () => unknown) => {
@@ -67,7 +70,7 @@ export function CommandMenu() {
                 </div>
                 {group.title} overview
               </CommandItem>
-              {navByGroup[group.id]
+              {visibleNavGroups(group.id, user?.role)
                 .flatMap((navGroup) => navGroup.items)
                 .map((navItem, index) => {
                   if (navItem.url)

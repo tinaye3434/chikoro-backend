@@ -111,7 +111,9 @@ Last verified: 2026-12-08
 - Frontend auth: `/sign-in` (`routes/(auth)/sign-in.tsx` + `features/auth/`) signs in through
   `GET /api/auth/csrf` then `POST /api/auth/login`, and `routes/_authenticated/route.tsx` guards every
   screen — `/` included — with the `GET /api/auth/me` probe, so an anonymous visitor lands on
-  `/sign-in?redirect=<url>`; logout is in the account menu both shells mount. Hiding write affordances
-  for non-`ADMIN` roles and row-level scoping are still open (T1).
+  `/sign-in?redirect=<url>`; logout is in the account menu both shells mount. The shell is role-aware:
+  `visibleNavGroups(groupId, role)` filters the sidebar and the command palette from the one registry,
+  `useCanWrite()` + `PageHeading` + `<AdminOnly>` hide every write affordance from non-`ADMIN` roles.
+  Row-level scoping is still open (T1).
 - Known log noise on boot (harmless): Flyway "MariaDB 12.x is newer than verified 11.x" and
   `Unknown system variable 'WSREP_ON'`.

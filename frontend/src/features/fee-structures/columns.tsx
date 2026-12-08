@@ -4,6 +4,7 @@ import type { FeeStructure } from '@/api/fee-structures'
 import { formatAmount } from '@/lib/money'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { AdminOnly } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
 type FeeStructureColumnActions = {
@@ -90,22 +91,26 @@ export function feeStructureColumns({
             >
               <Eye />
             </Button>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Edit fee structure'
-              onClick={() => onEdit(structure)}
-            >
-              <Pencil />
-            </Button>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Delete fee structure'
-              onClick={() => onDelete(structure)}
-            >
-              <Trash2 />
-            </Button>
+            <AdminOnly>
+              <Button
+                size='icon'
+                variant='ghost'
+                aria-label='Edit fee structure'
+                onClick={() => onEdit(structure)}
+              >
+                <Pencil />
+              </Button>
+            </AdminOnly>
+            <AdminOnly>
+              <Button
+                size='icon'
+                variant='ghost'
+                aria-label='Delete fee structure'
+                onClick={() => onDelete(structure)}
+              >
+                <Trash2 />
+              </Button>
+            </AdminOnly>
           </div>
         )
       },

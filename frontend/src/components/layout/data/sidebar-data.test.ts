@@ -4,6 +4,7 @@ import {
   moduleGroups,
   moduleTitle,
   navByGroup,
+  visibleNavGroups,
 } from './sidebar-data'
 
 /** Every URL in the registry, flattened out of the sidebar sections. */
@@ -72,5 +73,53 @@ describe('sidebar-data module registry', () => {
     expect(moduleTitle('system', 'users-and-roles')).toBe('Users & roles')
     expect(moduleTitle('finance', 'invoices')).toBe('Invoices')
     expect(moduleTitle('academics', 'nonsense')).toBeUndefined()
+  })
+})
+
+describe('visibleNavGroups', () => {
+  /** Every URL one role can reach, across all four groups. */
+  function urlsFor(
+    role: 'ADMIN' | 'LECTURER' | 'STUDENT' | 'GUARDIAN' | undefined
+  ) {
+    return moduleGroups.flatMap((group) =>
+      visibleNavGroups(group.id, role).flatMap((section) =>
+        section.items.flatMap((item) =>
+          item.items
+            ? item.items.map((subItem) => String(subItem.url))
+            : [String(item.url)]
+        )
+      )
+    )
+  }
+
+  it('shows an administrator every registered URL', () => {
+    expect(urlsFor('ADMIN').sort()).toEqual([...registeredUrls()].sort())
+  })
+
+  it('shows everything while the probe has not answered yet', () => {
+    // A `undefined` role is "unknown", not "nobody": the guard owns that case, and
+    // flickering the admin's own entries would be worse than a moment of extra nav.
+    expect(urlsFor(undefined).sort()).toEqual([...registeredUrls()].sort())
+  })
+
+  it('hides the ADMIN-only entries from every other role', () => {
+    for (const role of ['LECTURER', 'STUDENT', 'GUARDIAN'] as const) {
+      expect(urlsFor(role)).not.toContain('/system/users-and-roles')
+      // The rest of the group survives, so the sidebar is not emptied.
+      expect(urlsFor(role)).toContain('/system/help-center')
+      expect(urlsFor(role)).toContain('/system/settings/account')
+      expect(urlsFor(role)).toContain('/finance/invoices')
+    }
+  })
+
+  it('never leaves an empty section behind', () => {
+    for (const group of moduleGroups) {
+      for (const section of visibleNavGroups(group.id, 'STUDENT')) {
+        expect(section.items.length).toBeGreaterThan(0)
+        for (const item of section.items) {
+          if (item.items) expect(item.items.length).toBeGreaterThan(0)
+        }
+      }
+    }
   })
 })

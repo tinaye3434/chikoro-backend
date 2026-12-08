@@ -4,6 +4,7 @@ import type { StudentEnrollment } from '@/api/student-enrollments'
 import { formatIsoDate } from '@/lib/dates'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { AdminOnly } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { ENROLLMENT_STATUS_LABELS } from './schema'
 
@@ -98,22 +99,26 @@ export function enrollmentColumns({
             >
               <Eye />
             </Button>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Edit enrollment'
-              onClick={() => onEdit(enrollment)}
-            >
-              <Pencil />
-            </Button>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Delete enrollment'
-              onClick={() => onDelete(enrollment)}
-            >
-              <Trash2 />
-            </Button>
+            <AdminOnly>
+              <Button
+                size='icon'
+                variant='ghost'
+                aria-label='Edit enrollment'
+                onClick={() => onEdit(enrollment)}
+              >
+                <Pencil />
+              </Button>
+            </AdminOnly>
+            <AdminOnly>
+              <Button
+                size='icon'
+                variant='ghost'
+                aria-label='Delete enrollment'
+                onClick={() => onDelete(enrollment)}
+              >
+                <Trash2 />
+              </Button>
+            </AdminOnly>
           </div>
         )
       },

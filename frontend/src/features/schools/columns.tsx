@@ -3,6 +3,7 @@ import { Eye, Pencil, Trash2 } from 'lucide-react'
 import type { School } from '@/api/schools'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { AdminOnly } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { SCHOOL_STATUS_LABELS } from './schema'
 
@@ -100,22 +101,26 @@ export function schoolColumns({
             >
               <Eye />
             </Button>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Edit school'
-              onClick={() => onEdit(school)}
-            >
-              <Pencil />
-            </Button>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Delete school'
-              onClick={() => onDelete(school)}
-            >
-              <Trash2 />
-            </Button>
+            <AdminOnly>
+              <Button
+                size='icon'
+                variant='ghost'
+                aria-label='Edit school'
+                onClick={() => onEdit(school)}
+              >
+                <Pencil />
+              </Button>
+            </AdminOnly>
+            <AdminOnly>
+              <Button
+                size='icon'
+                variant='ghost'
+                aria-label='Delete school'
+                onClick={() => onDelete(school)}
+              >
+                <Trash2 />
+              </Button>
+            </AdminOnly>
           </div>
         )
       },

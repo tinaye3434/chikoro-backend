@@ -20,6 +20,9 @@ export const ROLE_LABELS: Record<AuthUser['role'], string> = {
   GUARDIAN: 'Guardian',
 }
 
+/** The four canonical roles, derived from the label map so they cannot drift. */
+export type RoleName = keyof typeof ROLE_LABELS
+
 /** Every failure that means "no session" rather than "the call is broken". */
 export function isUnauthorized(error: unknown) {
   return axios.isAxiosError(error) && error.response?.status === 401

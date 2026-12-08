@@ -2,6 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { Eye, KeyRound, Pencil, Trash2 } from 'lucide-react'
 import type { User } from '@/api/users'
 import { Button } from '@/components/ui/button'
+import { AdminOnly } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
 type UserColumnActions = {
@@ -67,30 +68,36 @@ export function userColumns({
             >
               <Eye />
             </Button>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Edit user'
-              onClick={() => onEdit(user)}
-            >
-              <Pencil />
-            </Button>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Reset password'
-              onClick={() => onResetPassword(user)}
-            >
-              <KeyRound />
-            </Button>
-            <Button
-              size='icon'
-              variant='ghost'
-              aria-label='Delete user'
-              onClick={() => onDelete(user)}
-            >
-              <Trash2 />
-            </Button>
+            <AdminOnly>
+              <Button
+                size='icon'
+                variant='ghost'
+                aria-label='Edit user'
+                onClick={() => onEdit(user)}
+              >
+                <Pencil />
+              </Button>
+            </AdminOnly>
+            <AdminOnly>
+              <Button
+                size='icon'
+                variant='ghost'
+                aria-label='Reset password'
+                onClick={() => onResetPassword(user)}
+              >
+                <KeyRound />
+              </Button>
+            </AdminOnly>
+            <AdminOnly>
+              <Button
+                size='icon'
+                variant='ghost'
+                aria-label='Delete user'
+                onClick={() => onDelete(user)}
+              >
+                <Trash2 />
+              </Button>
+            </AdminOnly>
           </div>
         )
       },

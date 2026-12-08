@@ -106,4 +106,5 @@ no feature folder for it yet.
 
 - Multi-tenancy, file uploads, notifications, reporting beyond the result resources, soft-delete
   restore endpoints, bulk operations, cursor pagination. Authentication itself **is** in scope now
-  (`security/`); row-level scoping and per-role UI are not yet.
+  (`security/`), and so is the per-role UI (the nav and the write affordances follow the session's
+  role); row-level scoping is not yet.

@@ -234,10 +234,13 @@ load-bearing now (roles are seeded from `RoleEnum`, the first admin from
 anonymous visitor to `/sign-in?redirect=<url>`, and logout in the account menu. Contract and file map:
 `specs/30` §Authentication in the SPA.
 
+**Role-aware UI: done** — `useCanWrite()` is `ADMIN`-only, `PageHeading` hides its "Add …" button and
+`<AdminOnly>` wraps every row Edit/Delete/Reset button, while `visibleNavGroups(groupId, role)` drops the
+sidebar/palette entries a role may not reach (only `/system/users-and-roles` carries `roles` so far).
+File map and rules: `specs/30` §Role-aware UI.
+
 **Still to do:**
 
-- Hiding/read-only-ing the write affordances for non-`ADMIN` roles (the sidebar comes from
-  `components/layout/data/sidebar-data.ts`, so gate in one place; `user.role` is already in the probe).
 - Row-level scoping (a lecturer sees only their own class courses and results, a guardian only their
   invoices). Until then `specs/00` calls the actor model coarse.
 

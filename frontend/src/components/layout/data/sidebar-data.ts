@@ -9,7 +9,8 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
-import { type NavGroup } from '../types'
+import { type RoleName } from '@/api/auth'
+import { type BaseNavItem, type NavGroup, type NavItem } from '../types'
 
 /** The four top-level groups. Each one owns exactly one URL prefix. */
 export type ModuleGroupId = 'academics' | 'people' | 'finance' | 'system'
@@ -177,6 +178,7 @@ export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
           title: 'Users & roles',
           url: '/system/users-and-roles',
           icon: Users,
+          roles: ['ADMIN'],
         },
         {
           title: 'Help center',
@@ -224,4 +226,41 @@ export function moduleTitle(
     }
   }
   return undefined
+}
+
+/** An entry without `roles` is open to everyone; an unknown role sees it too, until the probe answers. */
+function isVisible(item: BaseNavItem, role: RoleName | undefined): boolean {
+  if (!item.roles || !role) return true
+  return item.roles.includes(role)
+}
+
+/**
+ * The nav registry as one role sees it: `roles` entries the role may not reach
+ * are dropped, a collapsible that loses all of its children goes with them, and
+ * a section that loses all of its items disappears. `AppSidebar` and
+ * `CommandMenu` both filter through here, so a module is still declared once.
+ */
+export function visibleNavGroups(
+  groupId: ModuleGroupId,
+  role: RoleName | undefined
+): NavGroup[] {
+  return navByGroup[groupId]
+    .map((navGroup) => ({
+      ...navGroup,
+      items: visibleItems(navGroup.items, role),
+    }))
+    .filter((navGroup) => navGroup.items.length > 0)
+}
+
+function visibleItems(items: NavItem[], role: RoleName | undefined): NavItem[] {
+  const visible: NavItem[] = []
+  for (const item of items) {
+    if (item.items) {
+      const subItems = item.items.filter((subItem) => isVisible(subItem, role))
+      if (subItems.length) visible.push({ ...item, items: subItems })
+      continue
+    }
+    if (isVisible(item, role)) visible.push(item)
+  }
+  return visible
 }

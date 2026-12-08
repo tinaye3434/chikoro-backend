@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, type RenderResult } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
+import type { RoleName } from '@/api/auth'
 import { SearchProvider } from '@/context/search-provider'
 
 const COMMAND_MENU_PLACEHOLDER = 'Type a command or search...'
@@ -8,6 +9,7 @@ const COMMAND_MENU_PLACEHOLDER = 'Type a command or search...'
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   setTheme: vi.fn(),
+  user: null as { id: number; username: string; role: RoleName } | null,
 }))
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -20,6 +22,11 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 vi.mock('@/context/theme-provider', () => ({
   useTheme: () => ({ setTheme: mocks.setTheme }),
+}))
+
+// The palette filters its entries by the signed-in role; anonymous keeps every entry.
+vi.mock('@/features/auth/queries', () => ({
+  useCurrentUser: () => ({ data: mocks.user }),
 }))
 
 type ShortcutModifier = 'Control' | 'Meta'
@@ -58,6 +65,7 @@ async function openCommandPalette(
 describe('SearchProvider and CommandMenu', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.user = null
   })
 
   it('renders the command palette when the palette is open', async () => {
@@ -87,6 +95,32 @@ describe('SearchProvider and CommandMenu', () => {
     await expect
       .element(getByPlaceholder(COMMAND_MENU_PLACEHOLDER))
       .not.toBeInTheDocument()
+  })
+
+  it('hides an ADMIN-only entry from a lecturer', async () => {
+    mocks.user = { id: 2, username: 'lecturer', role: 'LECTURER' }
+
+    const screen = await renderWithSearchProvider()
+    await openCommandPalette(screen)
+
+    await expect
+      .element(screen.getByRole('option', { name: 'Users & roles' }))
+      .not.toBeInTheDocument()
+    // Everything else in the registry is still reachable.
+    await expect
+      .element(screen.getByRole('option', { name: 'Invoices' }))
+      .toBeInTheDocument()
+  })
+
+  it('shows an ADMIN-only entry to an administrator', async () => {
+    mocks.user = { id: 1, username: 'superadmin', role: 'ADMIN' }
+
+    const screen = await renderWithSearchProvider()
+    await openCommandPalette(screen)
+
+    await expect
+      .element(screen.getByRole('option', { name: 'Users & roles' }))
+      .toBeInTheDocument()
   })
 
   it.each([

@@ -101,12 +101,33 @@ there are no flat module URLs and no redirects.
 | --- | --- | --- |
 | `moduleGroups` | `ModuleGroup[]` — `{ id, title, description, icon, to }` | launcher cards, group switcher, `CommandMenu`, `LauncherLayout` top nav |
 | `moduleGroupById` | `Record<ModuleGroupId, ModuleGroup>` | `routes/_authenticated/<group>/route.tsx` |
-| `navByGroup` | `Record<ModuleGroupId, NavGroup[]>` | `AppSidebar`, `CommandMenu`, group dashboards |
+| `navByGroup` | `Record<ModuleGroupId, NavGroup[]>` | `AppSidebar` (through `visibleNavGroups`), `CommandMenu`, group dashboards |
 | `moduleTitle` | `(groupId, slug) => string \| undefined` | `ComingSoonPage` heading |
+| `visibleNavGroups` | `(groupId, role) => NavGroup[]` | `AppSidebar`, `CommandMenu` — the registry as one role sees it |
 
 Register a module **once**, in `navByGroup[groupId]`, with a `url` prefixed by `/${groupId}/`.
 `sidebar-data.test.ts` enforces unique ids and URLs, one dashboard per group and every URL inside its
 own group prefix; never restate a module list in a component.
+
+### Role-aware UI
+
+The server is the enforcement (`specs/10-api-contract.md` §7: reads need any session, writes need
+`ADMIN`), so the SPA only avoids offering what would `403`:
+
+- **Navigation.** A nav entry may carry `roles: RoleName[]` (`ADMIN` | `LECTURER` | `STUDENT` |
+  `GUARDIAN`, from `api/auth.ts`). Today only `/system/users-and-roles` does. `visibleNavGroups(groupId,
+  role)` drops the entries the role may not reach, a collapsible that loses all its children, and a
+  section that loses all its items. `AppSidebar` and `CommandMenu` both call it with
+  `useCurrentUser().data?.role`; **no component keeps its own module list**.
+- **An unknown role (`undefined`) sees everything**, because the probe has not answered yet and the
+  `_authenticated` guard owns that case — flickering the admin's own entries would be worse than a
+  moment of extra nav.
+- **Write affordances.** `features/auth/queries.ts#useCanWrite()` is `true` only for `ADMIN`.
+  `PageHeading` hides its `children` when it is false (every page passes only its "Add …" button), and
+  `<AdminOnly>` (`components/crud/admin-only.tsx`) wraps the per-row Edit/Delete/Reset buttons in each
+  `columns.tsx`. Delete/reset dialogs stay wired but unreachable.
+- **Adding a rule** means one `roles` array on the registry entry, or one `<AdminOnly>` around the
+  control — never a second copy of the nav, and never a per-endpoint check in the client.
 
 ### Two-resource modules
 
@@ -243,7 +264,7 @@ each:
 | Piece | File | Does |
 | --- | --- | --- |
 | API module | `src/api/auth.ts` | `signIn` (CSRF token first, then `POST /api/auth/login`), `fetchCurrentUser` (`GET /api/auth/me`, `401` → `null`), `signOut` (a `401` is tolerated), `isUnauthorized`, `ROLE_LABELS` |
-| Session probe | `features/auth/queries.ts` | `currentUserQueryOptions` on `queryKeys.currentUser` — `retry: false`, `staleTime` of five minutes so a navigation is not a round trip |
+| Session probe | `features/auth/queries.ts` | `currentUserQueryOptions` on `queryKeys.currentUser` — `retry: false`, `staleTime` of five minutes so a navigation is not a round trip; `useCurrentUser()` for the chrome and `useCanWrite()` (`role === 'ADMIN'`) for the write affordances |
 | Guard | `routes/_authenticated/route.tsx` | `beforeLoad` → `queryClient.ensureQueryData(currentUserQueryOptions)`; `null` throws `redirect({ to: '/sign-in', search: { redirect: location.href } })` |
 
 - **Every screen is guarded, `/` included**, because `/` is `routes/_authenticated/_launcher/`. An

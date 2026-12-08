@@ -19,3 +19,13 @@ export const currentUserQueryOptions = queryOptions({
 export function useCurrentUser() {
   return useQuery(currentUserQueryOptions)
 }
+
+/**
+ * Whether this session may write. Every write on a resource path is `ADMIN`-only
+ * server-side (`specs/10-api-contract.md` §7), so the UI hides the affordances
+ * instead of letting a click fail with `403`; reads stay open to any session.
+ */
+export function useCanWrite() {
+  const { data } = useCurrentUser()
+  return data?.role === 'ADMIN'
+}
