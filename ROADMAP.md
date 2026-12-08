@@ -178,7 +178,12 @@ root slot. `useSaveMutation`/`useDeleteMutation` gained `alsoInvalidate`, wired 
 both payment mutations so `amountPaid`/`balance`/`status` update on `/finance/invoices` with no reload.
 The invoice table grew a `Receipt` row action that deep-links into the filtered list, the payment form
 opens on that invoice already selected, and the finance dashboard counts payments and dropped its last
-`planned-card`. Commits `cd64c9d`, `e2e49f6`, `8b38d01`, `601173a`.
+`planned-card`. Commits `cd64c9d`, `e2e49f6`, `8b38d01`, `601173a`. Verified end to end in a real
+browser on 2026-12-08: invoice row → `Receipt` → `/finance/payments?invoiceId=…` with the chip and an
+empty list → `Add payment` with the invoice already selected and the live balance under the amount →
+save → the new receipt and `amountPaid`/`balance`/`status` (`Partly paid`) on `/finance/invoices`
+without a reload → deleting the payment put all three back to `0.00`/`100.00`/`Unpaid`. No console
+errors.
 
 ### T6 — grouped navigation shell
 
