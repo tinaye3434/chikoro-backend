@@ -36,4 +36,7 @@ export const queryKeys = {
     ['coursework-results', params] as const,
   annualExamResults: (params?: unknown) =>
     ['annual-exam-results', params] as const,
+  feeTypes: (params?: unknown) => ['fee-types', params] as const,
+  feeTypeOptions: ['fee-types', 'options'] as const,
+  feeStructures: (params?: unknown) => ['fee-structures', params] as const,
 }

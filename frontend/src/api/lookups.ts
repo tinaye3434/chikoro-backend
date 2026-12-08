@@ -97,11 +97,6 @@ export function listStudentOptions(): Promise<Reference[]> {
  * label is only the class name, so the option adds the academic year and the
  * study year.
  */
-/**
- * Class-academic-year options, sorted by study year. The backend `Reference`
- * label is only the class name, so the option adds the academic year and the
- * study year.
- */
 export function listClassYearOptions(): Promise<Reference[]> {
   return listOptions('/class-academic-years', {
     sort: 'studyYear,asc',
@@ -155,5 +150,17 @@ export function listAttendanceSessionOptions(): Promise<Reference[]> {
       const term = fields.term as Reference
       return `${formatIsoDate(String(fields.sessionDate))} · ${classCourse.label} · ${term.label}`
     },
+  })
+}
+
+/**
+ * Fee-type options for `Select`s and facets, sorted by code; label is
+ * `CODE · Name`. A fee structure stores only `feeTypeId`, so this loader is the
+ * only place that can name the fee type it charges for.
+ */
+export function listFeeTypeOptions(): Promise<Reference[]> {
+  return listOptions('/fee-types', {
+    sort: 'code,asc',
+    label: (fields) => `${fields.code} · ${fields.name}`,
   })
 }
