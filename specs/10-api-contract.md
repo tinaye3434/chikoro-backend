@@ -194,7 +194,7 @@ They are the **second** exception to the envelope — a session is not a resourc
 | `POST /api/auth/login` | `{ "username": string, "password": string }` | `200` + the body above; opens the session and rotates its id | `401` `"Invalid username or password"` (same answer for unknown user and wrong password), `400` on a blank field |
 | `GET /api/auth/me` | — | `200` + the body above | `401` |
 | `POST /api/auth/logout` | — | `204`, the session is invalidated | `401` when there is no session |
-| `GET /api/auth/csrf` | — | `204`, writes the `XSRF-TOKEN` cookie | — |
+| `GET /api/auth/csrf` | — | `204`, forces the `XSRF-TOKEN` cookie (see below) | — |
 
 `role` is one of `ADMIN`, `LECTURER`, `STUDENT`, `GUARDIAN` (`enums/RoleEnum.java`, the only
 accepted `roles` names). The password is never returned anywhere; it is write-only on
@@ -221,8 +221,11 @@ implemented — that is the open half of track T1 in `ROADMAP.md`. Do not rely o
 - The cookie is deliberately **not** `HttpOnly` so the SPA can read it (`CookieCsrfTokenRepository`
   + `SpaCsrfTokenRequestHandler`); the login request itself is CSRF-protected, so the SPA calls
   `GET /api/auth/csrf` on boot and before its first write.
-- `GET /api/auth/csrf` writes the cookie itself (it does not rely on the filter's side effect), so
-  the token exists even on a `204`.
+- `GET /api/auth/csrf` answers `204` and guarantees the token is there before the SPA's first write.
+  It does **not** save a token of its own: `SpaCsrfTokenRequestHandler` resolves the deferred token
+  eagerly, so the chain is what writes `XSRF-TOKEN` (on the anonymous `401` too), and a second
+  `Set-Cookie` for the same name would leave the browser keeping one value while the SPA echoed the
+  other.
 
 ### Sessions end early when the account changes
 

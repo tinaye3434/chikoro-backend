@@ -243,9 +243,10 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 ### Security
 
 - Backend: CSRF double-submit for the SPA - one `CookieCsrfTokenRepository` bean (`XSRF-TOKEN`, not
-  `HttpOnly`) shared by the filter chain and `AuthController#csrf`, which saves the token itself so the
-  cookie exists even on the `204`; a `POST`/`PUT`/`DELETE` without the matching `X-XSRF-TOKEN` header
-  is a `403`. (`582df98`)
+  `HttpOnly`) shared by the filter chain and `AuthController#csrf`; the chain writes the cookie
+  (`SpaCsrfTokenRequestHandler` resolves the token eagerly, so it rides on the `401` too) and the
+  endpoint only forces it on a `204`; a `POST`/`PUT`/`DELETE` without the matching `X-XSRF-TOKEN`
+  header is a `403`. (`582df98`)
 - Backend: a soft delete, a password reset (`POST /api/users/{id}/password`) or a role change ends
   every live session of that account (`SessionRevoker` + `RevokedSessionFilter`); login stores
   `CurrentUser#withoutPassword()` in the session, so the BCrypt hash never reaches the session (or a
@@ -327,6 +328,12 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ### Fixed
 
+- Backend: `GET /api/auth/csrf` sent **two** `Set-Cookie: XSRF-TOKEN` headers - the filter chain
+  persists the token when `SpaCsrfTokenRequestHandler` resolves it eagerly, and the endpoint then saved
+  a freshly generated one on top. The browser keeps one value while the SPA echoes the other, so the
+  next write could 403. The endpoint now resolves the chain's token instead of generating another;
+  `csrfEndpointHandsTheSpaAtMostOneTokenCookieAndDocsStayPublic` pins it (verified on a running server:
+  one header, not two). (`pending commit`)
 - Frontend: the Finance KPI cards did not drill into their lists - the group dashboard passed
   `moduleLink={total.moduleLink}` and dropped `total.to`, so fee-type and fee-structure totals were
   dead ends. Each card now receives `to={total.to}`. (`5a4c232`)

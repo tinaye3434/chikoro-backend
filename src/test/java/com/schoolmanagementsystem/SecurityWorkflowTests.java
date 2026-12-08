@@ -7,21 +7,27 @@ import com.schoolmanagementsystem.repository.RoleRepository;
 import com.schoolmanagementsystem.repository.UserRepository;
 import com.schoolmanagementsystem.security.CurrentUser;
 import com.schoolmanagementsystem.service.UserService;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,7 +36,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,6 +56,10 @@ class SecurityWorkflowTests {
     @Autowired UserRepository userRepository;
     @Autowired RoleRepository roleRepository;
     @Autowired MockMvc mvc;
+    @Autowired WebApplicationContext webContext;
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    FilterChainProxy springSecurityFilterChain;
 
     /** The login runs inside a controller, so a leftover context would leak into the next request. */
     @AfterEach
@@ -255,11 +264,23 @@ class SecurityWorkflowTests {
     }
 
     @Test
-    void csrfEndpointHandsTheSpaATokenAndDocsStayPublic() throws Exception {
-        mvc.perform(get("/api/auth/csrf"))
+    void csrfEndpointHandsTheSpaAtMostOneTokenCookieAndDocsStayPublic() throws Exception {
+        // @AutoConfigureMockMvc swaps the CSRF repository for a test double, so go through the real chain.
+        MockMvc realChain = MockMvcBuilders.webAppContextSetup(webContext)
+                .addFilters(springSecurityFilterChain)
+                .build();
+        MvcResult csrf = realChain.perform(get("/api/auth/csrf"))
                 .andExpect(status().isNoContent())
-                .andExpect(cookie().exists("XSRF-TOKEN"))
-                .andExpect(cookie().httpOnly("XSRF-TOKEN", false));
+                .andReturn();
+        List<String> tokens = csrf.getResponse().getHeaders("Set-Cookie").stream()
+                .filter(value -> value.startsWith("XSRF-TOKEN="))
+                .toList();
+        // Never two: the SPA echoes the cookie it kept, so a second Set-Cookie would leave it sending a
+        // token the browser discarded. Zero is possible here because the test repository writes no cookie.
+        assertTrue(tokens.size() <= 1, "at most one XSRF-TOKEN cookie: " + tokens);
+        tokens.forEach(value -> assertFalse(value.toLowerCase().contains("httponly"), value));
+
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
     }
 }

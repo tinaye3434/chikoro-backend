@@ -88,17 +88,23 @@ public class AuthController {
     }
 
     /**
-     * Hands the SPA its CSRF token: the {@code XSRF-TOKEN} cookie is written here (not merely as a
-     * side-effect of the filter touching the token), so the contract holds on a {@code 204} response
-     * too and the SPA can echo the value in {@code X-XSRF-TOKEN} on its first write.
+     * Hands the SPA its CSRF token. The filter chain already put a deferred token on the request and
+     * persisting it *is* what writes the {@code XSRF-TOKEN} cookie, so this endpoint only has to resolve
+     * it: generating a second token here would emit a duplicate {@code Set-Cookie} header, and the
+     * browser would keep whichever arrived last while the SPA echoed the other.
      */
     @GetMapping("/csrf")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void csrf(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
-        CsrfToken token = csrfTokenRepository.loadToken(httpRequest);
-        if (token == null) {
-            token = csrfTokenRepository.generateToken(httpRequest);
+        CsrfToken token = (CsrfToken) httpRequest.getAttribute(CsrfToken.class.getName());
+        if (token != null) {
+            token.getToken();
+            return;
         }
-        csrfTokenRepository.saveToken(token, httpRequest, httpResponse);
+        CsrfToken saved = csrfTokenRepository.loadToken(httpRequest);
+        if (saved == null) {
+            saved = csrfTokenRepository.generateToken(httpRequest);
+        }
+        csrfTokenRepository.saveToken(saved, httpRequest, httpResponse);
     }
 }
