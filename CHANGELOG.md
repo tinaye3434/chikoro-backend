@@ -239,6 +239,32 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   and the package row, the `specs/00` actor model, `specs/30` (client credentials + the missing guard),
   `specs/40` test notes, `README.md` §2/§6.3/§6.5/§7/§8.5/§8.8/§11.1/§12, `AGENTS.md` rules 2/10/11
   plus the status block, and `ROADMAP.md` T1 (`[~]`) with decision D8. (`582df98`)
+- Backend: a local super administrator for development - `application-dev.properties` fills
+  `app.security.bootstrap-admin-username`/`-password` with `superadmin` / `Superadmin@123` and the
+  `spring-boot-maven-plugin` starts the `dev` profile for `mvn spring-boot:run`, so a fresh database is
+  usable from the SPA without exporting anything. `RolesBootstrap` still creates an admin only while
+  none exists (the seed never overwrites a real account) and a packaged jar carries no profile, so a
+  deployment keeps needing `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD`.
+  `BootstrapAdminWorkflowTests` pins it on its own H2 database with the credentials read from the
+  profile and a real `POST /api/auth/login` - suite is 29 tests. (`f3427ac`)
+- Frontend: `/sign-in` (`routes/(auth)/sign-in.tsx` + `features/auth/`) - the SPA's first page outside
+  the shells. A zod form asks `GET /api/auth/csrf` for the token, posts `POST /api/auth/login`, seeds
+  the session probe with the answer and returns to `?redirect=`; wrong credentials render the API's
+  message on the form instead of a toast. (`f3427ac`)
+- Frontend: the session probe (`features/auth/queries.ts` on `queryKeys.currentUser`) and the guard in
+  `routes/_authenticated/route.tsx` - every screen, `/` included, now redirects an anonymous visitor
+  to `/sign-in?redirect=<url>`, and `features/auth/search.ts` keeps that param to in-app paths only so
+  the page cannot be used as an open redirect. Signed-in visitors are sent on to the target. (`f3427ac`)
+- Frontend: an account menu (`features/auth/user-menu.tsx`) in the launcher header and the group
+  sidebar footer - username, role label and Sign out, which posts `/api/auth/logout`, clears the query
+  cache and returns to `/sign-in`. (`f3427ac`)
+- Frontend: a `401` from any query or mutation (`main.tsx`) is treated as an expired session - the probe
+  is set to `null` and the router re-runs, so the guard redirects instead of every screen toasting the
+  same error. (`f3427ac`)
+- Docs: `specs/10` §7 first start (the dev seed), `specs/30` §Authentication in the SPA plus the folder
+  map and routing rules, `specs/31` (the `/api/auth/**` types outside the resource tables), `specs/40`
+  (29 tests, the new test files and how the seed is tested), `README.md` §6.3-6.5/§7/§8.8,
+  `AGENTS.md` commands, rule 11 and status, and `ROADMAP.md` T1. (`f3427ac`)
 
 ### Security
 
@@ -263,8 +289,8 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 - Frontend: `src/api/client.ts` sets `withCredentials: true`, so the browser attaches the HttpOnly
   `SCHOOLSESSION` cookie and axios echoes `XSRF-TOKEN` as `X-XSRF-TOKEN` on unsafe methods. The API
-  now demands a session, so every screen surfaces its `401` until the sign-in route lands
-  (`ROADMAP.md` T1). (`582df98`)
+  now demands a session, so every screen surfaced its `401` until the sign-in route and the guard
+  landed (`f3427ac`, above). (`582df98`)
 - Docs: `specs/10` §4 error table gained the `400` unreadable-body, `404` unknown-path, `405` and
   `500` rows and lost the "no catch-all" caveat, `specs/20`/`specs/40` describe the catch-all and the
   new test class, `README.md` §8.5 matches it and §6.3 records the no-devtools restart rule (also in
