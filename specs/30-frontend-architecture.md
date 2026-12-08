@@ -81,7 +81,7 @@ there are no flat module URLs and no redirects.
   the sidebar scoped to that group plus a `GroupSwitcher` footer (other groups + "All groups").
 - `routes/_authenticated/<group>/index.tsx` is the group dashboard
   (`features/dashboard/groups/<group>.tsx`), and `routes/_authenticated/<group>/$module.tsx` is the
-  group's catch-all: any unmapped single segment (`/people/attendance`, `/finance/fees`,
+  group's catch-all: any unmapped single segment (`/people/results`, `/finance/fees`,
   `/system/users-and-roles`) renders `ComingSoonPage` **inside that group's shell**. Adding a real
   module means creating `routes/_authenticated/<group>/<module>/index.tsx`, which then takes
   precedence — you do not edit the catch-all and you do not add a top-level route.

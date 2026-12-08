@@ -123,6 +123,26 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   stays unset instead of falling back to a default the backend does not have. (`05e148c`)
 - Backend: `classAcademicYearId` filter on `/api/student-enrollments` (D2 recipe), proven by
   `filtersStudentEnrollmentsByClassYear()`; the suite is 12 tests. (`05e148c`)
+- Frontend: `/people/attendance` and `/people/attendance/records` - the first master-to-detail pair, on
+  two sibling routes behind the shared `ModuleTabs` strip. Sessions carry `classCourse`/`term` facets and
+  a `sessionDate` sort, records carry `session`/`student` facets plus a present/absent facet and a
+  `status` sort, both with zod forms through the CRUD shell; a session row opens a **roster** dialog that
+  resolves the class from the session's `classCourseId`, lists its `ENROLLED` students and saves one
+  record per student, with the `400`/`409` of a row shown inline. (`30f329c`)
+- Frontend: the People dashboard counts attendance sessions and records and drops the attendance
+  `planned-card`; `/people/results` is now the group's only placeholder. (`f4f688a`)
+- Frontend: `api/attendance-sessions.ts`, `api/attendance-records.ts` and the
+  `listTermOptions`/`listClassCourseOptions`/`listAttendanceSessionOptions` loaders - a record keeps a
+  bare `attendanceSessionId`, so the records table labels sessions through a `sessionLabels` map.
+  (`30f329c`)
+- Frontend: `lib/list-search.ts#parseOptionalBoolean` (+ tests) so an unset present/absent facet stays
+  unset instead of falling back to `true`. (`30f329c`)
+- Backend: `attendanceSessionLifecycle()` in the workflow suite - session and record CRUD over real HTTP
+  paths, the `400` for a session outside its term and the `409` for a duplicate record; the suite is 16
+  tests. (`30f329c`)
+- Docs: phase 8 of `ROADMAP.md` closed (and moved to the completed phases), the `/people/attendance` row
+  in `specs/00`, the master-to-detail convention in `specs/30`, the module/test lists in `specs/40`, and
+  the `README.md` / `AGENTS.md` status. (`30f329c`)
 
 ### Changed
 

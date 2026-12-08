@@ -101,8 +101,8 @@ tests). Frontend: `api/attendance-sessions.ts` / `api/attendance-records.ts`, `p
 **roster** dialog that resolves the class from the session's `classCourseId`, lists the `ENROLLED`
 students of that class-year and saves each mark as its own record (bulk marking stays out of scope); the
 records table labels the bare `attendanceSessionId` through `sessionLabels`. Column ids equal the backend
-sort keys, so the `classCourse`, `term` and `student` joins are unsortable. Ticks phase 8 and leaves
-`/people/results` as the last People `ComingSoonPage`.
+sort keys, so the `classCourse`, `term` and `student` joins are unsortable. `/people/results` is now the
+last People `ComingSoonPage`. Commit `30f329c`.
 
 ### T6 — grouped navigation shell
 
@@ -198,7 +198,7 @@ Add each one in the phase that first needs it, and document it in the owning spe
 | Piece | Why it is needed | First needed by |
 | --- | --- | --- |
 | Nested collection editing | Invoice line items are the first non-flat save payload | 11 |
-| A real `getX` detail fetch | Unused everywhere today; knip reports `getStudent` as an unused export | 8 or 11 |
+| More `getX` detail fetches | `getClassCourse` landed for the attendance roster (phase 8); the remaining `getX` calls are still unused, so knip keeps reporting `getStudent` as an unused export | 11 |
 
 ## Known backend filter gaps
 
