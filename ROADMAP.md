@@ -242,7 +242,8 @@ File map and rules: `specs/30` §Role-aware UI.
 **Still to do:**
 
 - Row-level scoping (a lecturer sees only their own class courses and results, a guardian only their
-  invoices). Until then `specs/00` calls the actor model coarse.
+  invoices) — the design and the open choices are [decision D9](#d9--row-level-scoping-t1b). Until then
+  `specs/00` calls the actor model coarse.
 
 ### T2 — Dashboard aggregates
 
@@ -285,7 +286,30 @@ needs. Add a row here when a screen must filter on something the API cannot expr
 
 ## Open decisions
 
-None today (2026-12-08): D3 was the last one open, and it is recorded under [Decided](#decided).
+### D9 — Row-level scoping (T1b)
+
+**Open.** Today any session reads every row (`specs/00` calls the actor model coarse). The intended
+semantics are already in `README.md` §1: the registrar/administrator sees everything, lectures see
+attendance and results **for their own courses**, students and guardians read **their own** invoices.
+The decision to take before writing code:
+
+- **Scope by what, exactly?** The proposal is: `ADMIN` unscoped; `LECTURER` scoped to the
+  `class_courses` they teach (`lecturer.user` → `user`), which filters `attendance-sessions`,
+  `attendance-records`, `coursework-results`, `annual-exam-results` and `class-courses`;
+  `STUDENT`/`GUARDIAN` scoped to their own `student` row (`student.user`), which filters
+  `student-enrollments`, the four result/attendance resources and `invoices`/`payments`. Everything else
+  (schools, programmes, the fee catalogue, `users`, `roles`) stays readable reference data.
+- **Where does it live?** One `CurrentUser` → `AccessScope` resolver consumed by
+  `BaseCrudController.list(...)` next to the existing `QueryParameters` filter (a JPA `Specification`
+  ANDed with the documented filters), so a controller declares its scope once instead of each query
+  re-implementing it. `detail`/`create`/`update`/`delete` must answer `404` for a row outside the scope,
+  not `403`, so the API does not leak existence.
+- **Do the dashboards follow?** `countResource` hits the same list endpoints, so the scoped counts come
+  for free - but a lecturer's "students" total then means "students in my classes", which the KPI labels
+  must say out loud.
+
+Not started: it changes the read contract for 9 of 21 resources and needs a `SecurityWorkflowTests`
+case per role per resource. Documented here so it is a decision, not an accident.
 
 ### Decided
 

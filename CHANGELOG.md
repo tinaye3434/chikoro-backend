@@ -278,6 +278,15 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 - Docs: `README.md` §1/§2/§12 (the stale "no login screen yet" status, the auth row and the `soon`
   module row), `AGENTS.md` status, `specs/00` matrix row, `specs/30` catch-all note and the eight
   two-resource entries, and `ROADMAP.md` phase 13 ticked with *Remaining screens* closed. (`358117d`)
+- Frontend: a role-aware shell (ROADMAP T1a) - `useCanWrite()` is `ADMIN`-only, so `PageHeading` hides
+  its "Add …" button and the new `<AdminOnly>` (`components/crud/admin-only.tsx`) wraps every row
+  Edit/Delete/Reset button in the 21 `columns.tsx` files. Nav entries take `roles: RoleName[]` and
+  `visibleNavGroups(groupId, role)` filters the sidebar and the command palette from the single
+  registry - `/system/users-and-roles` is `ADMIN`-only - while an unknown role still sees everything,
+  because the `_authenticated` guard owns that case. The server stays the enforcement; the SPA only
+  stops offering what would answer `403`. (`880b29d`)
+- Docs: `specs/30` §Role-aware UI plus the registry/session-probe rows, the `specs/00` actor model,
+  the `README.md` §12 auth row, the `AGENTS.md` status and `ROADMAP.md` T1. (`880b29d`)
 
 ### Security
 
