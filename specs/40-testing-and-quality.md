@@ -29,6 +29,10 @@ Every backend change must:
    failure you introduced (400/404/409),
 3. not weaken the test configuration (`ddl-auto`, Flyway) to make a test pass.
 
+If a test fails with `Unresolved compilation problem` or an assertion that contradicts the code you
+just wrote, run `mvn -B clean test`: an IDE language server (VS Code's Red Hat Java extension writes
+straight into `target/`) can leave a stale or half-compiled class that surefire then runs.
+
 ## Frontend
 
 | Gate | Command | Fails when |
