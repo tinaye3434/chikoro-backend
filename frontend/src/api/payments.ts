@@ -11,7 +11,7 @@ import type { Reference, ResourceResponse, SpringPage } from './types'
  * invoice by `PaymentService.applyRequest` and `currency` is read from the
  * invoice as well, so neither is ever sent.
  */
-export type PaymentFields = {
+type PaymentFields = {
   invoiceId: number
   school: Reference
   amount: number

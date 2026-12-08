@@ -111,7 +111,11 @@ export async function deleteInvoice(id: number) {
  * per page, capped at the API's maximum page size like every other option list.
  */
 export async function listInvoiceOptions(): Promise<InvoiceOption[]> {
-  const page = await listInvoices({ page: 0, size: 100, sort: 'invoiceNumber,asc' })
+  const page = await listInvoices({
+    page: 0,
+    size: 100,
+    sort: 'invoiceNumber,asc',
+  })
   return page.content.map((invoice) => ({
     id: invoice.id,
     label: `${invoice.invoiceNumber} · ${invoice.student.label}`,
