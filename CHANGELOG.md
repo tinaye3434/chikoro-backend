@@ -333,7 +333,7 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   a freshly generated one on top. The browser keeps one value while the SPA echoes the other, so the
   next write could 403. The endpoint now resolves the chain's token instead of generating another;
   `csrfEndpointHandsTheSpaAtMostOneTokenCookieAndDocsStayPublic` pins it (verified on a running server:
-  one header, not two). (`pending commit`)
+  one header, not two). (`6b4e5e5`)
 - Frontend: the Finance KPI cards did not drill into their lists - the group dashboard passed
   `moduleLink={total.moduleLink}` and dropped `total.to`, so fee-type and fee-structure totals were
   dead ends. Each card now receives `to={total.to}`. (`5a4c232`)
