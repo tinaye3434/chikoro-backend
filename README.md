@@ -84,8 +84,8 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | --- | --- | --- |
 | Attendance sessions per class-course, term and date | `/api/attendance-sessions` | **✔** |
 | Attendance records per student per session (present / absent) | `/api/attendance-records` | **✔** |
-| Coursework results per student, class-course and term, with `PASS`/`FAIL` | `/api/coursework-results` | soon |
-| Annual exam results per student and class-course | `/api/annual-exam-results` | soon |
+| Coursework results per student, class-course and term, with `PASS`/`FAIL` | `/api/coursework-results` | **✔** |
+| Annual exam results per student and class-course | `/api/annual-exam-results` | **✔** |
 
 ### Finance
 
@@ -573,7 +573,7 @@ in. Before calling a change finished, grep your diff for the four drift points �
 | Area | Today | Intended |
 | --- | --- | --- |
 | Authentication | No auth: every endpoint is open and `User`/`Role` are inert data | Login, tokens, enforced roles (admin / lecturer / student-guardian) |
-| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years) and `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records) are real screens behind their group sidebars | One screen per sidebar entry, replacing each group's `ComingSoonPage` catch-all |
+| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years) and `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams) are real screens behind their group sidebars | One screen per sidebar entry, replacing each group's `ComingSoonPage` catch-all |
 | Dashboard | `/` is a group launcher; each group dashboard counts real rows through `countResource` and marks the unbuilt modules as planned | Aggregates for enrolments, attendance and outstanding balances (`ROADMAP` T2) |
 | Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope | Accept the special case, or add an items projection to the envelope |
 | Restore / bulk / cursor paging | Not implemented | Restore soft-deleted rows, bulk import, cursor pagination |

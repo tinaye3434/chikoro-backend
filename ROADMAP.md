@@ -37,7 +37,7 @@ Last updated: 2026-12-08
 | 6 | `/courses` second half: class-course offerings | `[x]` |
 | 7 | `/people/enrollments` | `[x]` |
 | 8 | `/people/attendance`: sessions and records | `[x]` |
-| 9 | `/people/results`: coursework and annual exam | `[ ]` |
+| 9 | `/people/results`: coursework and annual exam | `[x]` |
 | 10 | `/finance/fees`: fee types and fee structures | `[ ]` |
 | 11 | `/finance/invoices`: invoices and line items | `[?]` |
 | 12 | `/finance/payments` | `[ ]` |
@@ -104,6 +104,22 @@ records table labels the bare `attendanceSessionId` through `sessionLabels`. Col
 sort keys, so the `classCourse`, `term` and `student` joins are unsortable. `/people/results` is now the
 last People `ComingSoonPage`. Commit `30f329c`.
 
+### Phase 9 — `/people/results`
+
+Coursework and annual exam results on sibling routes `/people/results` and
+`/people/results/annual-exams` — two **independent** resources rather than a master and its detail, so
+nothing links the two pages. No backend change: the `mark`/`maxMark`/`status` sorts, the
+`schoolId`/`studentId`/`termId`/`classCourseId`/`status` filters (annual exams without `termId`) and the
+`ResultSupport` rules (`0 <= mark <= maxMark`, `maxMark > 0`, `status` derived) already existed.
+Frontend: `api/coursework-results.ts`, `api/annual-exam-results.ts` and a shared `api/result-status.ts`;
+`features/results/` for the tab strip, the `RESULT_STATUS_LABELS`/`formatMark` helpers (+ tests) and the
+`mark`/`maxMark` zod fields both schemas reuse; `features/coursework-results/` and
+`features/annual-exam-results/` with student / offering / term / result facets, a `mark,desc` default
+sort, `PASS`/`FAIL` badges and forms that never send the derived status (so the duplicate `409` and the
+not-enrolled `400` render in the root slot). Rows keep a bare `classCourseId`, labelled through a
+`classCourseLabels` map built from `listClassCourseOptions()`. The people dashboard counts both
+resources, so the group has no `ComingSoonPage` left. Commits `22c4a3f`, `dd087f8`, `c3a6feb`.
+
 ### T6 — grouped navigation shell
 
 The app moved from flat module URLs to four groups: `/` is a sidebar-free launcher
@@ -123,13 +139,6 @@ Each phase replaces one `ComingSoonPage` served by
 add-frontend-module playbook end to end, and registers the URL in `navByGroup[<group>]`
 (`components/layout/data/sidebar-data.ts`) so the sidebar, the command palette and the group
 dashboard agree.
-
-### Phase 9 — `/people/results`
-
-- **Endpoints** — `/api/coursework-results` (filter `schoolId`, `studentId`, `termId`, `classCourseId`, `status`; sort `mark`, `maxMark`, `status`) and `/api/annual-exam-results` (same sort; filter without `termId`).
-- **Depends on** — phases 3 and 6.
-- **Backend** — none; `ResultSupport` enforces `0 <= mark <= maxMark` and `maxMark > 0`, so the zod schema mirrors those two rules and nothing more.
-- **Frontend** — a two-resource module with `ResultStatus` badges.
 
 ### Phase 10 — `/finance/fees`
 

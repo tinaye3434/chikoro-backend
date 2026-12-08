@@ -84,12 +84,12 @@ no feature folder for it yet.
 | Academics | `/academics/courses` | `/api/courses`, `/api/class-courses` | **implemented** (`features/courses/`, `features/class-courses/`) |
 | Academics | `/academics/academic-years` | `/api/academic-years`, `/api/terms` | **implemented** (`features/academic-years/`, `features/terms/`) |
 | Academics | `/academics/classes` | `/api/school-classes`, `/api/class-academic-years` | **implemented** (`features/classes/`, `features/class-academic-years/`) |
-| People | `/people` | counts over `/api/students`, `/api/lecturers`, `/api/student-enrollments` | dashboard, `features/dashboard/groups/people.tsx` |
+| People | `/people` | counts over `/api/students`, `/api/lecturers`, `/api/student-enrollments`, `/api/attendance-sessions`, `/api/attendance-records`, `/api/coursework-results`, `/api/annual-exam-results` | dashboard, `features/dashboard/groups/people.tsx` |
 | People | `/people/students` | `/api/students` | **implemented** (`features/students/`) |
 | People | `/people/lecturers` | `/api/lecturers` | **implemented** (`features/lecturers/`) |
 | People | `/people/enrollments` | `/api/student-enrollments` | **implemented** (`features/enrollments/`) |
 | People | `/people/attendance` | `/api/attendance-sessions`, `/api/attendance-records` | **implemented** (`features/attendance-sessions/`, `features/attendance-records/`) |
-| People | `/people/results` | `/api/coursework-results`, `/api/annual-exam-results` | `ComingSoonPage` |
+| People | `/people/results` | `/api/coursework-results`, `/api/annual-exam-results` | **implemented** (`features/coursework-results/`, `features/annual-exam-results/`) |
 | Finance | `/finance` | counts over `/api/fee-types`, `/api/fee-structures` | dashboard, `features/dashboard/groups/finance.tsx` |
 | Finance | `/finance/fees` | `/api/fee-types`, `/api/fee-structures` | `ComingSoonPage` |
 | Finance | `/finance/invoices` | `/api/invoices` (+ `/{id}/items`) | `ComingSoonPage` |

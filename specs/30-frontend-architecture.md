@@ -2,10 +2,11 @@
 
 Last verified: 2026-12-08
 
-`frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with eleven real
+`frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with fifteen real
 feature modules under `src/features/` — `schools`, `programmes`, `courses`, `class-courses`,
-`academic-years`, `terms`, `classes`, `class-academic-years`, `students`, `lecturers` and
-`enrollments` — all on the shared table stack. `features/students/` is the richer reference
+`academic-years`, `terms`, `classes`, `class-academic-years`, `students`, `lecturers`,
+`enrollments`, `attendance-sessions`, `attendance-records`, `coursework-results` and
+`annual-exam-results` — all on the shared table stack. `features/students/` is the richer reference
 (faceted filter + option lists); `/academics/schools` is the plain one (no filters, no option
 lists). Assume the template parts are "vendor code you may delete but not restyle by hand".
 
@@ -31,13 +32,13 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 | Folder | Purpose | Notes |
 | --- | --- | --- |
-| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`), shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths |
+| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`, `attendance-sessions.ts`, `attendance-records.ts`, `coursework-results.ts`, `annual-exam-results.ts`, shared `result-status.ts`), shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths |
 | `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
 | `src/features/dashboard/` | `launcher.tsx` (`/`), `groups/<group>.tsx` (one dashboard per group), `use-counts.ts`, and the `kpi-card` / `count-bar-chart` / `planned-card` pieces | Counts come from `api/dashboard.ts#countResource`; a planned module renders `planned-card`, never demo data |
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
 | `src/components/layout/` | Shells (`launcher-layout` without a sidebar, `group-layout` with one), `app-sidebar` + `group-switcher`, `header`, `main`, and the nav registry `data/sidebar-data.ts` | The registry is the single navigation truth — see [The nav registry](#the-nav-registry) |
-| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/lecturers`, `/people/enrollments` and `/people/attendance` (+ records) |
+| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` (+ records) and `/people/results` (+ annual exams) |
 | `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module |
 | `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-dialog-state`, `use-mobile` | URL-state helpers live here |
 | `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `dates.ts` (`LocalDate` ⇄ `yyyy-MM-dd`, no timezone drift), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
@@ -81,7 +82,7 @@ there are no flat module URLs and no redirects.
   the sidebar scoped to that group plus a `GroupSwitcher` footer (other groups + "All groups").
 - `routes/_authenticated/<group>/index.tsx` is the group dashboard
   (`features/dashboard/groups/<group>.tsx`), and `routes/_authenticated/<group>/$module.tsx` is the
-  group's catch-all: any unmapped single segment (`/people/results`, `/finance/fees`,
+  group's catch-all: any unmapped single segment (`/finance/fees`, `/finance/invoices`,
   `/system/users-and-roles`) renders `ComingSoonPage` **inside that group's shell**. Adding a real
   module means creating `routes/_authenticated/<group>/<module>/index.tsx`, which then takes
   precedence — you do not edit the catch-all and you do not add a top-level route.
@@ -105,7 +106,9 @@ own group prefix; never restate a module list in a component.
 
 ### Two-resource modules
 
-Five sidebar entries are backed by two endpoints each. The convention (decision D1 in `ROADMAP.md`)
+Six sidebar entries are backed by two endpoints each — academic years (+ terms), classes (+ class
+years), courses (+ offerings), attendance (+ records), results (+ coursework and annual exams) and
+fee types (+ structures, still a placeholder). The convention (decision D1 in `ROADMAP.md`)
 is **one route per resource plus a shared tab strip** — not tabs inside a single route, because each
 resource needs its own `page`/`size`/`sort` and therefore its own `validateSearch`.
 
@@ -125,6 +128,15 @@ resource needs its own `page`/`size`/`sort` and therefore its own `validateSearc
   `attendanceSessionId`, so the records table labels it from `listAttendanceSessionOptions()` mapped
   into a `sessionLabels` `Map` (id → `classCourse · term · date`); the session roster dialog derives
   the class from `session.classCourseId` before listing the enrolled students.
+- `/people/results` pairs two **independent** resources instead of a master and its detail:
+  coursework marks on `/people/results` and annual exam marks on
+  `/people/results/annual-exams`. Nothing links one route to the other, a coursework row carries a
+  `term` `Ref` while an annual row has no term at all, and both label the bare `classCourseId` from
+  `listClassCourseOptions()` mapped into a `classCourseLabels` `Map`. `ResultStatus` is derived by
+  `ResultSupport`, so no form and no `*Input` type carries it. `features/results/` holds what the two
+  pages share: `tabs.ts` and `schema.ts` (`RESULT_STATUS_LABELS`, `formatMark`, and the `markField` /
+  `maxMarkField` both schemas reuse), while `api/result-status.ts` holds the enum both api modules
+  import.
 
 ### URL as state (mandatory)
 

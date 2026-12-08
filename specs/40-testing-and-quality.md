@@ -38,8 +38,9 @@ Coverage is collected only from what the tests import and excludes `components/u
 `src/hooks/use-server-sort.test.ts`, `src/lib/list-search.test.ts`, one `search.test.ts` per
 implemented module (`students`, `schools`, `programmes`, `courses`, `academic-years`, `terms`,
 `classes`, `class-academic-years`, `lecturers`, `class-courses`, `enrollments`, `attendance-sessions`,
-`attendance-records`), `src/lib/*.test.ts`
-(`list-search`, `dates`), `src/components/*.test.tsx`, and
+`attendance-records`, `coursework-results`, `annual-exam-results`), `src/lib/*.test.ts`
+(`list-search`, `dates`), `src/features/results/schema.test.ts` (the shared mark fields, status
+labels and `formatMark`), `src/components/*.test.tsx`, and
 `src/components/layout/data/sidebar-data.test.ts` (nav registry: unique ids and URLs, every URL
 inside its group prefix).
 

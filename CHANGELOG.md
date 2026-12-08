@@ -143,6 +143,24 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 - Docs: phase 8 of `ROADMAP.md` closed (and moved to the completed phases), the `/people/attendance` row
   in `specs/00`, the master-to-detail convention in `specs/30`, the module/test lists in `specs/40`, and
   the `README.md` / `AGENTS.md` status. (`30f329c`)
+- Frontend: `/people/results` and `/people/results/annual-exams` - the last People placeholder becomes a
+  two-resource module of two **independent** resources behind the shared `ModuleTabs` strip. Coursework
+  rows carry student / offering / term / result facets and a `mark` sort, annual exam rows the same minus
+  the term, both defaulting to `mark,desc` and rendering `PASS`/`FAIL` badges; the zod forms mirror
+  `ResultSupport` (`0 <= mark <= maxMark`, `maxMark > 0`) and never send the derived status, so the
+  duplicate `409` and the not-enrolled `400` land in the form's root slot. A row keeps a bare
+  `classCourseId`, labelled from `listClassCourseOptions()` through a `classCourseLabels` map. (`dd087f8`)
+- Frontend: `api/coursework-results.ts`, `api/annual-exam-results.ts` and a shared `api/result-status.ts`
+  - the enum lives in one place because both resources store the same two values, and no `*Input` type
+  carries `status`. (`22c4a3f`)
+- Frontend: `features/results/` holds what the two result pages share - `tabs.ts` plus `schema.ts`
+  (`RESULT_STATUS_LABELS`, `formatMark` for `DECIMAL(38,2)`, and the `mark`/`maxMark` fields both schemas
+  reuse), covered by `features/results/schema.test.ts`. (`dd087f8`)
+- Frontend: the People dashboard counts coursework and annual exam results and drops the results
+  `planned-card`; the group has no placeholder left. (`c3a6feb`)
+- Docs: phase 9 of `ROADMAP.md` closed (and moved to the completed phases), the `/people/results` row in
+  `specs/00`, the independent-two-resource convention in `specs/30`, the module/test lists in `specs/40`,
+  and the `README.md` / `AGENTS.md` status. (`dd087f8`)
 
 ### Changed
 
