@@ -126,6 +126,11 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ### Changed
 
+- Docs: `specs/10` §4 error table gained the `400` unreadable-body, `404` unknown-path, `405` and
+  `500` rows and lost the "no catch-all" caveat, `specs/20`/`specs/40` describe the catch-all and the
+  new test class, `README.md` §8.5 matches it and §6.3 records the no-devtools restart rule (also in
+  the `AGENTS.md` commands row), and the backend-test badge is 14. (`720b57a`)
+
 - Docs: `/people/enrollments` matrix rows in `specs/00`, the `student-enrollments` filter row in
   `specs/10` / `README.md` §8.4, the `api/` module list and `parseOptionalEnum` in `specs/30`, the
   test-file lists in `specs/40`, `AGENTS.md` status, `README.md` §2/§12, and `ROADMAP.md` (phase 7
@@ -160,6 +165,14 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   project's history. Its MIT licence notice stays in `frontend/LICENSE`.
 
 ### Fixed
+
+- Backend: every failure now uses the documented `ApiError` body - `ApiExceptionHandler` gained a
+  `HttpMessageNotReadableException` handler (`400`, `"Malformed or unreadable request body"`) and a
+  catch-all `@ExceptionHandler(Exception.class)` that reuses Spring's `ErrorResponse` status and
+  `detail` (unknown path `404`, unsupported method `405`, …) and reports anything unexpected as a
+  logged `500` with `"Unexpected server error"`, so clients no longer receive Spring's default error
+  body. Covered by `wrapsFrameworkErrorsInTheApiErrorEnvelope()` and the new
+  `ApiExceptionHandlerTests` (suite: 14 tests). (`720b57a`)
 
 - Frontend: `/` no longer crashes with "useSidebar must be used within a SidebarProvider" - the
   launcher rendered `ConfigDrawer`, whose Layout section drives the sidebar. `ConfigDrawer` now takes

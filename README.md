@@ -9,7 +9,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6)
 ![Database](https://img.shields.io/badge/Database-MariaDB-003545)
 ![Schema](https://img.shields.io/badge/Schema-Flyway-CC0200)
-![Tests](https://img.shields.io/badge/backend%20tests-12%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/backend%20tests-14%20passing-brightgreen)
 
 ## Contents
 
@@ -251,6 +251,11 @@ mvn spring-boot:run
 | `http://localhost:8080/swagger-ui.html` | interactive OpenAPI UI |
 | `http://localhost:8080/v3/api-docs` | OpenAPI JSON |
 
+There is no `spring-boot-devtools`: a running process keeps the classes it was started with. After a
+backend change — including a new controller — restart `mvn spring-boot:run` before the `:5173` proxy
+sees it. The usual symptom of a stale process is a `500` (or a missing route) for code that exists in
+the source.
+
 ### 6.4 Frontend
 
 ```bash
@@ -423,13 +428,17 @@ Every handled failure returns the same body (`ApiExceptionHandler.ApiError`):
 | --- | --- | --- |
 | `400` | Domain validation, type mismatch, bad enum value, unsupported sort | string |
 | `400` | Bean validation on the request body | object of `field → message` |
+| `400` | Unreadable request body (malformed JSON) | `"Malformed or unreadable request body"` |
 | `404` | Missing **or soft-deleted** id | string, e.g. `"Student not found: 5"` |
+| `404` | Unknown path | Spring's detail, e.g. `"No static resource api/no-such-resource."` |
+| `405` | Method not supported on that path | Spring's detail |
 | `409` | Duplicate/conflicting data (`ConflictException`) | string |
 | `409` | A database constraint won a race (`DataIntegrityViolationException`) | `"The operation conflicts with existing data"` |
+| `500` | Anything else (the catch-all in `ApiExceptionHandler`) | `"Unexpected server error"`, stack trace logged server-side |
 
-There is no `401`/`403` (no authentication) and no catch-all handler, so an unexpected exception
-returns Spring's default error body, which does not match this shape — clients must tolerate a
-missing `message`.
+There is no `401`/`403` (no authentication), but **every** failure uses this shape: framework errors
+(unknown path, unsupported method) keep their own status and detail, and anything unexpected becomes
+a logged `500` that never leaks its cause to the client.
 
 ### 8.6 Enums
 

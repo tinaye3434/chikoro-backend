@@ -8,7 +8,7 @@ A change is done when the gates for **both** sides it touches pass, and the spec
 
 | Item | Detail |
 | --- | --- |
-| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios) and `SchoolManagementSystemApplicationTests.java` (context load). 12 tests today. |
+| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios), `SchoolManagementSystemApplicationTests.java` (context load) and `exception/ApiExceptionHandlerTests.java` (`MockMvc` standalone, catch-all advice). 14 tests today. |
 | Command | `mvn -B test` |
 | Database | In-memory H2 in `MODE=MariaDB`, migrations replayed by Flyway, `ddl-auto=validate`, `open-in-view=false`. No external DB required. |
 | Style | `@SpringBootTest` + `MockMvc`-style workflow tests against real HTTP paths; assert status codes and the `fields`/`audit` envelope, not internal classes. |

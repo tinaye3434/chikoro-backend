@@ -42,7 +42,7 @@ HTTP
 | `DomainSupport` | `service/DomainSupport.java` | `require`, `list`, `delete`, `ordered`, `sameSchool`, `normalizedText/Code/Email` |
 | `ResultSupport`, `InvoiceTotals` | `service/` | Mark validation; invoice totals/status derivation |
 | `EntityMapper` | `dto/EntityMapper.java` | `map(entity)` → `ResourceResponse`, `invoice(invoice)` → `InvoiceResponse`, `ref`, `audit` |
-| `ApiExceptionHandler` | `exception/ApiExceptionHandler.java` | Maps exceptions to the error body in `10-api-contract.md` |
+| `ApiExceptionHandler` | `exception/ApiExceptionHandler.java` | Maps exceptions to the error body in `10-api-contract.md`; a catch-all keeps that body for framework errors (`404`/`405`/`415`, …) and reports anything unexpected as a logged `500` |
 
 ## What a new controller must override
 

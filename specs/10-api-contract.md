@@ -132,13 +132,20 @@ Every failure uses this body (`ApiExceptionHandler.ApiError`):
 | --- | --- | --- |
 | `400` | `BusinessValidationException`, type mismatch, bad enum, unparseable id, unsupported sort | string |
 | `400` | Bean validation on the request body | object, e.g. `{ "email": "must be a well-formed email address" }` |
+| `400` | Unreadable request body (`HttpMessageNotReadableException`, e.g. malformed JSON) | `"Malformed or unreadable request body"` |
 | `404` | `NotFoundException` — id missing **or** soft-deleted | string, `"Student not found: 5"` |
+| `404` | Unknown path (`NoResourceFoundException`) | Spring's detail, e.g. `"No static resource api/no-such-resource."` |
+| `405` | Method not supported on that path (`HttpRequestMethodNotSupportedException`) | Spring's detail |
 | `409` | `ConflictException` (duplicates in `00-domain-and-scope.md`) | string |
 | `409` | `DataIntegrityViolationException` (DB constraint won a race) | `"The operation conflicts with existing data"` |
+| `500` | Anything else — the catch-all `@ExceptionHandler(Exception.class)` | `"Unexpected server error"`, stack trace logged server-side |
 
-There is no `401`/`403` (no auth) and no catch-all `500` handler: an unexpected exception returns
-Spring's default error body, which does **not** match this shape. Clients must tolerate a missing
-`message` (the frontend's `normalizeApiError` does).
+There is no `401`/`403` (no auth). **Every** failure uses the body above: the explicit
+`@ExceptionHandler` methods map the domain exceptions, and the catch-all keeps the envelope for the
+rest — exceptions that are Spring `ErrorResponse`s (unknown path, unsupported method, unacceptable
+media type, …) keep their own status and `detail`, while anything unexpected becomes the logged
+`500` and never leaks its cause to the client. `message` is therefore always present; the
+frontend's `normalizeApiError` still tolerates its absence.
 
 ## 5. Enums (wire values are the exact Java names)
 

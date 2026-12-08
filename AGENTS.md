@@ -24,7 +24,7 @@ Last verified: 2026-12-08
 | Task | Command |
 | --- | --- |
 | Backend tests (H2, no external DB needed) | `mvn -B test` |
-| Run backend | `mvn spring-boot:run` (needs local MariaDB database `school_management_system`) |
+| Run backend | `mvn spring-boot:run` (needs local MariaDB database `school_management_system`; no `spring-boot-devtools`, so **restart it after backend changes** — a stale process answers new routes with `500`) |
 | Frontend dev server | `cd frontend` then `npm run dev` |
 | Frontend gates | `cd frontend` then `npm run lint` / `npm run format:check` / `npm run test` / `npm run build` / `npm run knip` |
 | OpenAPI UI (backend running) | http://localhost:8080/swagger-ui.html · JSON at `/v3/api-docs` |
@@ -67,7 +67,8 @@ Last verified: 2026-12-08
 
 ## Current status (2026-12-08)
 
-- Backend: 21 resources exposed, all CRUD + filters; 12 integration tests green (`mvn -B test`).
+- Backend: 21 resources exposed, all CRUD + filters; 14 tests green (`mvn -B test`), including the
+  `ApiExceptionHandler` catch-all that keeps the error envelope for every failure.
 - Frontend: `/` is the group launcher (`LauncherLayout`, no sidebar); every page lives under one of
   four group prefixes — `/academics/*`, `/people/*`, `/finance/*`, `/system/*` — and each group owns a
   `GroupLayout` sidebar, a dashboard (`features/dashboard/groups/`) and a `$module` catch-all that
