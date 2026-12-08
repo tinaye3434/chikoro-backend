@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   PAYMENT_DEFAULT_PAGE_SIZE,
   PAYMENT_DEFAULT_SORT,
+  invoicePaymentsSearch,
   parsePaymentSearch,
 } from '@/features/payments/search'
 
@@ -79,6 +80,26 @@ describe('parsePaymentSearch', () => {
   it('clamps an unsupported page size', () => {
     expect(parsePaymentSearch({ size: '37' })).toMatchObject({
       size: PAYMENT_DEFAULT_PAGE_SIZE,
+    })
+  })
+})
+
+describe('invoicePaymentsSearch', () => {
+  it('lands on the first page of one invoice, with the defaults intact', () => {
+    expect(invoicePaymentsSearch(42)).toEqual({
+      page: 0,
+      size: PAYMENT_DEFAULT_PAGE_SIZE,
+      sort: PAYMENT_DEFAULT_SORT,
+      invoiceId: 42,
+    })
+  })
+
+  it('survives its own parser, so the drill-down URL round-trips', () => {
+    expect(parsePaymentSearch({ ...invoicePaymentsSearch(42) })).toMatchObject({
+      page: 0,
+      size: PAYMENT_DEFAULT_PAGE_SIZE,
+      sort: PAYMENT_DEFAULT_SORT,
+      invoiceId: 42,
     })
   })
 })

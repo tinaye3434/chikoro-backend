@@ -1,11 +1,13 @@
+import { Link } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Eye, Pencil, Trash2 } from 'lucide-react'
+import { Eye, Pencil, Receipt, Trash2 } from 'lucide-react'
 import type { InvoiceStatus } from '@/api/invoice-status'
 import type { Invoice } from '@/api/invoices'
 import { formatAmount } from '@/lib/money'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DataTableColumnHeader } from '@/components/data-table'
+import { invoicePaymentsSearch } from '@/features/payments/search'
 import { INVOICE_STATUS_LABELS } from './schema'
 
 type InvoiceColumnActions = {
@@ -150,6 +152,20 @@ export function invoiceColumns({
         const invoice = row.original
         return (
           <div className='flex justify-end gap-1'>
+            {/*
+              The drill-down into the payments module: the payments page filters on
+              `?invoiceId=`, so this is a plain link rather than a callback — it stays
+              a real anchor and the URL remains the only filter state.
+            */}
+            <Button size='icon' variant='ghost' asChild>
+              <Link
+                to='/finance/payments'
+                search={invoicePaymentsSearch(invoice.id)}
+                aria-label='View payments for this invoice'
+              >
+                <Receipt />
+              </Link>
+            </Button>
             <Button
               size='icon'
               variant='ghost'

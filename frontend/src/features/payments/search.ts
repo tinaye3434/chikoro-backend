@@ -61,3 +61,18 @@ export function parsePaymentSearch(
     status: parseOptionalEnum(search.status, PAYMENT_STATUSES),
   }
 }
+
+/**
+ * The search a drill-down lands on. A typed `<Link>` has to name every required
+ * param, so the defaults live here instead of being retyped in
+ * `features/invoices/columns.tsx`, and the invoice row links here rather than
+ * hand-building a URL string.
+ */
+export function invoicePaymentsSearch(invoiceId: number): PaymentSearch {
+  return {
+    page: 0,
+    size: PAYMENT_DEFAULT_PAGE_SIZE,
+    sort: PAYMENT_DEFAULT_SORT,
+    invoiceId,
+  }
+}
