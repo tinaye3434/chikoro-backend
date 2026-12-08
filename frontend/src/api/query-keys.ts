@@ -39,4 +39,5 @@ export const queryKeys = {
   feeTypes: (params?: unknown) => ['fee-types', params] as const,
   feeTypeOptions: ['fee-types', 'options'] as const,
   feeStructures: (params?: unknown) => ['fee-structures', params] as const,
+  invoices: (params?: unknown) => ['invoices', params] as const,
 }
