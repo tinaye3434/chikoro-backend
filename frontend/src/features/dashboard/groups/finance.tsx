@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Receipt, Wallet } from 'lucide-react'
+import { Wallet } from 'lucide-react'
 import { listSchoolOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -23,6 +23,7 @@ const FINANCE_TOTALS: CountRequest[] = [
     resource: 'fee-structures',
     to: '/finance/fees/structures',
   },
+  { label: 'Invoices', resource: 'invoices', to: '/finance/invoices' },
 ]
 
 /** At most this many bars, so the chart stays readable. */
@@ -55,8 +56,8 @@ export function FinanceDashboard() {
         <div className='mb-6 space-y-1'>
           <h1 className='text-2xl font-bold tracking-tight'>Finance</h1>
           <p className='text-muted-foreground'>
-            The billing catalogue as it stands today; invoices and payments are
-            still to be built.
+            The billing catalogue as it stands today; invoices bill it, payments
+            are still to be built.
           </p>
         </div>
 
@@ -69,6 +70,7 @@ export function FinanceDashboard() {
               isLoading={total.isLoading}
               isError={total.isError}
               moduleLink={total.moduleLink}
+              to={total.to}
             />
           ))}
         </div>
@@ -88,13 +90,6 @@ export function FinanceDashboard() {
           Planned in this group
         </h2>
         <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-          <PlannedCard
-            title='Invoices'
-            description='Bill students per term from the fee structures.'
-            icon={Receipt}
-            group='finance'
-            slug='invoices'
-          />
           <PlannedCard
             title='Payments'
             description='Record payments against invoices.'

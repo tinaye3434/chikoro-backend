@@ -22,6 +22,7 @@ export type CountableResource =
   | 'annual-exam-results'
   | 'fee-types'
   | 'fee-structures'
+  | 'invoices'
   | 'users'
   | 'roles'
 
