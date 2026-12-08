@@ -39,6 +39,8 @@ import { Route as AuthenticatedAcademicsCoursesIndexRouteImport } from './routes
 import { Route as AuthenticatedAcademicsCoursesOfferingsRouteImport } from './routes/_authenticated/academics/courses/offerings'
 import { Route as AuthenticatedAcademicsProgrammesIndexRouteImport } from './routes/_authenticated/academics/programmes/index'
 import { Route as AuthenticatedAcademicsSchoolsIndexRouteImport } from './routes/_authenticated/academics/schools/index'
+import { Route as AuthenticatedFinanceFeesIndexRouteImport } from './routes/_authenticated/finance/fees/index'
+import { Route as AuthenticatedFinanceFeesStructuresRouteImport } from './routes/_authenticated/finance/fees/structures'
 import { Route as AuthenticatedPeopleAttendanceIndexRouteImport } from './routes/_authenticated/people/attendance/index'
 import { Route as AuthenticatedPeopleAttendanceRecordsRouteImport } from './routes/_authenticated/people/attendance/records'
 import { Route as AuthenticatedPeopleEnrollmentsIndexRouteImport } from './routes/_authenticated/people/enrollments/index'
@@ -225,6 +227,18 @@ const AuthenticatedAcademicsSchoolsIndexRoute =
     path: '/schools/',
     getParentRoute: () => AuthenticatedAcademicsRouteRoute,
   } as any)
+const AuthenticatedFinanceFeesIndexRoute =
+  AuthenticatedFinanceFeesIndexRouteImport.update({
+    id: '/fees/',
+    path: '/fees/',
+    getParentRoute: () => AuthenticatedFinanceRouteRoute,
+  } as any)
+const AuthenticatedFinanceFeesStructuresRoute =
+  AuthenticatedFinanceFeesStructuresRouteImport.update({
+    id: '/fees/structures',
+    path: '/fees/structures',
+    getParentRoute: () => AuthenticatedFinanceRouteRoute,
+  } as any)
 const AuthenticatedPeopleAttendanceIndexRoute =
   AuthenticatedPeopleAttendanceIndexRouteImport.update({
     id: '/attendance/',
@@ -328,6 +342,7 @@ export interface FileRoutesByFullPath {
   '/academics/academic-years/terms': typeof AuthenticatedAcademicsAcademicYearsTermsRoute
   '/academics/classes/class-years': typeof AuthenticatedAcademicsClassesClassYearsRoute
   '/academics/courses/offerings': typeof AuthenticatedAcademicsCoursesOfferingsRoute
+  '/finance/fees/structures': typeof AuthenticatedFinanceFeesStructuresRoute
   '/people/attendance/records': typeof AuthenticatedPeopleAttendanceRecordsRoute
   '/people/results/annual-exams': typeof AuthenticatedPeopleResultsAnnualExamsRoute
   '/system/settings/account': typeof AuthenticatedSystemSettingsAccountRoute
@@ -339,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/academics/courses/': typeof AuthenticatedAcademicsCoursesIndexRoute
   '/academics/programmes/': typeof AuthenticatedAcademicsProgrammesIndexRoute
   '/academics/schools/': typeof AuthenticatedAcademicsSchoolsIndexRoute
+  '/finance/fees/': typeof AuthenticatedFinanceFeesIndexRoute
   '/people/attendance/': typeof AuthenticatedPeopleAttendanceIndexRoute
   '/people/enrollments/': typeof AuthenticatedPeopleEnrollmentsIndexRoute
   '/people/lecturers/': typeof AuthenticatedPeopleLecturersIndexRoute
@@ -366,6 +382,7 @@ export interface FileRoutesByTo {
   '/academics/academic-years/terms': typeof AuthenticatedAcademicsAcademicYearsTermsRoute
   '/academics/classes/class-years': typeof AuthenticatedAcademicsClassesClassYearsRoute
   '/academics/courses/offerings': typeof AuthenticatedAcademicsCoursesOfferingsRoute
+  '/finance/fees/structures': typeof AuthenticatedFinanceFeesStructuresRoute
   '/people/attendance/records': typeof AuthenticatedPeopleAttendanceRecordsRoute
   '/people/results/annual-exams': typeof AuthenticatedPeopleResultsAnnualExamsRoute
   '/system/settings/account': typeof AuthenticatedSystemSettingsAccountRoute
@@ -377,6 +394,7 @@ export interface FileRoutesByTo {
   '/academics/courses': typeof AuthenticatedAcademicsCoursesIndexRoute
   '/academics/programmes': typeof AuthenticatedAcademicsProgrammesIndexRoute
   '/academics/schools': typeof AuthenticatedAcademicsSchoolsIndexRoute
+  '/finance/fees': typeof AuthenticatedFinanceFeesIndexRoute
   '/people/attendance': typeof AuthenticatedPeopleAttendanceIndexRoute
   '/people/enrollments': typeof AuthenticatedPeopleEnrollmentsIndexRoute
   '/people/lecturers': typeof AuthenticatedPeopleLecturersIndexRoute
@@ -412,6 +430,7 @@ export interface FileRoutesById {
   '/_authenticated/academics/academic-years/terms': typeof AuthenticatedAcademicsAcademicYearsTermsRoute
   '/_authenticated/academics/classes/class-years': typeof AuthenticatedAcademicsClassesClassYearsRoute
   '/_authenticated/academics/courses/offerings': typeof AuthenticatedAcademicsCoursesOfferingsRoute
+  '/_authenticated/finance/fees/structures': typeof AuthenticatedFinanceFeesStructuresRoute
   '/_authenticated/people/attendance/records': typeof AuthenticatedPeopleAttendanceRecordsRoute
   '/_authenticated/people/results/annual-exams': typeof AuthenticatedPeopleResultsAnnualExamsRoute
   '/_authenticated/system/settings/account': typeof AuthenticatedSystemSettingsAccountRoute
@@ -423,6 +442,7 @@ export interface FileRoutesById {
   '/_authenticated/academics/courses/': typeof AuthenticatedAcademicsCoursesIndexRoute
   '/_authenticated/academics/programmes/': typeof AuthenticatedAcademicsProgrammesIndexRoute
   '/_authenticated/academics/schools/': typeof AuthenticatedAcademicsSchoolsIndexRoute
+  '/_authenticated/finance/fees/': typeof AuthenticatedFinanceFeesIndexRoute
   '/_authenticated/people/attendance/': typeof AuthenticatedPeopleAttendanceIndexRoute
   '/_authenticated/people/enrollments/': typeof AuthenticatedPeopleEnrollmentsIndexRoute
   '/_authenticated/people/lecturers/': typeof AuthenticatedPeopleLecturersIndexRoute
@@ -457,6 +477,7 @@ export interface FileRouteTypes {
     | '/academics/academic-years/terms'
     | '/academics/classes/class-years'
     | '/academics/courses/offerings'
+    | '/finance/fees/structures'
     | '/people/attendance/records'
     | '/people/results/annual-exams'
     | '/system/settings/account'
@@ -468,6 +489,7 @@ export interface FileRouteTypes {
     | '/academics/courses/'
     | '/academics/programmes/'
     | '/academics/schools/'
+    | '/finance/fees/'
     | '/people/attendance/'
     | '/people/enrollments/'
     | '/people/lecturers/'
@@ -495,6 +517,7 @@ export interface FileRouteTypes {
     | '/academics/academic-years/terms'
     | '/academics/classes/class-years'
     | '/academics/courses/offerings'
+    | '/finance/fees/structures'
     | '/people/attendance/records'
     | '/people/results/annual-exams'
     | '/system/settings/account'
@@ -506,6 +529,7 @@ export interface FileRouteTypes {
     | '/academics/courses'
     | '/academics/programmes'
     | '/academics/schools'
+    | '/finance/fees'
     | '/people/attendance'
     | '/people/enrollments'
     | '/people/lecturers'
@@ -540,6 +564,7 @@ export interface FileRouteTypes {
     | '/_authenticated/academics/academic-years/terms'
     | '/_authenticated/academics/classes/class-years'
     | '/_authenticated/academics/courses/offerings'
+    | '/_authenticated/finance/fees/structures'
     | '/_authenticated/people/attendance/records'
     | '/_authenticated/people/results/annual-exams'
     | '/_authenticated/system/settings/account'
@@ -551,6 +576,7 @@ export interface FileRouteTypes {
     | '/_authenticated/academics/courses/'
     | '/_authenticated/academics/programmes/'
     | '/_authenticated/academics/schools/'
+    | '/_authenticated/finance/fees/'
     | '/_authenticated/people/attendance/'
     | '/_authenticated/people/enrollments/'
     | '/_authenticated/people/lecturers/'
@@ -781,6 +807,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAcademicsSchoolsIndexRouteImport
       parentRoute: typeof AuthenticatedAcademicsRouteRoute
     }
+    '/_authenticated/finance/fees/': {
+      id: '/_authenticated/finance/fees/'
+      path: '/fees'
+      fullPath: '/finance/fees/'
+      preLoaderRoute: typeof AuthenticatedFinanceFeesIndexRouteImport
+      parentRoute: typeof AuthenticatedFinanceRouteRoute
+    }
+    '/_authenticated/finance/fees/structures': {
+      id: '/_authenticated/finance/fees/structures'
+      path: '/fees/structures'
+      fullPath: '/finance/fees/structures'
+      preLoaderRoute: typeof AuthenticatedFinanceFeesStructuresRouteImport
+      parentRoute: typeof AuthenticatedFinanceRouteRoute
+    }
     '/_authenticated/people/attendance/': {
       id: '/_authenticated/people/attendance/'
       path: '/attendance'
@@ -935,12 +975,17 @@ const AuthenticatedAcademicsRouteRouteWithChildren =
 interface AuthenticatedFinanceRouteRouteChildren {
   AuthenticatedFinanceModuleRoute: typeof AuthenticatedFinanceModuleRoute
   AuthenticatedFinanceIndexRoute: typeof AuthenticatedFinanceIndexRoute
+  AuthenticatedFinanceFeesStructuresRoute: typeof AuthenticatedFinanceFeesStructuresRoute
+  AuthenticatedFinanceFeesIndexRoute: typeof AuthenticatedFinanceFeesIndexRoute
 }
 
 const AuthenticatedFinanceRouteRouteChildren: AuthenticatedFinanceRouteRouteChildren =
   {
     AuthenticatedFinanceModuleRoute: AuthenticatedFinanceModuleRoute,
     AuthenticatedFinanceIndexRoute: AuthenticatedFinanceIndexRoute,
+    AuthenticatedFinanceFeesStructuresRoute:
+      AuthenticatedFinanceFeesStructuresRoute,
+    AuthenticatedFinanceFeesIndexRoute: AuthenticatedFinanceFeesIndexRoute,
   }
 
 const AuthenticatedFinanceRouteRouteWithChildren =
