@@ -1,4 +1,6 @@
 export const queryKeys = {
+  /** The session probe (`GET /api/auth/me`); `null` data means "anonymous". */
+  currentUser: ['auth', 'me'] as const,
   dashboard: (resource: string, filters?: unknown) =>
     ['dashboard', resource, filters ?? {}] as const,
   students: (params?: unknown) => ['students', params] as const,

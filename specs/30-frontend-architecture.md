@@ -33,9 +33,10 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 | Folder | Purpose | Notes |
 | --- | --- | --- |
-| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`, `attendance-sessions.ts`, `attendance-records.ts`, `coursework-results.ts`, `annual-exam-results.ts`, `fee-types.ts`, `fee-structures.ts`, `invoices.ts`, `payments.ts`, shared `result-status.ts`, `invoice-status.ts`, `payment-status.ts` and `currency.ts`), shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths. `invoices.ts` declares its type by hand because `InvoiceResponse` has no `fields`, and it carries the one option loader outside `lookups.ts` (`listInvoiceOptions()`) because a payment stores a bare `invoiceId` |
+| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`, `attendance-sessions.ts`, `attendance-records.ts`, `coursework-results.ts`, `annual-exam-results.ts`, `fee-types.ts`, `fee-structures.ts`, `invoices.ts`, `payments.ts`, shared `result-status.ts`, `invoice-status.ts`, `payment-status.ts` and `currency.ts`) plus `auth.ts` for `/api/auth/**`, and shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths. `invoices.ts` declares its type by hand because `InvoiceResponse` has no `fields`, and it carries the one option loader outside `lookups.ts` (`listInvoiceOptions()`) because a payment stores a bare `invoiceId` |
 | `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
 | `src/features/dashboard/` | `launcher.tsx` (`/`), `groups/<group>.tsx` (one dashboard per group), `use-counts.ts`, and the `kpi-card` / `count-bar-chart` / `planned-card` pieces | Counts come from `api/dashboard.ts#countResource`; a planned module renders `planned-card`, never demo data |
+| `src/features/auth/` | `sign-in.tsx` (the form), `queries.ts` (the session probe), `user-menu.tsx` (account menu + logout), `search.ts` (the `redirect` parser) and `schema.ts` | The one feature that is not a module — see [Authentication in the SPA](#authentication-in-the-spa) |
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
 | `src/components/layout/` | Shells (`launcher-layout` without a sidebar, `group-layout` with one), `app-sidebar` + `group-switcher`, `header`, `main`, and the nav registry `data/sidebar-data.ts` | The registry is the single navigation truth — see [The nav registry](#the-nav-registry) |
@@ -55,9 +56,10 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 - Error routes live in the pathless `(errors)` group: `401`, `403`, `404`, `500`, `503`. The
   navigable error *page* is `/errors/$error`
   (`routes/_authenticated/_launcher/errors/$error.tsx`), which renders inside the launcher shell and
-  therefore adds no `Header` of its own. There is no auth guard today, so they are reachable only by
-  navigation — and because `/api/**` now needs a session cookie, every screen currently surfaces the
-  API's `401` until the sign-in route and the guard land (`ROADMAP.md` T1, frontend half).
+  therefore adds no `Header` of its own.
+- `/sign-in` is the one page in the pathless `(auth)` group: no shell, no providers, no guard. It is
+  where `_authenticated` sends an anonymous visitor — see
+  [Authentication in the SPA](#authentication-in-the-spa).
 - Never edit `src/routeTree.gen.ts`; the Vite plugin regenerates it on `npm run dev`/`build`.
 - Route files are the only place allowed to use `createFileRoute`, `Route.useSearch()` and
   `Route.useNavigate()`. They also carry
@@ -232,6 +234,35 @@ pages derive no `columnFilters` state and their toolbars carry column visibility
 
 Consequences: deep links and back/forward work, and the sort allow-list in `search.ts` is the
 frontend half of the backend allow-list (see `31-frontend-backend-sync.md`).
+
+## Authentication in the SPA
+
+`specs/10-api-contract.md` §7 is the contract; this is how the SPA consumes it. Three pieces, one owner
+each:
+
+| Piece | File | Does |
+| --- | --- | --- |
+| API module | `src/api/auth.ts` | `signIn` (CSRF token first, then `POST /api/auth/login`), `fetchCurrentUser` (`GET /api/auth/me`, `401` → `null`), `signOut` (a `401` is tolerated), `isUnauthorized`, `ROLE_LABELS` |
+| Session probe | `features/auth/queries.ts` | `currentUserQueryOptions` on `queryKeys.currentUser` — `retry: false`, `staleTime` of five minutes so a navigation is not a round trip |
+| Guard | `routes/_authenticated/route.tsx` | `beforeLoad` → `queryClient.ensureQueryData(currentUserQueryOptions)`; `null` throws `redirect({ to: '/sign-in', search: { redirect: location.href } })` |
+
+- **Every screen is guarded, `/` included**, because `/` is `routes/_authenticated/_launcher/`. An
+  anonymous visitor gets `/sign-in?redirect=<the url it asked for>` and is returned there after
+  signing in. `parseSignInSearch` (`features/auth/search.ts`) keeps the param only as a rooted
+  single-slash path, so `?redirect=https://evil.example`, `//evil.example` and `/\evil.example` are
+  dropped — the sign-in page is not an open redirect. `(auth)/sign-in.tsx` sends an already signed-in
+  visitor on to the target instead of showing the form.
+- `GET /api/auth/csrf` runs before the login POST, because login is CSRF-protected; axios then echoes the
+  `XSRF-TOKEN` cookie by itself (`withCredentials` in `api/client.ts`). A successful login seeds the probe
+  with `setQueryData`, so the guard does not re-ask `/api/auth/me` on the way in.
+- **Logout** is `features/auth/user-menu.tsx`, mounted by both shells (the launcher header and
+  `AppSidebar`'s footer — group shells have no header of their own). It posts `/api/auth/logout`, clears
+  the query cache and pushes `/sign-in`.
+- **An expired session is not an error toast.** `main.tsx` checks `isUnauthorized` in the query and
+  mutation cache `onError`; a `401` sets `currentUser` to `null` and re-runs the router, so the guard
+  bounces to `/sign-in` instead of every table rendering an error row.
+- **Not built yet**: hiding or read-only-ing write affordances for roles other than `ADMIN` (the API
+  already answers `403`), and row-level scoping. The `user` from the probe is what those gates will read.
 
 ## Data fetching
 

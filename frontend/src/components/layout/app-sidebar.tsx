@@ -6,6 +6,7 @@ import {
   SidebarHeader,
   SidebarRail,
 } from '@/components/ui/sidebar'
+import { UserMenu } from '@/features/auth/user-menu'
 import { AppTitle } from './app-title'
 import { type ModuleGroup, navByGroup } from './data/sidebar-data'
 import { GroupSwitcher } from './group-switcher'
@@ -13,7 +14,8 @@ import { NavGroup } from './nav-group'
 
 /**
  * The group shell's sidebar: only the modules of the active group, plus a
- * switcher that jumps to another group dashboard or back to the launcher.
+ * switcher that jumps to another group dashboard or back to the launcher, and
+ * the account menu (the group shells have no header of their own).
  */
 export function AppSidebar({ group }: { group: ModuleGroup }) {
   const { collapsible, variant } = useLayout()
@@ -27,7 +29,8 @@ export function AppSidebar({ group }: { group: ModuleGroup }) {
           <NavGroup key={props.title} {...props} />
         ))}
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className='gap-2'>
+        <UserMenu className='w-full justify-start' />
         <GroupSwitcher group={group} />
       </SidebarFooter>
       <SidebarRail />

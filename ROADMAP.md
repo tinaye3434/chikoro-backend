@@ -221,15 +221,19 @@ dashboard agree.
 and `/api/users/**` / `/api/roles/**` need `ADMIN`; unsafe methods need the `X-XSRF-TOKEN` header; a
 soft delete, password reset or role change ends the account's live sessions. `User` and `Role` are
 load-bearing now (roles are seeded from `RoleEnum`, the first admin from
-`APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD`). `SecurityWorkflowTests` covers the
-contract; `specs/10-api-contract.md` §7 is the reference.
+`APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD`, or from the local `dev` profile's
+`superadmin` seed). `SecurityWorkflowTests` and `BootstrapAdminWorkflowTests` cover the contract;
+`specs/10-api-contract.md` §7 is the reference.
+
+**SPA: done** — `/sign-in` (CSRF token, then login), the `GET /api/auth/me` probe in
+`features/auth/queries.ts`, a guard in `frontend/src/routes/_authenticated/route.tsx` that redirects an
+anonymous visitor to `/sign-in?redirect=<url>`, and logout in the account menu. Contract and file map:
+`specs/30` §Authentication in the SPA.
 
 **Still to do:**
 
-- SPA: a sign-in route, an auth probe (`GET /api/auth/me`), a guard on
-  `frontend/src/routes/_authenticated/route.tsx`, CSRF header plumbing from the `XSRF-TOKEN` cookie,
-  logout, and hiding/read-only-ing the write affordances for non-`ADMIN` roles (the sidebar comes from
-  `components/layout/data/sidebar-data.ts`, so gate in one place).
+- Hiding/read-only-ing the write affordances for non-`ADMIN` roles (the sidebar comes from
+  `components/layout/data/sidebar-data.ts`, so gate in one place; `user.role` is already in the probe).
 - Row-level scoping (a lecturer sees only their own class courses and results, a guardian only their
   invoices). Until then `specs/00` calls the actor model coarse.
 

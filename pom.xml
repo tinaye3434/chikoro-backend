@@ -93,6 +93,13 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
+                    <!-- `mvn spring-boot:run` is the documented local command and starts the `dev`
+                         profile, whose application-dev.properties seeds a super administrator. A
+                         packaged jar carries no profile, so a deployment still needs
+                         APP_BOOTSTRAP_ADMIN_USERNAME/APP_BOOTSTRAP_ADMIN_PASSWORD. -->
+                    <profiles>
+                        <profile>dev</profile>
+                    </profiles>
                     <excludes>
                         <exclude>
                             <groupId>org.projectlombok</groupId>

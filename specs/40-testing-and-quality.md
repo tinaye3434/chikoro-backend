@@ -8,7 +8,7 @@ A change is done when the gates for **both** sides it touches pass, and the spec
 
 | Item | Detail |
 | --- | --- |
-| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios), `SecurityWorkflowTests.java` (the session/CSRF/role contract of `10-api-contract.md` §7), `SchoolManagementSystemApplicationTests.java` (context load) and `exception/ApiExceptionHandlerTests.java` (`MockMvc` standalone, catch-all advice). 27 tests today. |
+| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios), `SecurityWorkflowTests.java` (the session/CSRF/role contract of `10-api-contract.md` §7), `BootstrapAdminWorkflowTests.java` (the `dev` profile seed), `SchoolManagementSystemApplicationTests.java` (context load) and `exception/ApiExceptionHandlerTests.java` (`MockMvc` standalone, catch-all advice). 29 tests today. |
 | Command | `mvn -B test` |
 | Database | In-memory H2 in `MODE=MariaDB`, migrations replayed by Flyway, `ddl-auto=validate`, `open-in-view=false`. No external DB required. |
 | Style | `@SpringBootTest` + `MockMvc`-style workflow tests against real HTTP paths; assert status codes and the `fields`/`audit` envelope, not internal classes. `SecurityWorkflowTests` also signs in for real (`POST /api/auth/login` → `MockHttpSession`) and asserts **at most one** `XSRF-TOKEN` `Set-Cookie` on `GET /api/auth/csrf`, sent through the real chain (`MockMvcBuilders.webAppContextSetup(webContext).addFilters(springSecurityFilterChain)`). |
@@ -21,6 +21,12 @@ check a running server, and never assert cookie *values*.
 `user(…)` bypasses `AuthController#login`, so it proves the *rule*, not the *session*: a test that
 cares about the session (id rotation, the password-free principal, `SessionRegistry` revocation) must
 go through `POST /api/auth/login` and keep the returned `MockHttpSession`.
+
+`BootstrapAdminWorkflowTests` proves the `dev` seed without weakening anything: `@ActiveProfiles("dev")`
+plus `@SpringBootTest(properties = "spring.datasource.url=…")` gives it its own in-memory database (the
+seed is skipped as soon as *any* active admin exists, so it must not share the default one), the
+credentials are read from the profile rather than hard-coded, and the assertion is a real
+`POST /api/auth/login`.
 
 Every backend change must:
 
@@ -60,7 +66,8 @@ line-item schema, the non-empty `items` rule, the status labels and `invoiceTota
 `src/features/payments/schema.test.ts` (the payment schema, the blank-receipt rule and
 `PAYMENT_STATUS_LABELS`; `payments/search.test.ts` also proves the drill-down helper
 `invoicePaymentsSearch()` round-trips through `parsePaymentSearch`),
-`src/components/*.test.tsx`, and
+`src/features/auth/search.test.ts` (the sign-in `redirect` parser: in-app paths kept, absolute and
+protocol-relative URLs dropped), `src/components/*.test.tsx`, and
 `src/components/layout/data/sidebar-data.test.ts` (nav registry: unique ids and URLs, every URL
 inside its group prefix).
 

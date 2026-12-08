@@ -8,6 +8,8 @@ import {
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { handleServerError } from '@/lib/handle-server-error'
+import { isUnauthorized } from './api/auth'
+import { queryKeys } from './api/query-keys'
 import { DirectionProvider } from './context/direction-provider'
 import { FontProvider } from './context/font-provider'
 import { ThemeProvider } from './context/theme-provider'
@@ -31,6 +33,8 @@ const queryClient = new QueryClient({
     },
     mutations: {
       onError: (error) => {
+        if (handleExpiredSession(error)) return
+
         handleServerError(error)
 
         if (error && typeof error === 'object' && 'response' in error) {
@@ -43,6 +47,7 @@ const queryClient = new QueryClient({
   },
   queryCache: new QueryCache({
     onError: (error) => {
+      if (handleExpiredSession(error)) return
       handleServerError(error)
     },
   }),
@@ -55,6 +60,20 @@ const router = createRouter({
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
 })
+
+/**
+ * A `401` means the session is gone (the 30-minute timeout, a logout in another tab, or
+ * `SessionRevoker` after the account changed) — not that the call was wrong. Forget the probe and let
+ * the guard on `_authenticated` bounce to `/sign-in` instead of toasting the same error on every screen.
+ *
+ * @returns true when the failure was handled here
+ */
+function handleExpiredSession(error: unknown) {
+  if (!isUnauthorized(error)) return false
+  queryClient.setQueryData(queryKeys.currentUser, null)
+  void router.invalidate()
+  return true
+}
 
 // Register the router instance for type safety
 declare module '@tanstack/react-router' {

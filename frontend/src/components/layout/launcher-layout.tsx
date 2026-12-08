@@ -6,6 +6,7 @@ import { TopNav } from '@/components/layout/top-nav'
 import { Search } from '@/components/search'
 import { SkipToMain } from '@/components/skip-to-main'
 import { ThemeSwitch } from '@/components/theme-switch'
+import { UserMenu } from '@/features/auth/user-menu'
 
 /**
  * Shell for `/`: a horizontal launcher with no sidebar. Picking a group moves
@@ -32,6 +33,7 @@ export function LauncherLayout({ children }: { children?: React.ReactNode }) {
           </Link>
           <TopNav className='ms-2 me-auto' links={links} />
           <Search className='hidden lg:flex lg:w-52 xl:w-64' />
+          <UserMenu />
           <ThemeSwitch />
           {/* No SidebarProvider here: the drawer hides its sidebar-only controls. */}
           <ConfigDrawer withSidebar={false} />

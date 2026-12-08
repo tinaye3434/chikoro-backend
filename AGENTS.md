@@ -24,7 +24,7 @@ Last verified: 2026-12-08
 | Task | Command |
 | --- | --- |
 | Backend tests (H2, no external DB needed) | `mvn -B test` |
-| Run backend | `mvn spring-boot:run` (needs local MariaDB database `school_management_system`; no `spring-boot-devtools`, so **restart it after backend changes** — a stale process answers new routes with `500`). Without `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD` it starts with no accounts, so you cannot log in yet |
+| Run backend | `mvn spring-boot:run` (needs local MariaDB database `school_management_system`; no `spring-boot-devtools`, so **restart it after backend changes** — a stale process answers new routes with `500`). It starts the `dev` profile, which seeds the local super administrator `superadmin` / `Superadmin@123` while no active admin exists, so you can sign in at once; a packaged jar has no profile and needs `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD` |
 | Frontend dev server | `cd frontend` then `npm run dev` |
 | Frontend gates | `cd frontend` then `npm run lint` / `npm run format:check` / `npm run test` / `npm run build` / `npm run knip` |
 | OpenAPI UI (backend running) | http://localhost:8080/swagger-ui.html · JSON at `/v3/api-docs` |
@@ -71,16 +71,19 @@ Last verified: 2026-12-08
     and `POST /api/auth/logout` need nothing more than a session, whatever the role); unsafe methods
     also need the `X-XSRF-TOKEN` header echoing the `XSRF-TOKEN` cookie. Contract:
     `specs/10-api-contract.md` §7. Do not add per-endpoint security annotations or a second chain.
-11. Never commit a credential or a default password. The first administrator is created only from
-    `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD` (`security/RolesBootstrap`).
+11. Never commit a credential or a default password for a deployed environment. The first
+    administrator is created only from `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD`
+    (`security/RolesBootstrap`). The one exception is the local-only `dev` profile
+    (`application-dev.properties`, activated by `mvn spring-boot:run`), whose `superadmin` seed must
+    never be reachable from a packaged jar — do not add a profile default anywhere else.
 
 ## Current status (2026-12-08)
 
 - Backend: 21 resources exposed, all CRUD + filters, plus `/api/auth/{login,me,logout,csrf}`;
   session-cookie auth with CSRF and `ADMIN` gates on every write (`security/`, contract in
-  `specs/10-api-contract.md` §7); 27 tests green (`mvn -B test`), including
-  `SecurityWorkflowTests` and the `ApiExceptionHandler` catch-all that keeps the error envelope for
-  every failure.
+  `specs/10-api-contract.md` §7); 29 tests green (`mvn -B test`), including
+  `SecurityWorkflowTests`, `BootstrapAdminWorkflowTests` (the `dev` profile seed) and the
+  `ApiExceptionHandler` catch-all that keeps the error envelope for every failure.
 - Frontend: `/` is the group launcher (`LauncherLayout`, no sidebar); every page lives under one of
   four group prefixes — `/academics/*`, `/people/*`, `/finance/*`, `/system/*` — and each group owns a
   `GroupLayout` sidebar, a dashboard (`features/dashboard/groups/`) and a `$module` catch-all that
@@ -103,5 +106,10 @@ Last verified: 2026-12-08
   *Two-resource modules* section of `specs/30`). Finance has no placeholder left;
   `/system/users-and-roles` is the only sidebar entry that still renders `ComingSoonPage`
   through `frontend/src/routes/_authenticated/system/$module.tsx`.
+- Frontend auth: `/sign-in` (`routes/(auth)/sign-in.tsx` + `features/auth/`) signs in through
+  `GET /api/auth/csrf` then `POST /api/auth/login`, and `routes/_authenticated/route.tsx` guards every
+  screen — `/` included — with the `GET /api/auth/me` probe, so an anonymous visitor lands on
+  `/sign-in?redirect=<url>`; logout is in the account menu both shells mount. Hiding write affordances
+  for non-`ADMIN` roles and row-level scoping are still open (T1).
 - Known log noise on boot (harmless): Flyway "MariaDB 12.x is newer than verified 11.x" and
   `Unknown system variable 'WSREP_ON'`.

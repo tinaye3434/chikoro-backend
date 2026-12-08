@@ -237,8 +237,14 @@ for the timeout.
 ### First start
 
 The four canonical roles are always seeded (`security/RolesBootstrap`). An administrator is created
-only when `APP_BOOTSTRAP_ADMIN_USERNAME` **and** `APP_BOOTSTRAP_ADMIN_PASSWORD` are exported and no
-active admin exists yet — there is no default password in the repository, and without those
-variables the app starts with no accounts at all.
+only while **no active admin exists**, from two properties the environment fills:
+`APP_BOOTSTRAP_ADMIN_USERNAME` / `APP_BOOTSTRAP_ADMIN_PASSWORD`. Without them the default profile
+starts with roles but no accounts — nothing is created and nothing is overwritten.
+
+The local `dev` profile (`application-dev.properties`, started by `mvn spring-boot:run` through the
+`spring-boot-maven-plugin` configuration in `pom.xml`) fills the same two properties with
+`superadmin` / `Superadmin@123`, so a fresh database is usable from the SPA immediately. A packaged
+jar carries no profile, so a deployment still exports the variables — and `dev` must never be active
+on a server, because its password is in the repository on purpose.
 
 

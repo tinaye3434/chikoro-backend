@@ -201,9 +201,9 @@ school-management-system/
 ├── src/test/resources/            H2 test datasource (MODE=MariaDB)
 ├── frontend/                      React 19 + TypeScript + Vite SPA (see frontend/README.md)
 │   └── src/
-│       ├── api/                   axios client, types, query keys, one module per resource
-│       ├── features/              <module>/ page + dialogs + zod schema; dashboard/ = launcher + group dashboards
-│       ├── routes/                TanStack file routes: _launcher/ (/) and <group>/$module.tsx coming-soon catch-alls
+│       ├── api/                   axios client, types, query keys, one module per resource (+ auth.ts)
+│       ├── features/              <module>/ page + dialogs + zod schema; dashboard/ = launcher + group dashboards; auth/ = sign-in + account menu
+│       ├── routes/                TanStack file routes: (auth)/sign-in, _launcher/ (/), _authenticated/<group>/…
 │       ├── components/            ui/ (generated shadcn), layout/ (+ the nav registry), data-table/
 │       ├── hooks/, lib/, context/, styles/, test-utils/
 │       └── main.tsx, routeTree.gen.ts
@@ -245,12 +245,14 @@ Then start the backend and Flyway applies `V1__initial_schema.sql`, creating all
 # No database required — H2 + Flyway replay every migration
 mvn -B test
 
-# Needs MariaDB. Export these first or there is no account to log in with
-# (the four roles are always seeded; the admin is created only when both are set
-# and no active admin exists yet):
-export APP_BOOTSTRAP_ADMIN_USERNAME=admin
-export APP_BOOTSTRAP_ADMIN_PASSWORD='choose-something-long'
+# Needs MariaDB. `mvn spring-boot:run` starts the local `dev` profile, which seeds the super
+# administrator superadmin / Superadmin@123 (src/main/resources/application-dev.properties); the
+# four roles are always seeded and an admin is created only while none exists yet.
 mvn spring-boot:run
+
+# A packaged jar carries no profile, so there the first admin comes from the environment:
+# export APP_BOOTSTRAP_ADMIN_USERNAME=admin
+# export APP_BOOTSTRAP_ADMIN_PASSWORD='choose-something-long'
 ```
 
 | URL | What |
@@ -275,10 +277,14 @@ npm run dev        # http://localhost:5173, proxies /api → http://localhost:80
 Vite fails fast if the backend is not running only when a screen actually calls the API; the app
 shell still renders. Start the backend first.
 
+Open http://localhost:5173: with no session you land on `/sign-in`, and signing in with the `dev`
+seed (`superadmin` / `Superadmin@123`) returns you to the URL you asked for. `/` is the group
+launcher once the session exists.
+
 ### 6.5 Smoke test
 
 Every `/api/**` call except `/api/auth/login` and `/api/auth/csrf` needs the session cookie, so log in
-first:
+first — through the SPA, or with curl:
 
 ```bash
 # 1) ask for a CSRF token — writes the XSRF-TOKEN cookie into cookies.txt
@@ -288,9 +294,9 @@ curl -c cookies.txt "http://localhost:8080/api/auth/csrf"
 curl -b cookies.txt -c cookies.txt \
      -H "Content-Type: application/json" \
      -H "X-XSRF-TOKEN: <the XSRF-TOKEN value>" \
-     -d '{"username":"admin","password":"<what you exported>"}' \
+     -d '{"username":"superadmin","password":"Superadmin@123"}' \
      "http://localhost:8080/api/auth/login"
-# → 200 {"id":1,"username":"admin","role":"ADMIN"}
+# → 200 {"id":1,"username":"superadmin","role":"ADMIN"}
 
 # 3) every later call just carries the session cookie
 curl -b cookies.txt "http://localhost:8080/api/students?page=0&size=2&sort=surname,asc"
@@ -330,7 +336,8 @@ flags above. With an empty database the response is an empty `content` array.
 
 ## 7. Configuration
 
-`src/main/resources/application.properties` is the only runtime configuration file:
+`src/main/resources/application.properties` is the runtime configuration; `application-dev.properties`
+is the only profile override, and it is local-development only (`mvn spring-boot:run` activates it):
 
 | Property | Value | Why |
 | --- | --- | --- |
@@ -343,7 +350,8 @@ flags above. With an empty database the response is an empty `content` array.
 | `server.servlet.session.timeout` | `30m` | Sliding session lifetime |
 | `server.servlet.session.cookie.name` | `SCHOOLSESSION` | The session cookie; `HttpOnly`, `SameSite=Lax` |
 | `server.servlet.session.cookie.secure` | `${SESSION_COOKIE_SECURE:false}` | Set `SESSION_COOKIE_SECURE=true` over HTTPS |
-| `app.security.bootstrap-admin-username` / `-password` | `${APP_BOOTSTRAP_ADMIN_USERNAME:}` / `${APP_BOOTSTRAP_ADMIN_PASSWORD:}` | Optional first administrator; never put a real password in this file |
+| `app.security.bootstrap-admin-username` / `-password` | `${APP_BOOTSTRAP_ADMIN_USERNAME:}` / `${APP_BOOTSTRAP_ADMIN_PASSWORD:}` | Optional first administrator; never put a real password in this file. The `dev` profile fills both (`superadmin` / `Superadmin@123`) |
+| `dev` profile: the two properties above | `${APP_BOOTSTRAP_ADMIN_USERNAME:superadmin}` / `${APP_BOOTSTRAP_ADMIN_PASSWORD:Superadmin@123}` | Local convenience only. It seeds an admin while none exists — never activate `dev` on a server |
 
 `src/test/resources/application.properties` swaps the datasource for in-memory H2
 (`jdbc:h2:mem:school_management_test;MODE=MariaDB;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE`) and
@@ -517,8 +525,10 @@ Session cookie, not a token: `POST /api/auth/login` sets `SCHOOLSESSION` (`HttpO
   (`POST /api/users/{id}/password`) or a role change expires every live session of that user, and the
   next request answers `401`.
 - **Passwords** are write-only (`UserRequest.password`, `PasswordResetRequest.password`), BCrypt-hashed
-  server-side, never returned. The first admin comes from `APP_BOOTSTRAP_ADMIN_USERNAME` /
-  `APP_BOOTSTRAP_ADMIN_PASSWORD`; without them the app starts with roles but no accounts.
+  server-side, never returned. The default profile creates the first admin only from
+  `APP_BOOTSTRAP_ADMIN_USERNAME` / `APP_BOOTSTRAP_ADMIN_PASSWORD`; without them the app starts with
+  roles but no accounts. `mvn spring-boot:run` activates the local `dev` profile, which seeds
+  `superadmin` / `Superadmin@123` — that account exists for this machine only and never ships in a jar.
 
 ## 9. Domain model
 

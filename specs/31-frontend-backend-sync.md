@@ -22,6 +22,11 @@ reference tables stay in `10-api-contract.md` and `11-resource-fields.md`.
 `ROADMAP.md`). A nested collection in a payload (`items`) is a form edited with `useFieldArray` — see
 `specs/30` §Nested collections.
 
+`/api/auth/**` is the other body outside the resource tables: `AuthUserResponse`
+(`{id, username, role}`) is mirrored by `AuthUser` in `api/auth.ts`, and its `401` is the only failure
+the SPA treats as a *state* (`fetchCurrentUser` → `null`, the guard redirects) rather than a message —
+see `specs/30` §Authentication in the SPA.
+
 ## A. Add a field to an existing resource
 
 1. `src/main/resources/db/migration/V2__….sql` — only if it is a new column (see `21`).
