@@ -17,15 +17,11 @@ import {
 } from '../use-counts'
 
 const FINANCE_TOTALS: CountRequest[] = [
-  {
-    label: 'Fee types',
-    resource: 'fee-types',
-    moduleLink: { group: 'finance', slug: 'fees' },
-  },
+  { label: 'Fee types', resource: 'fee-types', to: '/finance/fees' },
   {
     label: 'Fee structures',
     resource: 'fee-structures',
-    moduleLink: { group: 'finance', slug: 'fees' },
+    to: '/finance/fees/structures',
   },
 ]
 
