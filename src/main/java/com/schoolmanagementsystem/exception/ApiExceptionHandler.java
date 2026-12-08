@@ -1,9 +1,14 @@
 package com.schoolmanagementsystem.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -16,6 +21,8 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
     public record ApiError(LocalDateTime timestamp, int status, String error, Object message, String path) {}
 
     @ExceptionHandler(NotFoundException.class)
@@ -34,7 +41,35 @@ public class ApiExceptionHandler {
         for (FieldError field : ex.getBindingResult().getFieldErrors()) fields.putIfAbsent(field.getField(), field.getDefaultMessage());
         return error(HttpStatus.BAD_REQUEST, fields, req);
     }
-    private ResponseEntity<ApiError> error(HttpStatus status, Object message, HttpServletRequest req) {
-        return ResponseEntity.status(status).body(new ApiError(LocalDateTime.now(), status.value(), status.getReasonPhrase(), message, req.getRequestURI()));
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiError> unreadableBody(HttpMessageNotReadableException ex, HttpServletRequest req) {
+        return error(HttpStatus.BAD_REQUEST, "Malformed or unreadable request body", req);
+    }
+
+    /**
+     * Catch-all, so an unexpected failure never escapes as Spring's default error body:
+     * framework errors (unknown path, unsupported method, unacceptable media type, ...) keep
+     * their own status, everything else is logged and reported as a {@code 500}.
+     */
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<ApiError> unexpected(Exception ex, HttpServletRequest req) {
+        if (ex instanceof ErrorResponse frameworkError) {
+            HttpStatusCode status = frameworkError.getStatusCode();
+            if (status.is5xxServerError()) log.error("{} {} failed with {}", req.getMethod(), req.getRequestURI(), status, ex);
+            String detail = frameworkError.getBody().getDetail();
+            return error(status, detail == null ? reason(status) : detail, req);
+        }
+        log.error("{} {} failed with an unexpected error", req.getMethod(), req.getRequestURI(), ex);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error", req);
+    }
+
+    private ResponseEntity<ApiError> error(HttpStatusCode status, Object message, HttpServletRequest req) {
+        return ResponseEntity.status(status).body(new ApiError(LocalDateTime.now(), status.value(), reason(status), message, req.getRequestURI()));
+    }
+
+    private static String reason(HttpStatusCode status) {
+        HttpStatus known = HttpStatus.resolve(status.value());
+        return known == null ? "Request failed" : known.getReasonPhrase();
     }
 }
