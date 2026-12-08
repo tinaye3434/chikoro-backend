@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen } from 'lucide-react'
 import { listSchoolOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -9,7 +8,6 @@ import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { CountBarChart } from '../components/count-bar-chart'
 import { KpiCard } from '../components/kpi-card'
-import { PlannedCard } from '../components/planned-card'
 import {
   type CountRequest,
   useCountsByLabel,
@@ -33,6 +31,16 @@ const PEOPLE_TOTALS: CountRequest[] = [
     label: 'Attendance records',
     resource: 'attendance-records',
     to: '/people/attendance/records',
+  },
+  {
+    label: 'Coursework results',
+    resource: 'coursework-results',
+    to: '/people/results',
+  },
+  {
+    label: 'Annual exam results',
+    resource: 'annual-exam-results',
+    to: '/people/results/annual-exams',
   },
 ]
 
@@ -71,8 +79,8 @@ export function PeopleDashboard() {
         <div className='mb-6 space-y-1'>
           <h1 className='text-2xl font-bold tracking-tight'>People</h1>
           <p className='text-muted-foreground'>
-            Students and teaching staff per school, plus their enrolments and
-            attendance.
+            Students and teaching staff per school, plus their enrolments,
+            attendance and results.
           </p>
         </div>
 
@@ -105,19 +113,6 @@ export function PeopleDashboard() {
             isLoading={lecturersPerSchool.isLoading}
             isError={lecturersPerSchool.isError}
             emptyMessage='Add a school and a lecturer to see this chart.'
-          />
-        </div>
-
-        <h2 className='mb-3 text-sm font-semibold tracking-tight text-muted-foreground'>
-          Planned in this group
-        </h2>
-        <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-          <PlannedCard
-            title='Results'
-            description='Coursework and exam results per student.'
-            icon={BookOpen}
-            group='people'
-            slug='results'
           />
         </div>
       </Main>
