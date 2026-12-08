@@ -3,6 +3,7 @@ export const queryKeys = {
     ['dashboard', resource, filters ?? {}] as const,
   students: (params?: unknown) => ['students', params] as const,
   student: (id: number) => ['students', id] as const,
+  studentOptions: ['students', 'options'] as const,
   schools: (params?: unknown) => ['schools', params] as const,
   schoolOptions: ['schools', 'options'] as const,
   userOptions: ['users', 'options'] as const,
@@ -21,4 +22,6 @@ export const queryKeys = {
   courseOptions: ['courses', 'options'] as const,
   classYearOptions: ['class-academic-years', 'options'] as const,
   classCourses: (params?: unknown) => ['class-courses', params] as const,
+  studentEnrollments: (params?: unknown) =>
+    ['student-enrollments', params] as const,
 }

@@ -39,6 +39,7 @@ import { Route as AuthenticatedAcademicsCoursesIndexRouteImport } from './routes
 import { Route as AuthenticatedAcademicsCoursesOfferingsRouteImport } from './routes/_authenticated/academics/courses/offerings'
 import { Route as AuthenticatedAcademicsProgrammesIndexRouteImport } from './routes/_authenticated/academics/programmes/index'
 import { Route as AuthenticatedAcademicsSchoolsIndexRouteImport } from './routes/_authenticated/academics/schools/index'
+import { Route as AuthenticatedPeopleEnrollmentsIndexRouteImport } from './routes/_authenticated/people/enrollments/index'
 import { Route as AuthenticatedPeopleLecturersIndexRouteImport } from './routes/_authenticated/people/lecturers/index'
 import { Route as AuthenticatedPeopleStudentsIndexRouteImport } from './routes/_authenticated/people/students/index'
 import { Route as AuthenticatedSystemHelpCenterIndexRouteImport } from './routes/_authenticated/system/help-center/index'
@@ -220,6 +221,12 @@ const AuthenticatedAcademicsSchoolsIndexRoute =
     path: '/schools/',
     getParentRoute: () => AuthenticatedAcademicsRouteRoute,
   } as any)
+const AuthenticatedPeopleEnrollmentsIndexRoute =
+  AuthenticatedPeopleEnrollmentsIndexRouteImport.update({
+    id: '/enrollments/',
+    path: '/enrollments/',
+    getParentRoute: () => AuthenticatedPeopleRouteRoute,
+  } as any)
 const AuthenticatedPeopleLecturersIndexRoute =
   AuthenticatedPeopleLecturersIndexRouteImport.update({
     id: '/lecturers/',
@@ -302,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/academics/courses/': typeof AuthenticatedAcademicsCoursesIndexRoute
   '/academics/programmes/': typeof AuthenticatedAcademicsProgrammesIndexRoute
   '/academics/schools/': typeof AuthenticatedAcademicsSchoolsIndexRoute
+  '/people/enrollments/': typeof AuthenticatedPeopleEnrollmentsIndexRoute
   '/people/lecturers/': typeof AuthenticatedPeopleLecturersIndexRoute
   '/people/students/': typeof AuthenticatedPeopleStudentsIndexRoute
   '/system/help-center/': typeof AuthenticatedSystemHelpCenterIndexRoute
@@ -335,6 +343,7 @@ export interface FileRoutesByTo {
   '/academics/courses': typeof AuthenticatedAcademicsCoursesIndexRoute
   '/academics/programmes': typeof AuthenticatedAcademicsProgrammesIndexRoute
   '/academics/schools': typeof AuthenticatedAcademicsSchoolsIndexRoute
+  '/people/enrollments': typeof AuthenticatedPeopleEnrollmentsIndexRoute
   '/people/lecturers': typeof AuthenticatedPeopleLecturersIndexRoute
   '/people/students': typeof AuthenticatedPeopleStudentsIndexRoute
   '/system/help-center': typeof AuthenticatedSystemHelpCenterIndexRoute
@@ -376,6 +385,7 @@ export interface FileRoutesById {
   '/_authenticated/academics/courses/': typeof AuthenticatedAcademicsCoursesIndexRoute
   '/_authenticated/academics/programmes/': typeof AuthenticatedAcademicsProgrammesIndexRoute
   '/_authenticated/academics/schools/': typeof AuthenticatedAcademicsSchoolsIndexRoute
+  '/_authenticated/people/enrollments/': typeof AuthenticatedPeopleEnrollmentsIndexRoute
   '/_authenticated/people/lecturers/': typeof AuthenticatedPeopleLecturersIndexRoute
   '/_authenticated/people/students/': typeof AuthenticatedPeopleStudentsIndexRoute
   '/_authenticated/system/help-center/': typeof AuthenticatedSystemHelpCenterIndexRoute
@@ -416,6 +426,7 @@ export interface FileRouteTypes {
     | '/academics/courses/'
     | '/academics/programmes/'
     | '/academics/schools/'
+    | '/people/enrollments/'
     | '/people/lecturers/'
     | '/people/students/'
     | '/system/help-center/'
@@ -449,6 +460,7 @@ export interface FileRouteTypes {
     | '/academics/courses'
     | '/academics/programmes'
     | '/academics/schools'
+    | '/people/enrollments'
     | '/people/lecturers'
     | '/people/students'
     | '/system/help-center'
@@ -489,6 +501,7 @@ export interface FileRouteTypes {
     | '/_authenticated/academics/courses/'
     | '/_authenticated/academics/programmes/'
     | '/_authenticated/academics/schools/'
+    | '/_authenticated/people/enrollments/'
     | '/_authenticated/people/lecturers/'
     | '/_authenticated/people/students/'
     | '/_authenticated/system/help-center/'
@@ -716,6 +729,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAcademicsSchoolsIndexRouteImport
       parentRoute: typeof AuthenticatedAcademicsRouteRoute
     }
+    '/_authenticated/people/enrollments/': {
+      id: '/_authenticated/people/enrollments/'
+      path: '/enrollments'
+      fullPath: '/people/enrollments/'
+      preLoaderRoute: typeof AuthenticatedPeopleEnrollmentsIndexRouteImport
+      parentRoute: typeof AuthenticatedPeopleRouteRoute
+    }
     '/_authenticated/people/lecturers/': {
       id: '/_authenticated/people/lecturers/'
       path: '/lecturers'
@@ -851,6 +871,7 @@ const AuthenticatedFinanceRouteRouteWithChildren =
 interface AuthenticatedPeopleRouteRouteChildren {
   AuthenticatedPeopleModuleRoute: typeof AuthenticatedPeopleModuleRoute
   AuthenticatedPeopleIndexRoute: typeof AuthenticatedPeopleIndexRoute
+  AuthenticatedPeopleEnrollmentsIndexRoute: typeof AuthenticatedPeopleEnrollmentsIndexRoute
   AuthenticatedPeopleLecturersIndexRoute: typeof AuthenticatedPeopleLecturersIndexRoute
   AuthenticatedPeopleStudentsIndexRoute: typeof AuthenticatedPeopleStudentsIndexRoute
 }
@@ -859,6 +880,8 @@ const AuthenticatedPeopleRouteRouteChildren: AuthenticatedPeopleRouteRouteChildr
   {
     AuthenticatedPeopleModuleRoute: AuthenticatedPeopleModuleRoute,
     AuthenticatedPeopleIndexRoute: AuthenticatedPeopleIndexRoute,
+    AuthenticatedPeopleEnrollmentsIndexRoute:
+      AuthenticatedPeopleEnrollmentsIndexRoute,
     AuthenticatedPeopleLecturersIndexRoute:
       AuthenticatedPeopleLecturersIndexRoute,
     AuthenticatedPeopleStudentsIndexRoute:

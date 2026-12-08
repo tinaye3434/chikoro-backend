@@ -41,6 +41,20 @@ export function parseEnum<T extends string>(
 }
 
 /**
+ * Optional enum filter (`?status=ENROLLED`): a value outside the allow-list is
+ * dropped rather than replaced, so "unset" stays unset instead of hitting a
+ * default the backend does not have.
+ */
+export function parseOptionalEnum<T extends string>(
+  raw: unknown,
+  allowed: readonly T[]
+): T | undefined {
+  return typeof raw === 'string' && (allowed as readonly string[]).includes(raw)
+    ? (raw as T)
+    : undefined
+}
+
+/**
  * The frontend half of the backend allow-list: only `field,asc|desc` with a
  * field the controller exposes survives, otherwise the resource default wins.
  * `field` may be dotted (`course.name`) — the backend allow-lists those keys

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   normalizeSort,
   parseEnum,
+  parseOptionalEnum,
   parsePage,
   parsePageSize,
   parsePositiveInt,
@@ -59,6 +60,20 @@ describe('parseEnum', () => {
     expect(parseEnum('asc', ['asc', 'desc'] as const, 'asc')).toBe('asc')
     expect(parseEnum('nope', ['asc', 'desc'] as const, 'desc')).toBe('desc')
     expect(parseEnum(undefined, ['asc', 'desc'] as const, 'desc')).toBe('desc')
+  })
+})
+
+describe('parseOptionalEnum', () => {
+  it('returns the value when allowed', () => {
+    expect(parseOptionalEnum('desc', ['asc', 'desc'] as const)).toBe('desc')
+  })
+
+  it('returns undefined instead of a fallback for anything else', () => {
+    expect(parseOptionalEnum('nope', ['asc', 'desc'] as const)).toBeUndefined()
+    expect(
+      parseOptionalEnum(undefined, ['asc', 'desc'] as const)
+    ).toBeUndefined()
+    expect(parseOptionalEnum(1, ['asc', 'desc'] as const)).toBeUndefined()
   })
 })
 

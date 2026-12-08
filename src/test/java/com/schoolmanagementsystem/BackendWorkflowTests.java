@@ -334,6 +334,55 @@ class BackendWorkflowTests {
     }
 
     @Test
+    void filtersStudentEnrollmentsByClassYear() throws Exception {
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Enrollment School", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse role = roles.create(new RoleRequest("ROLE_ENROLLMENT"));
+        ResourceResponse user = users.create(
+                new UserRequest("enrollment_student", "password1", role.id()));
+        ResourceResponse student = students.create(new StudentRequest(
+                "Ada", "Lovelace", "ada.enrollment@example.com", null, null,
+                school.id(), user.id()));
+        ResourceResponse programme =
+                programmes.create(new ProgrammeRequest("ENR", "Programme ENR", 3));
+        ResourceResponse year = years.create(new AcademicYearRequest(
+                "2026-ENR", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+        ResourceResponse nextYear = years.create(new AcademicYearRequest(
+                "2027-ENR", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31), school.id()));
+        ResourceResponse firstClass = classes.create(new SchoolClassRequest(
+                "Class ENR 1", school.id(), programme.id(), year.id(), nextYear.id()));
+        ResourceResponse secondClass = classes.create(new SchoolClassRequest(
+                "Class ENR 2", school.id(), programme.id(), year.id(), nextYear.id()));
+        ResourceResponse firstLink = classYears.create(
+                new ClassAcademicYearRequest(1, firstClass.id(), year.id()));
+        ResourceResponse secondLink = classYears.create(
+                new ClassAcademicYearRequest(1, secondClass.id(), nextYear.id()));
+
+        // One ENROLLED row per academic year, so the same student can hold both.
+        ResourceResponse firstEnrollment = enrollments.create(new StudentEnrollmentRequest(
+                student.id(), firstLink.id(), LocalDate.of(2026, 1, 2), null));
+        enrollments.create(new StudentEnrollmentRequest(
+                student.id(), secondLink.id(), LocalDate.of(2027, 1, 2), null));
+
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
+        mvc.perform(get("/api/student-enrollments")
+                        .param("classAcademicYearId", firstLink.id().toString())
+                        .param("sort", "enrollmentDate,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(firstEnrollment.id()))
+                .andExpect(jsonPath("$.content[0].fields.status").value("ENROLLED"));
+        mvc.perform(get("/api/student-enrollments")
+                        .param("studentId", student.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/student-enrollments")
+                        .param("classAcademicYearId", "999999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
     void filtersAndSortsClassCoursesByYearCourseAndLecturer() throws Exception {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Offering School", null, null, null, StatusEnum.ACTIVE));

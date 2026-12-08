@@ -1,0 +1,64 @@
+import {
+  ENROLLMENT_STATUSES,
+  type EnrollmentStatus,
+} from '@/api/student-enrollments'
+import {
+  normalizeSort,
+  parseOptionalEnum,
+  parsePage,
+  parsePageSize,
+  parsePositiveInt,
+} from '@/lib/list-search'
+
+/**
+ * `/api/student-enrollments` filters on `schoolId` (through the student),
+ * `studentId`, `classAcademicYearId` and `status`. The page exposes the last
+ * three: the student and class-year facets already narrow by school, so a
+ * `schoolId` param would be a second way to say the same thing.
+ */
+export type EnrollmentSearch = {
+  page: number
+  size: number
+  sort: string
+  studentId?: number
+  classAcademicYearId?: number
+  status?: EnrollmentStatus
+}
+
+/**
+ * The frontend half of `StudentEnrollmentController.sortableFields()`: the base
+ * allow-list (`id`, `createdAt`, `updatedAt`) plus `enrollmentDate` and
+ * `status`. Everything else (`student`, `classAcademicYear`) is unsortable
+ * because it is a join, not a column.
+ */
+export const ENROLLMENT_SORT_FIELDS = [
+  'id',
+  'createdAt',
+  'updatedAt',
+  'enrollmentDate',
+  'status',
+] as const
+
+export const ENROLLMENT_DEFAULT_SORT = 'enrollmentDate,desc'
+export const ENROLLMENT_DEFAULT_PAGE_SIZE = 20
+
+/**
+ * `validateSearch` for `/people/enrollments`. Lives here (not in the route file)
+ * so the clamping rules are covered by `search.test.ts`.
+ */
+export function parseEnrollmentSearch(
+  search: Record<string, unknown>
+): EnrollmentSearch {
+  return {
+    page: parsePage(search.page),
+    size: parsePageSize(search.size, ENROLLMENT_DEFAULT_PAGE_SIZE),
+    sort: normalizeSort(
+      search.sort,
+      ENROLLMENT_SORT_FIELDS,
+      ENROLLMENT_DEFAULT_SORT
+    ),
+    studentId: parsePositiveInt(search.studentId),
+    classAcademicYearId: parsePositiveInt(search.classAcademicYearId),
+    status: parseOptionalEnum(search.status, ENROLLMENT_STATUSES),
+  }
+}

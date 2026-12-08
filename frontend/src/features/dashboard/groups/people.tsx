@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, ClipboardCheck, GraduationCap } from 'lucide-react'
+import { BookOpen, GraduationCap } from 'lucide-react'
 import { listSchoolOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -19,6 +19,11 @@ import {
 const PEOPLE_TOTALS: CountRequest[] = [
   { label: 'Students', resource: 'students', to: '/people/students' },
   { label: 'Lecturers', resource: 'lecturers', to: '/people/lecturers' },
+  {
+    label: 'Enrollments',
+    resource: 'student-enrollments',
+    to: '/people/enrollments',
+  },
 ]
 
 /** At most this many bars, so the chart stays readable. */
@@ -97,13 +102,6 @@ export function PeopleDashboard() {
           Planned in this group
         </h2>
         <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-          <PlannedCard
-            title='Enrollments'
-            description='Place students into class years for a term.'
-            icon={ClipboardCheck}
-            group='people'
-            slug='enrollments'
-          />
           <PlannedCard
             title='Attendance'
             description='Track sessions and per-student attendance.'

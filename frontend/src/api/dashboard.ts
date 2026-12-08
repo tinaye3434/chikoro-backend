@@ -14,6 +14,7 @@ export type CountableResource =
   | 'class-academic-years'
   | 'class-courses'
   | 'students'
+  | 'student-enrollments'
   | 'lecturers'
   | 'fee-types'
   | 'fee-structures'

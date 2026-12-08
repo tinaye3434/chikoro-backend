@@ -80,6 +80,18 @@ export function listLecturerOptions(): Promise<Reference[]> {
 }
 
 /**
+ * Student options for `Select`s, sorted by student number; label is
+ * `Student number · First Last`.
+ */
+export function listStudentOptions(): Promise<Reference[]> {
+  return listOptions('/students', {
+    sort: 'studentNumber,asc',
+    label: (fields) =>
+      `${fields.studentNumber} · ${fields.firstName} ${fields.surname}`,
+  })
+}
+
+/**
  * Class-academic-year options, sorted by study year. The backend `Reference`
  * label is only the class name, so the option adds the academic year and the
  * study year.

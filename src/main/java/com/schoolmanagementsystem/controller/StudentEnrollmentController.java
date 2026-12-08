@@ -15,7 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class StudentEnrollmentController
         extends BaseCrudController<StudentEnrollment, StudentEnrollmentRequest, ResourceResponse> {
     private final StudentEnrollmentService enrollmentService;
-    private record Filter(Long schoolId, Long studentId, EnrollmentStatus status) {}
+    private record Filter(
+            Long schoolId, Long studentId, Long classAcademicYearId, EnrollmentStatus status) {}
 
     public StudentEnrollmentController(StudentEnrollmentService enrollmentService) {
         super(enrollmentService);
@@ -28,10 +29,12 @@ public class StudentEnrollmentController
         Filter filter = new Filter(
                 parameters.schoolId(),
                 parameters.studentId(),
+                parameters.classAcademicYearId(),
                 parseEnum(parameters.status(), EnrollmentStatus.class));
         return Specifications.all(
                 Specifications.equal("student.school.id", filter.schoolId()),
                 Specifications.equal("student.id", filter.studentId()),
+                Specifications.equal("classAcademicYear.id", filter.classAcademicYearId()),
                 Specifications.equal("status", filter.status()));
     }
     @Override protected Set<String> sortableFields() { return sortableFields("enrollmentDate", "status"); }
