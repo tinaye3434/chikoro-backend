@@ -51,6 +51,8 @@ export async function deleteThing(id: number) {
 ```
 
 Types must match `../11-resource-fields.md` exactly — `Ref` → `Reference`, bare id → `number`.
+A resource whose response is **not** the envelope (today only `/api/invoices`) declares its flat type by
+hand instead of `ResourceResponse<TFields>` — see `api/invoices.ts`.
 
 ## 2. Query keys — `frontend/src/api/query-keys.ts`
 
@@ -149,6 +151,13 @@ Every table interaction calls `onSearchChange` — never `setState` for page/siz
 `toIsoDate`/`fromIsoDate` from `@/lib/dates` (`fromIsoDate(field.value)` in, `toIsoDate(date)` out).
 The picker blocks future days by default (the birth-date rule), so calendars pass
 `disabled={() => false}`.
+
+A nested, editable collection is edited with `useFieldArray` (`name`, `control`), rendered from
+`fields` with `key={field.id}`, and addressed with index paths (`items.${index}.feeTypeId`).
+Bean validation returns `items[0].amount` while react-hook-form wants `items.0.amount`, so rewrite the
+keys before `form.setError` and render the array-level `items` message yourself. Show a client-side
+total if the server derives one, but never send it. Reference: `features/invoices/`
+(`../30-frontend-architecture.md` §Nested collections).
 
 ## 8. Route — `frontend/src/routes/_authenticated/<group>/<module>/index.tsx`
 

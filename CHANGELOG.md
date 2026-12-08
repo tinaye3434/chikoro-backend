@@ -181,6 +181,26 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 - Docs: phase 10 of `ROADMAP.md` closed (and moved to the completed phases), the `/finance/fees` row in
   `specs/00`, the fee-pair convention and `lib/money.ts` in `specs/30`, the module/test lists in
   `specs/40`, the `README.md` status/§2/§12 rows and the `AGENTS.md` status. (`ae0741e`)
+- Frontend: `/finance/invoices` - a URL-owned table over the flat `InvoiceResponse` (invoice number,
+  student, school, term, total, paid, balance, currency, status) with school/student/term/status
+  facets, a `createdAt,desc` default sort (the `INV-` suffix is a random slice, not a sequence) and
+  `UNPAID`/`Partly paid`/`Paid` badges. The form is the first nested collection editor: `useFieldArray`
+  rows of fee type + amount with add/remove, a live `formatMoney()` total the server recomputes,
+  `items[i].field` validation errors rewritten to react-hook-form paths, and the total-below-payments
+  and locked-currency `400`s plus the unknown-student/term/fee-type `404`s in the root slot.
+  (`a3f0a47`)
+- Frontend: `api/invoices.ts` and `api/invoice-status.ts` - decision D3 keeps `InvoiceResponse` as the
+  documented exception, so the flat `Invoice` type is declared by hand (no `fields`, no `getInvoice`;
+  `GET /api/invoices/{id}/items` stays unmodelled because every row carries its items), and
+  `INVOICE_STATUSES` sits beside `CurrencyEnum` for the payments phase. `RecordDetailsDialog` gained
+  an optional `children` slot so the details dialog can show the line items without a bespoke dialog.
+  (`ca6b07f`)
+- Frontend: the Finance dashboard counts invoices and drills into all three routes, leaving payments as
+  the group's only `planned-card`. (`5a4c232`)
+- Docs: phase 11 of `ROADMAP.md` closed (and moved to the completed phases), decision D3 recorded as
+  decided and T3 closed, the `/finance/invoices` row in `specs/00`, the invoice exception in `specs/10`,
+  the nested-collection convention and module/test lists in `specs/30`, the D3 note in `specs/31`, the
+  test lists in `specs/40`, the `README.md` §2/§12 rows and the `AGENTS.md` status. (`5a4c232`)
 
 ### Changed
 
@@ -224,6 +244,9 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ### Fixed
 
+- Frontend: the Finance KPI cards did not drill into their lists - the group dashboard passed
+  `moduleLink={total.moduleLink}` and dropped `total.to`, so fee-type and fee-structure totals were
+  dead ends. Each card now receives `to={total.to}`. (`5a4c232`)
 - Backend: every failure now uses the documented `ApiError` body - `ApiExceptionHandler` gained a
   `HttpMessageNotReadableException` handler (`400`, `"Malformed or unreadable request body"`) and a
   catch-all `@ExceptionHandler(Exception.class)` that reuses Spring's `ErrorResponse` status and

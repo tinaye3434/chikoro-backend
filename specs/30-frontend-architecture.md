@@ -33,14 +33,14 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 | Folder | Purpose | Notes |
 | --- | --- | --- |
-| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`, `attendance-sessions.ts`, `attendance-records.ts`, `coursework-results.ts`, `annual-exam-results.ts`, `fee-types.ts`, `fee-structures.ts`, shared `result-status.ts` and `currency.ts`), shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths |
+| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`, `attendance-sessions.ts`, `attendance-records.ts`, `coursework-results.ts`, `annual-exam-results.ts`, `fee-types.ts`, `fee-structures.ts`, `invoices.ts`, shared `result-status.ts`, `invoice-status.ts` and `currency.ts`), shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths. `invoices.ts` declares its type by hand because `InvoiceResponse` has no `fields` |
 | `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
 | `src/features/dashboard/` | `launcher.tsx` (`/`), `groups/<group>.tsx` (one dashboard per group), `use-counts.ts`, and the `kpi-card` / `count-bar-chart` / `planned-card` pieces | Counts come from `api/dashboard.ts#countResource`; a planned module renders `planned-card`, never demo data |
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
 | `src/components/layout/` | Shells (`launcher-layout` without a sidebar, `group-layout` with one), `app-sidebar` + `group-switcher`, `header`, `main`, and the nav registry `data/sidebar-data.ts` | The registry is the single navigation truth — see [The nav registry](#the-nav-registry) |
-| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` (+ records), `/people/results` (+ annual exams) and `/finance/fees` (+ structures) |
-| `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module |
+| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` (+ records), `/people/results` (+ annual exams), `/finance/fees` (+ structures) and `/finance/invoices` |
+| `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module. `RecordDetailsDialog` takes an optional `children` slot for a nested collection |
 | `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-dialog-state`, `use-mobile` | URL-state helpers live here |
 | `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `dates.ts` (`LocalDate` ⇄ `yyyy-MM-dd`, no timezone drift), `money.ts` (`formatAmount`/`formatMoney` + `CURRENCY_LABELS`), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
 | `src/context/`, `src/config/`, `src/styles/`, `src/assets/` | theme/direction/font/layout/search providers, fonts, Tailwind entry `styles/index.css` | Template infrastructure |
@@ -83,10 +83,11 @@ there are no flat module URLs and no redirects.
   the sidebar scoped to that group plus a `GroupSwitcher` footer (other groups + "All groups").
 - `routes/_authenticated/<group>/index.tsx` is the group dashboard
   (`features/dashboard/groups/<group>.tsx`), and `routes/_authenticated/<group>/$module.tsx` is the
-  group's catch-all: any unmapped single segment (`/finance/invoices`, `/finance/payments`,
+  group's catch-all: any unmapped single segment (`/finance/payments`,
   `/system/users-and-roles`) renders `ComingSoonPage` **inside that group's shell**. Adding a real
   module means creating `routes/_authenticated/<group>/<module>/index.tsx`, which then takes
   precedence — you do not edit the catch-all and you do not add a top-level route.
+  `/finance/invoices` was the last Finance URL to leave the catch-all.
 - Settings moved with the group: `/system/settings`, `/system/settings/account`, `.../appearance`,
   `.../notifications`, `.../display`. `/settings/*` no longer exists.
 
@@ -147,6 +148,26 @@ resource needs its own `page`/`size`/`sort` and therefore its own `validateSearc
   `features/fees/` holds what the two pages share: `tabs.ts` and `schema.ts` (`amountField`,
   `currencyField`), while `api/currency.ts` holds `CurrencyEnum` and `lib/money.ts` formats amounts
   (`1,250.00 USD` — a code, never a symbol, because `ZWG` has none).
+
+### Nested collections
+
+`/finance/invoices` is the one module whose payload carries a nested, editable collection, and it sets
+the pattern:
+
+- The api type carries the collection (`Invoice.items`), so the page never fetches it separately: the
+  table, the details dialog and the form all read the row they already hold. The
+  `GET /api/invoices/{id}/items` endpoint exists but is deliberately unmodelled.
+- The dialog edits it with `useFieldArray` (`features/invoices/invoice-form-dialog.tsx`): one row per
+  entry, `append`/`remove`, and `FormField` names built from the index (`items.${index}.feeTypeId`) so
+  each row keeps its own `FormMessage` without manual error plumbing.
+- Totals are **shown**, never sent: `invoiceTotal()` in `features/invoices/schema.ts` mirrors the
+  server's sum for the live `formatMoney()` preview, and `InvoiceInput` carries only the lines.
+- `PUT` replaces the collection, so the form always submits the full set — never a diff.
+- Bean validation indexes arrays as `items[0].amount` while react-hook-form expects `items.0.amount`,
+  so the dialog rewrites the keys before `form.setError` and renders the array-level `items` message
+  under the rows. Business `400`s and unknown-reference `404`s go to the root slot as usual.
+- `RecordDetailsDialog`'s optional `children` slot is where the read-only table of lines goes, so no
+  module needs a bespoke details dialog.
 
 ### URL as state (mandatory)
 
@@ -239,6 +260,8 @@ fields — `/programmes` and `/courses` are the reference for that path, because
 - The dialog receives option lists (`schools`, `users`) from the page's queries and is disabled until
   they resolve; the page owns the mutation (`mutateAsync`), the dialog owns only local form state.
 - Create vs update is the same component with `student`/`record = null` meaning "create".
+- A nested collection (`items`) is edited with `useFieldArray`, submitted whole, and previewed with a
+  client-side sum the server recomputes — see [Nested collections](#nested-collections).
 - Dates are `LocalDate` on the backend and `yyyy-MM-dd` strings in the schema: render
   `components/date-picker.tsx` and convert with `lib/dates.ts` (`toIsoDate`/`fromIsoDate`). The picker
   refuses future days by default (birth dates); academic calendars pass
@@ -279,9 +302,10 @@ browser provider `playwright`, coverage excludes `components/ui`, `assets`,
 `src/hooks/use-server-sort.test.ts`, and one `src/features/<module>/search.test.ts` per implemented
 module (`students`, `schools`, `programmes`, `courses`, `academic-years`, `terms`, `classes`,
 `class-academic-years`, `lecturers`, `class-courses`, `enrollments`, `attendance-sessions`,
-`attendance-records`, `coursework-results`, `annual-exam-results`, `fee-types`, `fee-structures`) —
-put new parsers there rather than in a route
-file. `src/components/layout/data/sidebar-data.test.ts` guards the nav registry (unique ids and URLs,
+`attendance-records`, `coursework-results`, `annual-exam-results`, `fee-types`, `fee-structures`,
+`invoices`) — put new parsers there rather than in a route
+file. `features/invoices/schema.test.ts` covers the line-item schema, the non-empty `items` rule, the
+status labels and the `invoiceTotal()` preview. `src/components/layout/data/sidebar-data.test.ts` guards the nav registry (unique ids and URLs,
 every URL inside its group prefix) and `src/context/search-provider.test.tsx` covers the palette over
 that registry.
 

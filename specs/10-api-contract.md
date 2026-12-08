@@ -49,6 +49,11 @@ The frontend types only those eight keys (`SpringPage<T>` in `frontend/src/api/t
 `{ id, invoiceNumber, school: Reference, student: Reference, term: Reference, currency,
 totalAmount, amountPaid, balance, status, items: [{ id, feeType: Reference, amount }], audit }`.
 
+This is a deliberate exception, not a gap (decision D3 in `ROADMAP.md`): an invoice is an aggregate
+whose items and derived totals belong to the row, so `/finance/invoices` models the flat shape
+explicitly in `frontend/src/api/invoices.ts` instead of the frontend carrying two readers. Every new
+resource still returns the envelope.
+
 ## 2. Verbs and status codes
 
 | Action | Request | Success |

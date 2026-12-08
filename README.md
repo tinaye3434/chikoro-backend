@@ -93,7 +93,7 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | Capability | API | UI |
 | --- | --- | --- |
 | Fee types (catalogue) and fee structures (amount + currency per school) | `/api/fee-types`, `/api/fee-structures` | **✔** |
-| Invoices with line items; totals, balance and status derived server-side | `/api/invoices`, `/api/invoices/{id}/items` | soon |
+| Invoices with line items; totals, balance and status derived server-side | `/api/invoices`, `/api/invoices/{id}/items` | **✔** |
 | Payments against invoices, auto-generated receipt numbers, invoice recalculated on change | `/api/payments` | soon |
 
 ### Platform-wide behaviour
@@ -574,9 +574,9 @@ in. Before calling a change finished, grep your diff for the four drift points �
 | Area | Today | Intended |
 | --- | --- | --- |
 | Authentication | No auth: every endpoint is open and `User`/`Role` are inert data | Login, tokens, enforced roles (admin / lecturer / student-guardian) |
-| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years), `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams) and `/finance/fees` + `/finance/fees/structures` are real screens behind their group sidebars | One screen per sidebar entry, replacing each group's `ComingSoonPage` catch-all |
+| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years), `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams) and `/finance/*` (`/finance/fees` + structures, `/finance/invoices`) are real screens behind their group sidebars | One screen per sidebar entry, replacing each group's `ComingSoonPage` catch-all |
 | Dashboard | `/` is a group launcher; each group dashboard counts real rows through `countResource` and marks the unbuilt modules as planned | Aggregates for enrolments, attendance and outstanding balances (`ROADMAP` T2) |
-| Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope | Accept the special case, or add an items projection to the envelope |
+| Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope — settled in `ROADMAP` D3: the frontend models the flat shape explicitly | Unchanged unless an items projection is ever needed |
 | Restore / bulk / cursor paging | Not implemented | Restore soft-deleted rows, bulk import, cursor pagination |
 | Reporting | Results exist as data only | Transcripts, statements of account, receipt and invoice PDFs |
 | Race behaviour | Concurrent duplicates are caught by DB constraints and surface as `409 "The operation conflicts with existing data"` | Friendlier, resource-specific messages |

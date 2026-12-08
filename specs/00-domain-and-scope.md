@@ -67,7 +67,7 @@ Rules of the graph worth remembering:
 Cross-school links raise `400` with "`<label>` belongs to another school"
 (`DomainSupport.sameSchool`).
 
-## Module status matrix (2026-12-07)
+## Module status matrix (2026-12-08)
 
 Every page lives under a group prefix; `/` is the group launcher (decision D4 in `ROADMAP.md`). The
 shells are `routes/_authenticated/_launcher/` (`LauncherLayout`, no sidebar) and
@@ -90,9 +90,9 @@ no feature folder for it yet.
 | People | `/people/enrollments` | `/api/student-enrollments` | **implemented** (`features/enrollments/`) |
 | People | `/people/attendance` | `/api/attendance-sessions`, `/api/attendance-records` | **implemented** (`features/attendance-sessions/`, `features/attendance-records/`) |
 | People | `/people/results` | `/api/coursework-results`, `/api/annual-exam-results` | **implemented** (`features/coursework-results/`, `features/annual-exam-results/`) |
-| Finance | `/finance` | counts over `/api/fee-types`, `/api/fee-structures` | dashboard, `features/dashboard/groups/finance.tsx` |
+| Finance | `/finance` | counts over `/api/fee-types`, `/api/fee-structures`, `/api/invoices` | dashboard, `features/dashboard/groups/finance.tsx` |
 | Finance | `/finance/fees` | `/api/fee-types`, `/api/fee-structures` | **implemented** (`features/fee-types/`, `features/fee-structures/`) |
-| Finance | `/finance/invoices` | `/api/invoices` (+ `/{id}/items`) | `ComingSoonPage` |
+| Finance | `/finance/invoices` | `/api/invoices` (+ `/{id}/items`) | **implemented** (`features/invoices/`) — flat `InvoiceResponse`, nested line-item editor |
 | Finance | `/finance/payments` | `/api/payments` | `ComingSoonPage` |
 | System | `/system` | counts over `/api/users`, `/api/roles` | dashboard, `features/dashboard/groups/system.tsx` |
 | System | `/system/users-and-roles` | `/api/users`, `/api/roles` | `ComingSoonPage` |

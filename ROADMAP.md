@@ -39,12 +39,12 @@ Last updated: 2026-12-08
 | 8 | `/people/attendance`: sessions and records | `[x]` |
 | 9 | `/people/results`: coursework and annual exam | `[x]` |
 | 10 | `/finance/fees`: fee types and fee structures | `[x]` |
-| 11 | `/finance/invoices`: invoices and line items | `[?]` |
+| 11 | `/finance/invoices`: invoices and line items | `[x]` |
 | 12 | `/finance/payments` | `[ ]` |
 | 13 | `/system/users-and-roles` | `[ ]` |
 | T1 | Authentication and role enforcement | `[ ]` |
 | T2 | Dashboard aggregates beyond per-resource counts | `[ ]` |
-| T3 | Invoice envelope decision | `[?]` |
+| T3 | Invoice envelope decision | `[x]` |
 | T4 | Reporting: transcripts, statements, PDFs | `[ ]` |
 | T5 | Restore, bulk and cursor paging | `[ ]` |
 | T6 | Grouped navigation shell: `/` launcher, per-group sidebars and dashboards | `[x]` |
@@ -136,6 +136,27 @@ not-enrolled `400` render in the root slot). Rows keep a bare `classCourseId`, l
 `classCourseLabels` map built from `listClassCourseOptions()`. The people dashboard counts both
 resources, so the group has no `ComingSoonPage` left. Commits `22c4a3f`, `dd087f8`, `c3a6feb`.
 
+### Phase 11 — `/finance/invoices`
+
+Invoices with their line items on `/finance/invoices`, the first module whose rows have no `fields`
+wrapper and the first editable nested collection. No backend change: `/api/invoices` already filters
+`schoolId`/`studentId`/`termId`/`status`, sorts `invoiceNumber`/`totalAmount`/`amountPaid`/`balance`/
+`status`, and derives the number, the totals and the status in `InvoiceService` + `InvoiceTotals`
+(`recalculatesInvoicesWhenPaymentsChangeOrMove()`, `excludesPendingPaymentsAndProtectsPaidInvoiceCurrency()`
+and `serializesConcurrentCompletedPayments()` cover the rules). Decision D3 keeps `InvoiceResponse` as
+the one documented exception, so `api/invoices.ts` declares the flat `Invoice` type by hand (no
+`fields`, no `getInvoice`, and `GET /{id}/items` is left unmodelled because every row carries its
+items) while `api/invoice-status.ts` holds `INVOICE_STATUSES` beside `currency.ts`. Frontend:
+`features/invoices/` adds a `createdAt,desc` default sort (the `INV-` suffix is a random slice, not a
+sequence), four facets
+(school / student / term / status) over the columns the toolbar needs, and a details dialog that
+renders the lines through the new `children` slot on `RecordDetailsDialog`. The form is the
+`useFieldArray` reference: rows of `feeTypeId` + `amount` with add/remove, a live `formatMoney()` total
+the server recomputes, `items[i].field` server errors rewritten to react-hook-form paths, and the
+total-below-payments / locked-currency `400`s plus the unknown-student/term/fee-type `404`s in the
+root slot. The finance dashboard counts invoices, drills into all three routes and keeps only payments
+as a planned card. Commits `ca6b07f`, `a3f0a47`, `5a4c232`.
+
 ### T6 — grouped navigation shell
 
 The app moved from flat module URLs to four groups: `/` is a sidebar-free launcher
@@ -155,14 +176,6 @@ Each phase replaces one `ComingSoonPage` served by
 add-frontend-module playbook end to end, and registers the URL in `navByGroup[<group>]`
 (`components/layout/data/sidebar-data.ts`) so the sidebar, the command palette and the group
 dashboard agree.
-
-### Phase 11 — `/finance/invoices`
-
-- **Endpoints** — `/api/invoices` (filter `schoolId`, `studentId`, `termId`, `status`; sort `invoiceNumber`, `totalAmount`, `amountPaid`, `balance`, `status`) and `GET /api/invoices/{id}/items`.
-- **Depends on** — phases 7, 3 and 10. Blocked by decision D3.
-- **Backend** — none; totals, status and `INV-XXXXXXXX` numbers are derived in `InvoiceService`.
-- **Frontend** — the only module without `fields`: `InvoiceResponse` is flat, so `api/invoices.ts` needs its own type and the columns read top-level keys. Line items are the first nested, editable collection.
-- **Unblocks** — 12.
 
 ### Phase 12 — `/finance/payments`
 
@@ -193,7 +206,8 @@ calls, plus a cross-group summary. Only meaningful after phases 7, 8 and 11.
 
 ### T3 — Invoice envelope decision
 
-`/api/invoices` is the single documented exception to the `ResourceResponse` envelope. Either accept it and model `InvoiceResponse` explicitly in phase 11, or add an items projection to the envelope. Decide before phase 11, because changing it afterwards reworks the api module and every invoice column.
+Closed in phase 11: `InvoiceResponse` stays the single documented exception to the envelope and
+`frontend/src/api/invoices.ts` models it explicitly (decision D3 under [Decided](#decided)).
 
 ### T4 — Reporting
 
@@ -215,8 +229,7 @@ Add each one in the phase that first needs it, and document it in the owning spe
 
 | Piece | Why it is needed | First needed by |
 | --- | --- | --- |
-| Nested collection editing | Invoice line items are the first non-flat save payload | 11 |
-| More `getX` detail fetches | `getClassCourse` landed for the attendance roster (phase 8); the remaining `getX` calls are still unused, so knip keeps reporting `getStudent` as an unused export | 11 |
+| More `getX` detail fetches | `getClassCourse` landed for the attendance roster (phase 8); the remaining `getX` calls are still unused, so knip keeps reporting `getStudent` as an unused export. Phase 11 needed none: an invoice row already carries its items | 12 |
 
 ## Known backend filter gaps
 
@@ -225,9 +238,7 @@ needs. Add a row here when a screen must filter on something the API cannot expr
 
 ## Open decisions
 
-| # | Decision | Options | Blocks |
-| --- | --- | --- | --- |
-| D3 | Invoice envelope | keep `InvoiceResponse` and model it explicitly, or add an items projection to the envelope | 11 |
+None today (2026-12-08): D3 was the last one open, and it is recorded under [Decided](#decided).
 
 ### Decided
 
@@ -235,6 +246,7 @@ needs. Add a row here when a screen must filter on something the API cannot expr
 | --- | --- | --- | --- |
 | D1 | Two-resource module layout | One route per resource plus a shared `ModuleTabs` strip, so each resource keeps its own `page`/`size`/`sort`. Documented in `specs/30` §Two-resource modules. | phase 3 (`5137d11`) |
 | D2 | Backend filter gaps | Close each gap in the phase that needs it: add the param to `QueryParameters` + `BaseCrudController.list(...)`, apply it in the controller's `Filter`, add a matrix row and a workflow test. | phase 3 (`academicYearId`, `5137d11`); 4 and 6 follow the same recipe; 7 added `classAcademicYearId` to `student-enrollments` |
+| D3 | Invoice envelope | Keep `InvoiceResponse` as the single documented exception and model it explicitly (`api/invoices.ts` declares the flat `Invoice` type); no items projection is added to the envelope, and `GET /api/invoices/{id}/items` stays unmodelled because every row already carries its items. | phase 11 (`ca6b07f`) |
 | D4 | Module URLs | Option A: group-prefixed URLs (`/academics`, `/people`, `/finance`, `/system`), flat module URLs dropped, no redirects. | T6 (`5e6844e`) |
 | D5 | Dashboard numbers | Frontend-only `countResource` over the existing list endpoints (`page=0&size=1` → `totalElements`, 60 s stale time); a real aggregate endpoint stays in T2. | T6 (`5e6844e`) |
 | D6 | Group map | Four groups — Academics, People, Finance and **System** (users and roles, `/system/settings/*`, help center); `/settings/*` disappears. | T6 (`5e6844e`) |

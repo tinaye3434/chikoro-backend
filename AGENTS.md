@@ -77,10 +77,12 @@ Last verified: 2026-12-08
   `/academics/academic-years` (+ `/academics/academic-years/terms`), `/academics/classes`
   (+ `/academics/classes/class-years`), `/people/students`, `/people/lecturers`,
   `/people/enrollments`, `/people/attendance` (+ `/people/attendance/records`),
-  `/people/results` (+ `/people/results/annual-exams`) and `/finance/fees`
-  (+ `/finance/fees/structures`); settings live at
+  `/people/results` (+ `/people/results/annual-exams`), `/finance/fees`
+  (+ `/finance/fees/structures`) and `/finance/invoices`; settings live at
   `/system/settings/*`. `/people/students` stays the richer
-  reference (faceted filter, option lists), `/academics/schools` the plain one. Every URL and group is
+  reference (faceted filter, option lists), `/academics/schools` the plain one, and
+  `/finance/invoices` the reference for a flat-response row with a nested line-item editor
+  (`useFieldArray`, `RecordDetailsDialog`'s `children` slot). Every URL and group is
   registered once in `components/layout/data/sidebar-data.ts`.
   A two-resource entry uses sibling routes plus `components/crud/module-tabs.tsx` (see the
   *Two-resource modules* section of `specs/30`). Every other sidebar entry renders `ComingSoonPage`

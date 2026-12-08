@@ -16,6 +16,11 @@ reference tables stay in `10-api-contract.md` and `11-resource-fields.md`.
 | Enum values | `enums/*.java` (+ MariaDB `ENUM(...)` column) | option arrays / `z.enum([...])` in the feature |
 | Error contract | `ApiExceptionHandler` | `normalizeApiError` consumers (`toast`, form `fieldErrors`, form root error) |
 
+`/api/invoices` is the single exception to the field catalog: `InvoiceResponse` has no `fields`, so
+`api/invoices.ts` declares `Invoice` by hand and its columns read top-level keys (decision D3 in
+`ROADMAP.md`). A nested collection in a payload (`items`) is a form edited with `useFieldArray` — see
+`specs/30` §Nested collections.
+
 ## A. Add a field to an existing resource
 
 1. `src/main/resources/db/migration/V2__….sql` — only if it is a new column (see `21`).
