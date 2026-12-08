@@ -636,7 +636,10 @@ five npm gates for the frontend, both green before you push. New to the codebase
 - The frontend began from the **shadcn-admin** template (MIT, © 2024 Sat Naing); its licence text is
   kept verbatim in [`frontend/LICENSE`](frontend/LICENSE). Components under
   `frontend/src/components/ui/` are generated shadcn/ui code — do not hand-edit them. The template's
-  own `CHANGELOG.md` was removed so it cannot be mistaken for this project's history.
+  own `CHANGELOG.md` was removed so it cannot be mistaken for this project's history, and its
+  `frontend/.github/` community files were rewritten for this repo (contributing guide, PR and issue
+  templates) or dropped (its `FUNDING.yml` sponsor links and its Discussions link). Only the CI
+  workflow is still the template's shape; it now runs this repo's five gates.
 - Backend and frontend source written for this project: **no licence has been declared yet.** Add a
   `LICENSE` file at the repository root before distributing or open-sourcing it.
 

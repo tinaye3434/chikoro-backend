@@ -1,101 +1,45 @@
-# Contributing to Shadcn-Admin
+# Contributing
 
-Thank you for considering contributing to **shadcn-admin**! Every contribution is valuable, whether it's reporting bugs, suggesting improvements, adding features, or refining README.
+This repo has two halves: a Spring Boot API at the root (`/api/**`, port 8080) and this React SPA.
+The written contract is `../../specs/`; orientation is `../../AGENTS.md` for the repo and
+`AGENTS.md` for this folder.
 
-## Table of Contents
-
-1. [Getting Started](#getting-started)
-2. [How to Contribute](#how-to-contribute)
-3. [Code Standards](#code-standards)
-4. [Pull Request Guidelines](#pull-request-guidelines)
-5. [Reporting Issues](#reporting-issues)
-6. [Community Guidelines](#community-guidelines)
-
----
-
-## Getting Started
-
-1. **Fork** the repository.
-2. **Clone** your fork:
-
-   ```bash
-   git clone https://github.com/your-username/shadcn-admin.git
-   ```
-
-3. **Install dependencies:**
-
-   ```bash
-   pnpm install
-   ```
-
-4. **Run the project locally:**
-
-   ```bash
-   pnpm dev
-   ```
-
-5. Create a new branch for your contribution:
-
-   ```bash
-   git checkout -b feature/your-feature
-   ```
-
----
-
-## How to Contribute
-
-- **Feature Requests:** Open an issue or start a discussion to discuss the feature before implementation.
-- **Bug Fixes:** Provide clear reproduction steps in your issue.
-- **Documentation:** Improvements to the documentation (README) are always appreciated.
-
-> **Note:** Pull Requests adding new features without a prior issue or discussion will **not be accepted**.
-
----
-
-## Code Standards
-
-- Follow the existing **ESLint** and **Prettier** configurations.
-- Ensure your code is **type-safe** with **TypeScript**.
-- Maintain consistency with the existing code structure.
-
-> **Tips!** Before submitting your changes, run the following commands:
+## Setup
 
 ```bash
-pnpm lint && pnpm format && pnpm knip && pnpm build
+npm install
+npm run test:browser:install   # first run only - Chromium for Vitest browser mode
+npm run dev                    # http://localhost:5173, proxies /api to the backend
 ```
 
----
+The backend needs a local MariaDB database: `mvn -B spring-boot:run` from the repo root. There is no
+devtools, so restart it after a backend change.
 
-## Pull Request Guidelines
+## Before you open a pull request
 
-- **Follow the [PR Template](./PULL_REQUEST_TEMPLATE.md):**
-  - Description
-  - Types of changes
-  - Checklist
-  - Further comments
-  - Related Issue
-- Ensure your changes pass **CI checks**.
-- Keep PRs **focused** and **concise**.
-- Reference related issues in your PR description.
+```bash
+npm run lint
+npm run format:check
+npm run test
+npm run build     # vite build + tsc -b
+npm run knip      # unused files / exports / dependencies
+```
 
----
+All five must pass - they are the gates in `../../specs/40-testing-and-quality.md` and the ones CI
+(`.github/workflows/ci.yml`) runs. Add `mvn -B test` at the repo root if the API changed.
 
-## Reporting Issues
+## House rules
 
-- Clearly describe the issue.
-- Provide reproduction steps if applicable.
-- Include screenshots or code examples if relevant.
+- A behaviour change updates the matching file in `../../specs/` in the same commit, and gets a line
+  in `../../CHANGELOG.md` under `[Unreleased]`.
+- Table and search state lives in the URL, not in `useState`. Build pages from
+  `src/components/crud/` and `src/components/data-table/`; the step-by-step recipe is
+  `../../specs/playbooks/add-frontend-module.md`.
+- Never hand-edit `src/routeTree.gen.ts` or `src/components/ui/**`.
+- Never leave an export, file or dependency that nothing imports - `npm run knip` fails on it.
+- Navigation is registered once, in `src/components/layout/data/sidebar-data.ts`; do not restate a
+  module list or a group URL in a component.
 
----
+## Pull requests
 
-## Community Guidelines
-
-- Be respectful and constructive.
-- Follow the [Code of Conduct](./CODE_OF_CONDUCT.md).
-- Stay on topic in discussions.
-
----
-
-Thank you for helping make **shadcn-admin** better! 🚀
-
-If you have any questions, feel free to reach out via [Discussions](https://github.com/satnaing/shadcn-admin/discussions).
+Fill in `.github/PULL_REQUEST_TEMPLATE.md` and keep one PR to one concern.

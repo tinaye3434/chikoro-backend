@@ -32,6 +32,8 @@ Every backend change must:
 
 Test files live next to the code as `*.test.ts(x)` and run in real Chromium
 (`@vitest/browser-playwright`); first run may need `npm run test:browser:install`.
+`.github/workflows/ci.yml` runs the same five gates on Node 22, so a gate that is red locally is a
+red build.
 Coverage is collected only from what the tests import and excludes `components/ui`, `assets`,
 `tanstack-table.d.ts`, `routeTree.gen.ts`, `test-utils` and `routes/**`. Existing examples:
 `src/api/client.test.ts` (error normalisation), `src/hooks/use-table-url-state.test.ts`,
