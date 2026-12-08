@@ -37,7 +37,7 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
 | `src/components/layout/` | Shells (`launcher-layout` without a sidebar, `group-layout` with one), `app-sidebar` + `group-switcher`, `header`, `main`, and the nav registry `data/sidebar-data.ts` | The registry is the single navigation truth — see [The nav registry](#the-nav-registry) |
-| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/lecturers` and `/people/enrollments` |
+| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/lecturers`, `/people/enrollments` and `/people/attendance` (+ records) |
 | `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module |
 | `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-dialog-state`, `use-mobile` | URL-state helpers live here |
 | `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `dates.ts` (`LocalDate` ⇄ `yyyy-MM-dd`, no timezone drift), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
@@ -105,7 +105,7 @@ own group prefix; never restate a module list in a component.
 
 ### Two-resource modules
 
-Four sidebar entries are backed by two endpoints each. The convention (decision D1 in `ROADMAP.md`)
+Five sidebar entries are backed by two endpoints each. The convention (decision D1 in `ROADMAP.md`)
 is **one route per resource plus a shared tab strip** — not tabs inside a single route, because each
 resource needs its own `page`/`size`/`sort` and therefore its own `validateSearch`.
 
@@ -120,6 +120,11 @@ resource needs its own `page`/`size`/`sort` and therefore its own `validateSearc
   `Card`, and keeps its own feature folder, `search.ts`, `schema.ts`, `columns.tsx` and `api/*.ts`.
 - Do **not** share search state across the two routes: a filter that belongs to one resource
   (`academicYearId`) is not part of the other resource's URL.
+- `/people/attendance` is the first **master-to-detail** pair: sessions on
+  `/people/attendance` and per-student marks on `/people/attendance/records`. A record keeps a bare
+  `attendanceSessionId`, so the records table labels it from `listAttendanceSessionOptions()` mapped
+  into a `sessionLabels` `Map` (id → `classCourse · term · date`); the session roster dialog derives
+  the class from `session.classCourseId` before listing the enrolled students.
 
 ### URL as state (mandatory)
 

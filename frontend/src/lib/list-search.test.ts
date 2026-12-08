@@ -3,6 +3,7 @@ import {
   normalizeSort,
   parseEnum,
   parseOptionalEnum,
+  parseOptionalBoolean,
   parsePage,
   parsePageSize,
   parsePositiveInt,
@@ -74,6 +75,20 @@ describe('parseOptionalEnum', () => {
       parseOptionalEnum(undefined, ['asc', 'desc'] as const)
     ).toBeUndefined()
     expect(parseOptionalEnum(1, ['asc', 'desc'] as const)).toBeUndefined()
+  })
+})
+
+describe('parseOptionalBoolean', () => {
+  it('accepts the strings true and false', () => {
+    expect(parseOptionalBoolean('true')).toBe(true)
+    expect(parseOptionalBoolean('false')).toBe(false)
+  })
+
+  it('returns undefined for anything the API would reject', () => {
+    expect(parseOptionalBoolean(undefined)).toBeUndefined()
+    expect(parseOptionalBoolean('')).toBeUndefined()
+    expect(parseOptionalBoolean('maybe')).toBeUndefined()
+    expect(parseOptionalBoolean(1)).toBeUndefined()
   })
 })
 

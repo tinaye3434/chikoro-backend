@@ -22,6 +22,14 @@ export const queryKeys = {
   courseOptions: ['courses', 'options'] as const,
   classYearOptions: ['class-academic-years', 'options'] as const,
   classCourses: (params?: unknown) => ['class-courses', params] as const,
+  classCourse: (id: number) => ['class-courses', id] as const,
+  classCourseOptions: ['class-courses', 'options'] as const,
   studentEnrollments: (params?: unknown) =>
     ['student-enrollments', params] as const,
+  termOptions: ['terms', 'options'] as const,
+  attendanceSessions: (params?: unknown) =>
+    ['attendance-sessions', params] as const,
+  attendanceSessionOptions: ['attendance-sessions', 'options'] as const,
+  attendanceRecords: (params?: unknown) =>
+    ['attendance-records', params] as const,
 }

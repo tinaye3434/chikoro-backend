@@ -464,6 +464,154 @@ class BackendWorkflowTests {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void filtersAttendanceSessionsByTermAndClassCourse() throws Exception {
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Session Filter School", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse role = roles.create(new RoleRequest("ROLE_SESSION"));
+        ResourceResponse lecturerUser =
+                users.create(new UserRequest("session_lecturer", "password1", role.id()));
+        ResourceResponse programme =
+                programmes.create(new ProgrammeRequest("SEF", "Programme SEF", 3));
+        ResourceResponse year = years.create(new AcademicYearRequest(
+                "2026-SEF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
+                "Class SEF", school.id(), programme.id(), year.id(), year.id()));
+        ResourceResponse classYear = classYears.create(
+                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+        ResourceResponse lecturer = lecturers.create(new LecturerRequest(
+                "Ada", "Byron", 'F', "ada.session@example.com", null,
+                lecturerUser.id(), school.id()));
+        ResourceResponse firstCourse = courses.create(new CourseRequest("SEF1", "Course SEF 1"));
+        ResourceResponse secondCourse = courses.create(new CourseRequest("SEF2", "Course SEF 2"));
+        ResourceResponse firstOffering = classCourses.create(
+                new ClassCourseRequest(classYear.id(), firstCourse.id(), lecturer.id()));
+        ResourceResponse secondOffering = classCourses.create(
+                new ClassCourseRequest(classYear.id(), secondCourse.id(), lecturer.id()));
+        ResourceResponse firstTerm = terms.create(new TermRequest(
+                "Term 1", 1, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 4, 30), year.id()));
+        ResourceResponse secondTerm = terms.create(new TermRequest(
+                "Term 2", 2, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 8, 31), year.id()));
+        ResourceResponse firstSession = sessions.create(new AttendanceSessionRequest(
+                firstOffering.id(), firstTerm.id(), LocalDate.of(2026, 2, 1)));
+        ResourceResponse secondSession = sessions.create(new AttendanceSessionRequest(
+                secondOffering.id(), firstTerm.id(), LocalDate.of(2026, 2, 2)));
+        ResourceResponse thirdSession = sessions.create(new AttendanceSessionRequest(
+                firstOffering.id(), secondTerm.id(), LocalDate.of(2026, 6, 1)));
+
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
+        mvc.perform(get("/api/attendance-sessions")
+                        .param("termId", firstTerm.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/attendance-sessions")
+                        .param("termId", firstTerm.id().toString())
+                        .param("classCourseId", firstOffering.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(firstSession.id()));
+        mvc.perform(get("/api/attendance-sessions")
+                        .param("classCourseId", secondOffering.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(secondSession.id()));
+        mvc.perform(get("/api/attendance-sessions")
+                        .param("schoolId", school.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3));
+        mvc.perform(get("/api/attendance-sessions")
+                        .param("classCourseId", firstOffering.id().toString())
+                        .param("sort", "sessionDate,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(thirdSession.id()))
+                .andExpect(jsonPath("$.content[1].id").value(firstSession.id()));
+        mvc.perform(get("/api/attendance-sessions").param("sort", "term.name,asc"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void filtersAttendanceRecordsBySessionAndStatus() throws Exception {
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Record Filter School", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse role = roles.create(new RoleRequest("ROLE_RECORD"));
+        ResourceResponse firstUser =
+                users.create(new UserRequest("record_present", "password1", role.id()));
+        ResourceResponse secondUser =
+                users.create(new UserRequest("record_absent", "password1", role.id()));
+        ResourceResponse lecturerUser =
+                users.create(new UserRequest("record_lecturer", "password1", role.id()));
+        ResourceResponse presentStudent = students.create(new StudentRequest(
+                "Present", "Pupil", "present.record@example.com", null, null,
+                school.id(), firstUser.id()));
+        ResourceResponse absentStudent = students.create(new StudentRequest(
+                "Absent", "Pupil", "absent.record@example.com", null, null,
+                school.id(), secondUser.id()));
+        ResourceResponse programme =
+                programmes.create(new ProgrammeRequest("REC", "Programme REC", 3));
+        ResourceResponse year = years.create(new AcademicYearRequest(
+                "2026-REC", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
+                "Class REC", school.id(), programme.id(), year.id(), year.id()));
+        ResourceResponse classYear = classYears.create(
+                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+        ResourceResponse lecturer = lecturers.create(new LecturerRequest(
+                "Alan", "Kay", 'M', "alan.record@example.com", null,
+                lecturerUser.id(), school.id()));
+        ResourceResponse course = courses.create(new CourseRequest("REC1", "Course REC 1"));
+        ResourceResponse offering = classCourses.create(
+                new ClassCourseRequest(classYear.id(), course.id(), lecturer.id()));
+        ResourceResponse term = terms.create(new TermRequest(
+                "Term 1", 1, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 4, 30), year.id()));
+        ResourceResponse session = sessions.create(new AttendanceSessionRequest(
+                offering.id(), term.id(), LocalDate.of(2026, 2, 1)));
+        enrollments.create(new StudentEnrollmentRequest(
+                presentStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null));
+        enrollments.create(new StudentEnrollmentRequest(
+                absentStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null));
+        ResourceResponse presentRecord = attendance.create(new AttendanceRecordRequest(
+                session.id(), presentStudent.id(), true));
+        ResourceResponse absentRecord = attendance.create(new AttendanceRecordRequest(
+                session.id(), absentStudent.id(), false));
+
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
+        mvc.perform(get("/api/attendance-records")
+                        .param("attendanceSessionId", session.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/attendance-records")
+                        .param("attendanceSessionId", session.id().toString())
+                        .param("status", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(presentRecord.id()))
+                .andExpect(jsonPath("$.content[0].fields.present").value(true))
+                .andExpect(jsonPath("$.content[0].fields.attendanceSessionId")
+                        .value(session.id()));
+        mvc.perform(get("/api/attendance-records")
+                        .param("attendanceSessionId", session.id().toString())
+                        .param("status", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(absentRecord.id()))
+                .andExpect(jsonPath("$.content[0].fields.present").value(false));
+        mvc.perform(get("/api/attendance-records")
+                        .param("schoolId", school.id().toString())
+                        .param("studentId", presentStudent.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(presentRecord.id()));
+        mvc.perform(get("/api/attendance-records")
+                        .param("attendanceSessionId", session.id().toString())
+                        .param("sort", "status,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/attendance-records").param("status", "maybe"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Status must be true or false"));
+        mvc.perform(get("/api/attendance-records").param("sort", "student.firstName,asc"))
+                .andExpect(status().isBadRequest());
+    }
+
     private void assertCrudRoute(String route) {
         assertMapping(route, RequestMethod.GET);
         assertMapping(route, RequestMethod.POST);

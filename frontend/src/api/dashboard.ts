@@ -16,6 +16,8 @@ export type CountableResource =
   | 'students'
   | 'student-enrollments'
   | 'lecturers'
+  | 'attendance-sessions'
+  | 'attendance-records'
   | 'fee-types'
   | 'fee-structures'
   | 'users'

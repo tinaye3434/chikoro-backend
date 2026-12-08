@@ -36,7 +36,7 @@ Last updated: 2026-12-08
 | 5 | `/lecturers` | `[x]` |
 | 6 | `/courses` second half: class-course offerings | `[x]` |
 | 7 | `/people/enrollments` | `[x]` |
-| 8 | `/people/attendance`: sessions and records | `[ ]` |
+| 8 | `/people/attendance`: sessions and records | `[x]` |
 | 9 | `/people/results`: coursework and annual exam | `[ ]` |
 | 10 | `/finance/fees`: fee types and fee structures | `[ ]` |
 | 11 | `/finance/invoices`: invoices and line items | `[?]` |
@@ -87,6 +87,23 @@ Offerings on `/courses/offerings`. Backend: `classAcademicYearId`, `courseId` an
 
 Student enrolments on `/people/enrollments`. Backend: `classAcademicYearId` joins the filter signature and `StudentEnrollmentController` applies it beside `schoolId`/`studentId`/`status`, covered by `filtersStudentEnrollmentsByClassYear()` (the D2 recipe). Frontend: `api/student-enrollments.ts`, `parseOptionalEnum` in `lib/list-search.ts` (an unset `status` facet must stay unset, not fall back), `listStudentOptions()` with a composite `number · name` label (retires the first row of *Reusable pieces still unbuilt*), and `features/enrollments/` with student / class-year / status facets and `ENROLLED`/`COMPLETED`/`WITHDRAWN` badges. The `student` and `classAcademicYear` columns are unsortable because the API sorts columns, not joins; the form sends today's date and `ENROLLED` by default and renders the out-of-year `400` and duplicate `409` as root errors. The people dashboard counts enrolments and drops that planned card.
 
+### Phase 8 — `/people/attendance`
+
+Sessions and their per-student records on sibling routes `/people/attendance` and
+`/people/attendance/records`, the first master-to-detail pair. No backend change: the
+session-inside-term rule, the `schoolId`/`termId`/`classCourseId` and
+`schoolId`/`studentId`/`attendanceSessionId`/`status` filters and the `sessionDate`/`status` sorts already
+existed — `attendanceSessionLifecycle()` in the workflow suite now covers them end to end (16 backend
+tests). Frontend: `api/attendance-sessions.ts` / `api/attendance-records.ts`, `parseOptionalBoolean` in
+`lib/list-search.ts` (+ tests) so an unset `?status=` stays unset, `listTermOptions` /
+`listClassCourseOptions` / `listAttendanceSessionOptions` in `api/lookups.ts`, and the
+`features/attendance-sessions/` + `features/attendance-records/` folders. Session rows expose a
+**roster** dialog that resolves the class from the session's `classCourseId`, lists the `ENROLLED`
+students of that class-year and saves each mark as its own record (bulk marking stays out of scope); the
+records table labels the bare `attendanceSessionId` through `sessionLabels`. Column ids equal the backend
+sort keys, so the `classCourse`, `term` and `student` joins are unsortable. Ticks phase 8 and leaves
+`/people/results` as the last People `ComingSoonPage`.
+
 ### T6 — grouped navigation shell
 
 The app moved from flat module URLs to four groups: `/` is a sidebar-free launcher
@@ -106,14 +123,6 @@ Each phase replaces one `ComingSoonPage` served by
 add-frontend-module playbook end to end, and registers the URL in `navByGroup[<group>]`
 (`components/layout/data/sidebar-data.ts`) so the sidebar, the command palette and the group
 dashboard agree.
-
-### Phase 8 — `/people/attendance`
-
-- **Endpoints** — `/api/attendance-sessions` (filter `schoolId`, `termId`, `classCourseId`; sort `sessionDate`) and `/api/attendance-records` (filter `schoolId`, `studentId`, `sessionId`, `present`; sort `status`).
-- **Depends on** — phases 3 and 6.
-- **Backend** — none; the session-inside-term rule already exists.
-- **Frontend** — the first master-to-detail roster: pick a session, then mark each enrolled student and save per record (bulk is out of scope). It needs a date input.
-- **Unblocks** — nothing; it is the deepest leaf of the teaching tree.
 
 ### Phase 9 — `/people/results`
 

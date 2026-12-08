@@ -67,7 +67,7 @@ Last verified: 2026-12-08
 
 ## Current status (2026-12-08)
 
-- Backend: 21 resources exposed, all CRUD + filters; 14 tests green (`mvn -B test`), including the
+- Backend: 21 resources exposed, all CRUD + filters; 16 tests green (`mvn -B test`), including the
   `ApiExceptionHandler` catch-all that keeps the error envelope for every failure.
 - Frontend: `/` is the group launcher (`LauncherLayout`, no sidebar); every page lives under one of
   four group prefixes — `/academics/*`, `/people/*`, `/finance/*`, `/system/*` — and each group owns a
@@ -75,8 +75,9 @@ Last verified: 2026-12-08
   serves `ComingSoonPage` **inside** that shell. Implemented modules: `/academics/schools`,
   `/academics/programmes`, `/academics/courses` (+ `/academics/courses/offerings`),
   `/academics/academic-years` (+ `/academics/academic-years/terms`), `/academics/classes`
-  (+ `/academics/classes/class-years`), `/people/students`, `/people/lecturers` and
-  `/people/enrollments`; settings live at `/system/settings/*`. `/people/students` stays the richer
+  (+ `/academics/classes/class-years`), `/people/students`, `/people/lecturers`,
+  `/people/enrollments` and `/people/attendance` (+ `/people/attendance/records`); settings live at
+  `/system/settings/*`. `/people/students` stays the richer
   reference (faceted filter, option lists), `/academics/schools` the plain one. Every URL and group is
   registered once in `components/layout/data/sidebar-data.ts`.
   A two-resource entry uses sibling routes plus `components/crud/module-tabs.tsx` (see the

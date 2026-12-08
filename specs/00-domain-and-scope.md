@@ -88,7 +88,7 @@ no feature folder for it yet.
 | People | `/people/students` | `/api/students` | **implemented** (`features/students/`) |
 | People | `/people/lecturers` | `/api/lecturers` | **implemented** (`features/lecturers/`) |
 | People | `/people/enrollments` | `/api/student-enrollments` | **implemented** (`features/enrollments/`) |
-| People | `/people/attendance` | `/api/attendance-sessions`, `/api/attendance-records` | `ComingSoonPage` |
+| People | `/people/attendance` | `/api/attendance-sessions`, `/api/attendance-records` | **implemented** (`features/attendance-sessions/`, `features/attendance-records/`) |
 | People | `/people/results` | `/api/coursework-results`, `/api/annual-exam-results` | `ComingSoonPage` |
 | Finance | `/finance` | counts over `/api/fee-types`, `/api/fee-structures` | dashboard, `features/dashboard/groups/finance.tsx` |
 | Finance | `/finance/fees` | `/api/fee-types`, `/api/fee-structures` | `ComingSoonPage` |

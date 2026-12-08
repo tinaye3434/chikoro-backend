@@ -55,6 +55,18 @@ export function parseOptionalEnum<T extends string>(
 }
 
 /**
+ * Optional boolean filter (`?status=true`, meaning "present" on
+ * `/api/attendance-records`). Only `true`/`false` survive: the backend answers
+ * anything else with `400 "Status must be true or false"` instead of ignoring
+ * it, so a bad value has to become "unset" here rather than reaching the API.
+ */
+export function parseOptionalBoolean(raw: unknown): boolean | undefined {
+  if (raw === true || raw === 'true') return true
+  if (raw === false || raw === 'false') return false
+  return undefined
+}
+
+/**
  * The frontend half of the backend allow-list: only `field,asc|desc` with a
  * field the controller exposes survives, otherwise the resource default wins.
  * `field` may be dotted (`course.name`) — the backend allow-lists those keys

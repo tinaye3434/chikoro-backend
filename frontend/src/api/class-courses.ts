@@ -41,6 +41,16 @@ export async function listClassCourses(params: ClassCourseListParams) {
   return response.data
 }
 
+/**
+ * One offering by id. The attendance roster needs the offering's
+ * `classAcademicYear.id` to list the enrolled students of the class a session
+ * belongs to; the list response only carries the class name.
+ */
+export async function getClassCourse(id: number) {
+  const response = await apiClient.get<ClassCourse>(`/class-courses/${id}`)
+  return response.data
+}
+
 export async function createClassCourse(input: ClassCourseInput) {
   const response = await apiClient.post<ClassCourse>('/class-courses', input)
   return response.data

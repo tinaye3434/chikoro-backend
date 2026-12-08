@@ -1,3 +1,4 @@
+import { formatIsoDate } from '@/lib/dates'
 import { apiClient } from './client'
 import type { Reference, ResourceResponse, SpringPage } from './types'
 
@@ -96,6 +97,11 @@ export function listStudentOptions(): Promise<Reference[]> {
  * label is only the class name, so the option adds the academic year and the
  * study year.
  */
+/**
+ * Class-academic-year options, sorted by study year. The backend `Reference`
+ * label is only the class name, so the option adds the academic year and the
+ * study year.
+ */
 export function listClassYearOptions(): Promise<Reference[]> {
   return listOptions('/class-academic-years', {
     sort: 'studyYear,asc',
@@ -103,6 +109,51 @@ export function listClassYearOptions(): Promise<Reference[]> {
       const schoolClass = fields.schoolClass as Reference
       const academicYear = fields.academicYear as Reference
       return `${schoolClass.label} · ${academicYear.label} (study year ${fields.studyYear})`
+    },
+  })
+}
+
+/**
+ * Term options, newest first; the backend `Reference` label is only the term
+ * name, so the option adds the academic year it belongs to.
+ */
+export function listTermOptions(): Promise<Reference[]> {
+  return listOptions('/terms', {
+    sort: 'startDate,desc',
+    label: (fields) => {
+      const academicYear = fields.academicYear as Reference
+      return `${academicYear.label} · ${fields.name}`
+    },
+  })
+}
+
+/**
+ * Class-course options sorted by course name. The `classAcademicYear` reference
+ * only carries the class name, so the option adds the course it is taught for.
+ */
+export function listClassCourseOptions(): Promise<Reference[]> {
+  return listOptions('/class-courses', {
+    sort: 'course.name,asc',
+    label: (fields) => {
+      const course = fields.course as Reference
+      const classAcademicYear = fields.classAcademicYear as Reference
+      return `${course.label} · ${classAcademicYear.label}`
+    },
+  })
+}
+
+/**
+ * Attendance-session options, newest first; label is `date · course · term`.
+ * Shared by the record form and the records facet, because a record cannot
+ * name its session — it only stores `attendanceSessionId`.
+ */
+export function listAttendanceSessionOptions(): Promise<Reference[]> {
+  return listOptions('/attendance-sessions', {
+    sort: 'sessionDate,desc',
+    label: (fields) => {
+      const classCourse = fields.classCourse as Reference
+      const term = fields.term as Reference
+      return `${formatIsoDate(String(fields.sessionDate))} · ${classCourse.label} · ${term.label}`
     },
   })
 }
