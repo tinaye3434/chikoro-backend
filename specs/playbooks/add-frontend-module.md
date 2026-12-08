@@ -63,7 +63,10 @@ thing: (id: number) => ['things', id] as const,
 
 Static option-list keys stay under the resource prefix (`schoolOptions: ['schools', 'options']`) so a
 save invalidates the list and the option lists together. If the resource also needs an option loader
-in `api/lookups.ts`, name it `listThingOptions` — `listThings` is the pageable list endpoint.
+in `api/lookups.ts`, name it `listThingOptions` — `listThings` is the pageable list endpoint. A loader
+only one module needs lives in that resource's own api module instead (`listInvoiceOptions()` in
+`api/invoices.ts`) and still takes a key under its prefix (`invoiceOptions: ['invoices', 'options']`),
+because the module that writes the parent relies on that prefix for its `alsoInvalidate`.
 
 ## 3. Zod schema — `frontend/src/features/things/schema.ts`
 
@@ -159,6 +162,42 @@ keys before `form.setError` and render the array-level `items` message yourself.
 total if the server derives one, but never send it. Reference: `features/invoices/`
 (`../30-frontend-architecture.md` §Nested collections).
 
+### Bare parent ids
+
+A row whose parent is stored as a **bare id** (`PaymentFields.invoiceId`) names nothing on its own —
+`features/payments/` is the reference:
+
+- Load the labels from the parent's api module (`listInvoiceOptions()` in `api/invoices.ts`), not from
+  a component: `page=0&size=100`, key under the parent prefix (`queryKeys.invoiceOptions`).
+- Build a `Record<number, string>` once with `useMemo` and hand it to the column factory
+  (`paymentColumns({ invoiceLabels })`); the cells fall back to `Invoice #<id>` for an id outside that
+  window.
+- The form picker writes the number: `value={String(field.value)}` /
+  `onValueChange={(value) => field.onChange(Number(value))}`, and takes a `defaultInvoiceId` prop so a
+  drill-down opens with the parent already chosen.
+- A faceted filter on that id is keyed on a **column id**, and its values are `String(id)`. Because
+  `DataTableFacetedFilter` resolves the chip by looking the value up in `options`, unshift a synthetic
+  `{ label: 'Invoice #N', value: String(id) }` when the URL's id is not in the option list — otherwise
+  the filter applies invisibly.
+
+### Writes that recalculate another resource
+
+When the service rewrites a *different* row (`PaymentService` recalculates the invoice), the other
+list is stale until its cache is invalidated: pass `alsoInvalidate: [['invoices']]` to
+`useSaveMutation` and `useDeleteMutation` (decision D7). The prefix must match the parent's keys —
+which is why `invoiceOptions` lives under `['invoices']`. Never call `queryClient.invalidateQueries`
+in a component; see `../30-frontend-architecture.md` §Data fetching.
+
+### Drill-down from another module
+
+- Source row action: `<Link to='/finance/payments' search={invoicePaymentsSearch(invoice.id)}>`,
+  importing the helper from the target's `search.ts`. A typed `Link` has to name **every** required
+  param, so the helper returns the whole target search (its defaults plus the id) — and its test proves
+  the target's `parseThingSearch` reproduces it, so the two contracts cannot drift.
+- Target: the param is an ordinary filter (`parsePositiveInt` in `search.ts`), so a deep link, a manual
+  edit and a click all land in the same state and Back drops the filter.
+- If the target's list is meant to open on that parent, wire the id into the form's default (above).
+
 ## 8. Route — `frontend/src/routes/_authenticated/<group>/<module>/index.tsx`
 
 ```tsx
@@ -212,4 +251,5 @@ come back upper-cased) and confirm the row shows the normalised value.
 ## 10. Specs
 
 Update `../00-domain-and-scope.md` (status matrix) — and `../31-frontend-backend-sync.md` only if
-you had to add a new invariant.
+you had to add a new invariant, or if the module rows into another one (that file's §G lists the four
+steps: `search.ts` helper, typed `Link`, option loader for a bare id, `alsoInvalidate`).

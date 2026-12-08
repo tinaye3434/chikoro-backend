@@ -15,6 +15,7 @@ reference tables stay in `10-api-contract.md` and `11-resource-fields.md`.
 | Request payload | `dto/*Request.java` | `XInput` in `src/api/<resource>.ts` + zod schema in `features/<module>/schema.ts` |
 | Enum values | `enums/*.java` (+ MariaDB `ENUM(...)` column) | option arrays / `z.enum([...])` in the feature |
 | Error contract | `ApiExceptionHandler` | `normalizeApiError` consumers (`toast`, form `fieldErrors`, form root error) |
+| Cross-resource write | `<Parent>Service` recalculates the parent row (`PaymentService` → invoice totals/status) | `alsoInvalidate: [['<parent>']]` on the mutation, and the bare id named through `list<Parent>Options()` |
 
 `/api/invoices` is the single exception to the field catalog: `InvoiceResponse` has no `fields`, so
 `api/invoices.ts` declares `Invoice` by hand and its columns read top-level keys (decision D3 in
@@ -86,9 +87,28 @@ The twelve filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
 Backend: `playbooks/add-backend-resource.md`. Frontend: `playbooks/add-frontend-module.md`.
 Both, in that order, then `specs/00-domain-and-scope.md` status matrix + `11-resource-fields.md`.
 
+## G. Cross-link two resources
+
+When one screen rows into another (`/finance/invoices` → `/finance/payments`):
+
+1. `features/<target>/search.ts` — export a helper that returns the **whole** target search (the
+   module's defaults plus the id), e.g. `invoicePaymentsSearch(invoiceId)`. A typed `Link` must name
+   every required param, so the defaults cannot live in the source. Unit-test that the helper survives
+   the target's own parser.
+2. The source row's action renders `<Link to='/<group>/<target>' search={helper(id)}>` — never a
+   hand-built URL string.
+3. If the row carries a **bare id**, name it through an option loader in the *parent's* api module
+   (`listInvoiceOptions()` in `api/invoices.ts`), whose key sits under the parent prefix so the target
+   write refreshes it.
+4. If the target's write changes what the source lists, pass `alsoInvalidate: [['<parent>']]` to
+   `useSaveMutation`/`useDeleteMutation` — no `invalidateQueries` in a component.
+5. Specs: `30` §Drill-down links between modules; a `CHANGELOG.md` line.
+
 ## Never do this
 
 - Call `axios`/`fetch` outside `src/api/` (or inline a URL in a component).
 - Re-declare response types in a component; import them from `src/api/<resource>.ts`.
 - Add a `useQuery` without a key in `src/api/query-keys.ts`.
 - Keep table state in `useState` and duplicate it in the URL.
+- Hand-build a cross-module URL string, or call `invalidateQueries` in a component for a write that
+  recalculates another resource — use the target's `search.ts` helper and `alsoInvalidate` (§G).

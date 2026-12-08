@@ -201,6 +201,29 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   decided and T3 closed, the `/finance/invoices` row in `specs/00`, the invoice exception in `specs/10`,
   the nested-collection convention and module/test lists in `specs/30`, the D3 note in `specs/31`, the
   test lists in `specs/40`, the `README.md` §2/§12 rows and the `AGENTS.md` status. (`5a4c232`)
+- Frontend: `api/payments.ts` and `api/payment-status.ts` - the `PaymentResponse` envelope typed out
+  (`invoiceId` is a **bare id**, and `school`/`currency` are copied from the invoice, so neither is ever
+  sent), `PAYMENT_STATUSES`, and the params the controller really filters on (`schoolId`, `invoiceId`,
+  `status`). `api/invoices.ts` gained `InvoiceOption` + `listInvoiceOptions()` (`page=0&size=100`, key
+  under `['invoices']`), because a payment row names its invoice and nothing else does. (`cd64c9d`)
+- Frontend: `/finance/payments` - a URL-owned table over the payment envelope (invoice, receipt, amount,
+  status, currency) with school/invoice/status facets, a `createdAt,desc` default sort (the `RCT-` suffix
+  is a random slice, not a sequence) and `PENDING`/`Completed`/`Failed` badges. The invoice facet
+  synthesises a `{ label: 'Invoice #N' }` option when `?invoiceId=` falls outside the 100-row window (the
+  chip is resolved by lookup in `options`), and the form's picker holds the bare id, so a drilled-in
+  invoice arrives pre-selected; the exceeds-the-invoice-total `400`, duplicate-receipt `409` and
+  unknown-invoice `404` land in the form's root slot. (`e2e49f6`)
+- Frontend: the invoice table grew a `Receipt` row action that deep-links into
+  `/finance/payments?invoiceId=…` through `invoicePaymentsSearch()` in `features/payments/search.ts` - a
+  typed `Link` must name every required param, so the helper returns the whole `PaymentSearch` and its
+  test proves the drill-down URL round-trips through `parsePaymentSearch`. (`8b38d01`)
+- Frontend: the Finance dashboard counts payments, so all four Finance KPI cards drill into real routes
+  and the group's last `planned-card` section is gone. (`601173a`)
+- Docs: phase 12 of `ROADMAP.md` closed (and moved to the completed phases), decision D7 recorded, the
+  `/finance/payments` row in `specs/00`, the *Drill-down links between modules* convention and the
+  `alsoInvalidate` rule in `specs/30`, the cross-resource invariant and checklist item in `specs/31`, the
+  payment tests in `specs/40`, the bare-parent-id / recalculation / drill-down recipes in the
+  add-frontend-module playbook, the `README.md` §2/§12 rows and the `AGENTS.md` status. (`601173a`)
 
 ### Changed
 
@@ -234,6 +257,10 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 - Frontend: option loaders renamed `listSchools`/`listUsers` -> `listSchoolOptions`/`listUserOptions`
   (keys `queryKeys.schoolOptions`/`queryKeys.userOptions`) so a resource module can own
   `listSchools(params)` as the playbook describes. (`0c1b220`)
+- Frontend: `useSaveMutation`/`useDeleteMutation` accept `alsoInvalidate` - extra key prefixes to
+  invalidate after a write - so a module whose save recalculates another row refreshes it without a
+  hand-written `invalidateQueries`; both payment mutations pass `[['invoices']]`, and `payments` plus
+  `invoiceOptions` joined `api/query-keys.ts`. Decision D7. (`cd64c9d`)
 
 ### Removed
 

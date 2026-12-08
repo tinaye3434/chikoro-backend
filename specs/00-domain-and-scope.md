@@ -90,10 +90,10 @@ no feature folder for it yet.
 | People | `/people/enrollments` | `/api/student-enrollments` | **implemented** (`features/enrollments/`) |
 | People | `/people/attendance` | `/api/attendance-sessions`, `/api/attendance-records` | **implemented** (`features/attendance-sessions/`, `features/attendance-records/`) |
 | People | `/people/results` | `/api/coursework-results`, `/api/annual-exam-results` | **implemented** (`features/coursework-results/`, `features/annual-exam-results/`) |
-| Finance | `/finance` | counts over `/api/fee-types`, `/api/fee-structures`, `/api/invoices` | dashboard, `features/dashboard/groups/finance.tsx` |
+| Finance | `/finance` | counts over `/api/fee-types`, `/api/fee-structures`, `/api/invoices`, `/api/payments` | dashboard, `features/dashboard/groups/finance.tsx` |
 | Finance | `/finance/fees` | `/api/fee-types`, `/api/fee-structures` | **implemented** (`features/fee-types/`, `features/fee-structures/`) |
 | Finance | `/finance/invoices` | `/api/invoices` (+ `/{id}/items`) | **implemented** (`features/invoices/`) — flat `InvoiceResponse`, nested line-item editor |
-| Finance | `/finance/payments` | `/api/payments` | `ComingSoonPage` |
+| Finance | `/finance/payments` | `/api/payments` | **implemented** (`features/payments/`) — bare `invoiceId`, `listInvoiceOptions()` labels, invoice → payments drill-down |
 | System | `/system` | counts over `/api/users`, `/api/roles` | dashboard, `features/dashboard/groups/system.tsx` |
 | System | `/system/users-and-roles` | `/api/users`, `/api/roles` | `ComingSoonPage` |
 | System | `/system/settings/*` | — | template pages (`features/settings/`) |

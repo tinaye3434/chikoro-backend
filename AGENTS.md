@@ -78,14 +78,18 @@ Last verified: 2026-12-08
   (+ `/academics/classes/class-years`), `/people/students`, `/people/lecturers`,
   `/people/enrollments`, `/people/attendance` (+ `/people/attendance/records`),
   `/people/results` (+ `/people/results/annual-exams`), `/finance/fees`
-  (+ `/finance/fees/structures`) and `/finance/invoices`; settings live at
+  (+ `/finance/fees/structures`), `/finance/invoices` and `/finance/payments`; settings live at
   `/system/settings/*`. `/people/students` stays the richer
-  reference (faceted filter, option lists), `/academics/schools` the plain one, and
+  reference (faceted filter, option lists), `/academics/schools` the plain one,
   `/finance/invoices` the reference for a flat-response row with a nested line-item editor
-  (`useFieldArray`, `RecordDetailsDialog`'s `children` slot). Every URL and group is
+  (`useFieldArray`, `RecordDetailsDialog`'s `children` slot) and `/finance/payments` the reference for a
+  **bare parent id** (`listInvoiceOptions()`, a synthesised facet chip) plus a write that recalculates
+  another resource (`alsoInvalidate: [['invoices']]`, decision D7) and a cross-module drill-down
+  (`invoicePaymentsSearch()`). Every URL and group is
   registered once in `components/layout/data/sidebar-data.ts`.
   A two-resource entry uses sibling routes plus `components/crud/module-tabs.tsx` (see the
-  *Two-resource modules* section of `specs/30`). Every other sidebar entry renders `ComingSoonPage`
-  through `frontend/src/routes/_authenticated/$module.tsx`.
+  *Two-resource modules* section of `specs/30`). Finance has no placeholder left;
+  `/system/users-and-roles` is the only sidebar entry that still renders `ComingSoonPage`
+  through `frontend/src/routes/_authenticated/system/$module.tsx`.
 - Known log noise on boot (harmless): Flyway "MariaDB 12.x is newer than verified 11.x" and
   `Unknown system variable 'WSREP_ON'`.

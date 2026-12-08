@@ -39,9 +39,12 @@ Coverage is collected only from what the tests import and excludes `components/u
 implemented module (`students`, `schools`, `programmes`, `courses`, `academic-years`, `terms`,
 `classes`, `class-academic-years`, `lecturers`, `class-courses`, `enrollments`, `attendance-sessions`,
 `attendance-records`, `coursework-results`, `annual-exam-results`, `fee-types`, `fee-structures`,
-`invoices`), `src/lib/*.test.ts` (`list-search`, `dates`, `money`), `src/features/results/schema.test.ts` (the
-shared mark fields, status labels and `formatMark`) and `src/features/invoices/schema.test.ts` (the
-line-item schema, the non-empty `items` rule, the status labels and `invoiceTotal()`),
+`invoices`, `payments`), `src/lib/*.test.ts` (`list-search`, `dates`, `money`), `src/features/results/schema.test.ts` (the
+shared mark fields, status labels and `formatMark`), `src/features/invoices/schema.test.ts` (the
+line-item schema, the non-empty `items` rule, the status labels and `invoiceTotal()`) and
+`src/features/payments/schema.test.ts` (the payment schema, the blank-receipt rule and
+`PAYMENT_STATUS_LABELS`; `payments/search.test.ts` also proves the drill-down helper
+`invoicePaymentsSearch()` round-trips through `parsePaymentSearch`),
 `src/components/*.test.tsx`, and
 `src/components/layout/data/sidebar-data.test.ts` (nav registry: unique ids and URLs, every URL
 inside its group prefix).

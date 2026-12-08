@@ -40,7 +40,7 @@ Last updated: 2026-12-08
 | 9 | `/people/results`: coursework and annual exam | `[x]` |
 | 10 | `/finance/fees`: fee types and fee structures | `[x]` |
 | 11 | `/finance/invoices`: invoices and line items | `[x]` |
-| 12 | `/finance/payments` | `[ ]` |
+| 12 | `/finance/payments` | `[x]` |
 | 13 | `/system/users-and-roles` | `[ ]` |
 | T1 | Authentication and role enforcement | `[ ]` |
 | T2 | Dashboard aggregates beyond per-resource counts | `[ ]` |
@@ -157,6 +157,29 @@ total-below-payments / locked-currency `400`s plus the unknown-student/term/fee-
 root slot. The finance dashboard counts invoices, drills into all three routes and keeps only payments
 as a planned card. Commits `ca6b07f`, `a3f0a47`, `5a4c232`.
 
+### Phase 12 — `/finance/payments`
+
+Payments on `/finance/payments` plus the invoice → payments drill-down: the first module that names its
+parent row through an option loader, and the first write that recalculates another resource. No backend
+change: `/api/payments` already filters `schoolId`/`invoiceId`/`status`, sorts
+`receiptNumber`/`amount`/`status`, generates `RCT-XXXXXXXX` when the receipt is blank, and recalculates
+the parent invoice under a row lock (`recalculatesInvoicesWhenPaymentsChangeOrMove()`,
+`excludesPendingPaymentsAndProtectsPaidInvoiceCurrency()` and
+`serializesConcurrentCompletedPayments()` cover the rules). `PaymentResponse` carries `invoiceId` as a
+**bare id**, so `api/payments.ts` models the envelope while `api/invoices.ts` gained `InvoiceOption` +
+`listInvoiceOptions()` — keyed under `['invoices']` on purpose, so a payment save refreshes the labels.
+`features/payments/` holds the search contract (`invoicePaymentsSearch(invoiceId)` builds a whole
+`PaymentSearch`, because the typed `Link` must name every required param), the schema with
+`PAYMENT_STATUS_LABELS`, the table (invoice, receipt, amount, status, currency) with
+school/invoice/status facets — the invoice chip synthesises a `{ label: 'Invoice #N' }` option when
+`?invoiceId=` falls outside the 100-row option window — and the form whose picker holds the bare id and
+whose exceeds-the-invoice-total `400`, duplicate-receipt `409` and unknown-invoice `404` land in the
+root slot. `useSaveMutation`/`useDeleteMutation` gained `alsoInvalidate`, wired as `[['invoices']]` on
+both payment mutations so `amountPaid`/`balance`/`status` update on `/finance/invoices` with no reload.
+The invoice table grew a `Receipt` row action that deep-links into the filtered list, the payment form
+opens on that invoice already selected, and the finance dashboard counts payments and dropped its last
+`planned-card`. Commits `cd64c9d`, `e2e49f6`, `8b38d01`, `601173a`.
+
 ### T6 — grouped navigation shell
 
 The app moved from flat module URLs to four groups: `/` is a sidebar-free launcher
@@ -171,18 +194,11 @@ flat URLs are gone. Decision D6 records the group map. Commit `5e6844e`.
 
 ## Remaining screens
 
-Each phase replaces one `ComingSoonPage` served by
-`frontend/src/routes/_authenticated/<group>/$module.tsx` with a real route folder, following the
+One phase is left. It replaces the last `ComingSoonPage` — served by
+`frontend/src/routes/_authenticated/system/$module.tsx` — with a real route folder, following the
 add-frontend-module playbook end to end, and registers the URL in `navByGroup[<group>]`
 (`components/layout/data/sidebar-data.ts`) so the sidebar, the command palette and the group
 dashboard agree.
-
-### Phase 12 — `/finance/payments`
-
-- **Endpoints** — `/api/payments` (filter `schoolId`, `invoiceId`, `status`; sort `receiptNumber`, `amount`, `status`).
-- **Depends on** — phase 11.
-- **Backend** — none; the parent invoice is recalculated under a row lock and `RCT-XXXXXXXX` is generated when blank.
-- **Frontend** — an invoice picker, `PaymentStatus` badges, and the exceeds-the-invoice-total `400` surfaced as a form root error.
 
 ### Phase 13 — `/system/users-and-roles`
 
@@ -229,7 +245,7 @@ Add each one in the phase that first needs it, and document it in the owning spe
 
 | Piece | Why it is needed | First needed by |
 | --- | --- | --- |
-| More `getX` detail fetches | `getClassCourse` landed for the attendance roster (phase 8); the remaining `getX` calls are still unused, so knip keeps reporting `getStudent` as an unused export. Phase 11 needed none: an invoice row already carries its items | 12 |
+| More `getX` detail fetches | `getClassCourse` landed for the attendance roster (phase 8); the remaining `getX` calls are still unused, so knip keeps reporting `getStudent` as an unused export. Phases 11 and 12 needed none: an invoice row carries its items, and a payment names its invoice through an option loader (`listInvoiceOptions`), not a detail fetch | 13 |
 
 ## Known backend filter gaps
 
@@ -250,6 +266,7 @@ None today (2026-12-08): D3 was the last one open, and it is recorded under [Dec
 | D4 | Module URLs | Option A: group-prefixed URLs (`/academics`, `/people`, `/finance`, `/system`), flat module URLs dropped, no redirects. | T6 (`5e6844e`) |
 | D5 | Dashboard numbers | Frontend-only `countResource` over the existing list endpoints (`page=0&size=1` → `totalElements`, 60 s stale time); a real aggregate endpoint stays in T2. | T6 (`5e6844e`) |
 | D6 | Group map | Four groups — Academics, People, Finance and **System** (users and roles, `/system/settings/*`, help center); `/settings/*` disappears. | T6 (`5e6844e`) |
+| D7 | Cross-resource cache invalidation | A mutation takes `alsoInvalidate` key prefixes (`[['invoices']]` on both payment mutations) instead of a hand-written `invalidateQueries` in a component, so the recalculated parent row refreshes with the write. Documented in `specs/30` §Data fetching. | phase 12 (`cd64c9d`) |
 
 ## Per-phase exit criteria
 
