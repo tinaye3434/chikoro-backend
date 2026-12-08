@@ -112,8 +112,24 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 - Frontend: `src/components/layout/data/sidebar-data.test.ts` guards the registry (unique ids and
   URLs, every URL inside its group prefix, `moduleTitle` lookups) and the palette test now asserts
   the grouped groups and URLs. (`5e6844e`)
+- Frontend: `/people/enrollments` module on the shared table stack - URL-driven paging and
+  `enrollmentDate`/`status` sort over `/api/student-enrollments`, student / class-year / status
+  facets, `ENROLLED`/`COMPLETED`/`WITHDRAWN` badges, and CRUD through the CRUD shell with a zod form
+  that defaults to today + `ENROLLED` and renders the out-of-year `400` and the duplicate `409` as
+  form root errors. Options come from the new `listStudentOptions()` (`number · name`, composite
+  label) and the existing `listClassYearOptions()`; the People dashboard counts enrolments and drops
+  that `planned-card`. (`05e148c`)
+- Frontend: `lib/list-search.ts#parseOptionalEnum` (+ tests) - an optional enum facet (`?status=`)
+  stays unset instead of falling back to a default the backend does not have. (`05e148c`)
+- Backend: `classAcademicYearId` filter on `/api/student-enrollments` (D2 recipe), proven by
+  `filtersStudentEnrollmentsByClassYear()`; the suite is 12 tests. (`05e148c`)
 
 ### Changed
+
+- Docs: `/people/enrollments` matrix rows in `specs/00`, the `student-enrollments` filter row in
+  `specs/10` / `README.md` §8.4, the `api/` module list and `parseOptionalEnum` in `specs/30`, the
+  test-file lists in `specs/40`, `AGENTS.md` status, `README.md` §2/§12, and `ROADMAP.md` (phase 7
+  ticked, the student-loader row retired, D2 updated). (`05e148c`)
 
 - Frontend: module URLs moved under their group - `/schools` → `/academics/schools`,
   `/programmes` → `/academics/programmes`, `/courses` (+ `/courses/offerings`) →

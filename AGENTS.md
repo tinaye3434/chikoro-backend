@@ -3,7 +3,7 @@
 Orientation for AI agents (and humans) working in this repo. Read this file first, then the
 `specs/` files it points to. `specs/` holds the contract; this file is only the map.
 
-Last verified: 2026-12-07
+Last verified: 2026-12-08
 
 ## What is in this repo
 
@@ -65,19 +65,19 @@ Last verified: 2026-12-07
 9. Every behaviour change gets a `CHANGELOG.md` line under `[Unreleased]` (grouped, short SHA at
    the end). Never rewrite a dated section.
 
-## Current status (2026-12-07)
+## Current status (2026-12-08)
 
-- Backend: 21 resources exposed, all CRUD + filters; 11 integration tests green (`mvn -B test`).
+- Backend: 21 resources exposed, all CRUD + filters; 12 integration tests green (`mvn -B test`).
 - Frontend: `/` is the group launcher (`LauncherLayout`, no sidebar); every page lives under one of
   four group prefixes — `/academics/*`, `/people/*`, `/finance/*`, `/system/*` — and each group owns a
   `GroupLayout` sidebar, a dashboard (`features/dashboard/groups/`) and a `$module` catch-all that
   serves `ComingSoonPage` **inside** that shell. Implemented modules: `/academics/schools`,
   `/academics/programmes`, `/academics/courses` (+ `/academics/courses/offerings`),
   `/academics/academic-years` (+ `/academics/academic-years/terms`), `/academics/classes`
-  (+ `/academics/classes/class-years`), `/people/students` and `/people/lecturers`; settings live at
-  `/system/settings/*`. `/people/students` stays the richer reference (faceted filter, option lists),
-  `/academics/schools` the plain one. Every URL and group is registered once in
-  `components/layout/data/sidebar-data.ts`.
+  (+ `/academics/classes/class-years`), `/people/students`, `/people/lecturers` and
+  `/people/enrollments`; settings live at `/system/settings/*`. `/people/students` stays the richer
+  reference (faceted filter, option lists), `/academics/schools` the plain one. Every URL and group is
+  registered once in `components/layout/data/sidebar-data.ts`.
   A two-resource entry uses sibling routes plus `components/crud/module-tabs.tsx` (see the
   *Two-resource modules* section of `specs/30`). Every other sidebar entry renders `ComingSoonPage`
   through `frontend/src/routes/_authenticated/$module.tsx`.

@@ -6,7 +6,7 @@ These files are the written contract for the backend and the frontend. They exis
 `../README.md` at the repository root is the human-facing entry point (what the system does, how to
 run it, the API in one page). These files stay the contract for anyone **changing** it.
 
-Last verified: 2026-12-07
+Last verified: 2026-12-08
 
 ## The one rule: one fact, one home
 

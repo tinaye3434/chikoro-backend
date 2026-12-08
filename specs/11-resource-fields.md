@@ -1,6 +1,6 @@
 # 11 — Resource fields and request payloads
 
-Last verified: 2026-12-07
+Last verified: 2026-12-08
 
 Source of truth: `src/main/java/com/schoolmanagementsystem/dto/EntityMapper.java` (responses) and
 `src/main/java/com/schoolmanagementsystem/dto/*Request.java` (requests). If you add/remove a key

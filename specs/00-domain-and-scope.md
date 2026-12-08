@@ -1,6 +1,6 @@
 # 00 — Domain, scope and status
 
-Last verified: 2026-12-07
+Last verified: 2026-12-08
 
 ## Scope
 
@@ -84,10 +84,10 @@ no feature folder for it yet.
 | Academics | `/academics/courses` | `/api/courses`, `/api/class-courses` | **implemented** (`features/courses/`, `features/class-courses/`) |
 | Academics | `/academics/academic-years` | `/api/academic-years`, `/api/terms` | **implemented** (`features/academic-years/`, `features/terms/`) |
 | Academics | `/academics/classes` | `/api/school-classes`, `/api/class-academic-years` | **implemented** (`features/classes/`, `features/class-academic-years/`) |
-| People | `/people` | counts over `/api/students`, `/api/lecturers` | dashboard, `features/dashboard/groups/people.tsx` |
+| People | `/people` | counts over `/api/students`, `/api/lecturers`, `/api/student-enrollments` | dashboard, `features/dashboard/groups/people.tsx` |
 | People | `/people/students` | `/api/students` | **implemented** (`features/students/`) |
 | People | `/people/lecturers` | `/api/lecturers` | **implemented** (`features/lecturers/`) |
-| People | `/people/enrollments` | `/api/student-enrollments` | `ComingSoonPage` |
+| People | `/people/enrollments` | `/api/student-enrollments` | **implemented** (`features/enrollments/`) |
 | People | `/people/attendance` | `/api/attendance-sessions`, `/api/attendance-records` | `ComingSoonPage` |
 | People | `/people/results` | `/api/coursework-results`, `/api/annual-exam-results` | `ComingSoonPage` |
 | Finance | `/finance` | counts over `/api/fee-types`, `/api/fee-structures` | dashboard, `features/dashboard/groups/finance.tsx` |

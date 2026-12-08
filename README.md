@@ -9,7 +9,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6)
 ![Database](https://img.shields.io/badge/Database-MariaDB-003545)
 ![Schema](https://img.shields.io/badge/Schema-Flyway-CC0200)
-![Tests](https://img.shields.io/badge/backend%20tests-8%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/backend%20tests-12%20passing-brightgreen)
 
 ## Contents
 
@@ -75,7 +75,7 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | --- | --- | --- |
 | Students with student number, contact details, school and optional login | `/api/students` | **✔** |
 | Lecturers with contact details, gender, school and optional login | `/api/lecturers` | **✔** |
-| Enrolments of students into class-academic-years, with `ENROLLED`/`COMPLETED`/`WITHDRAWN` | `/api/student-enrollments` | soon |
+| Enrolments of students into class-academic-years, with `ENROLLED`/`COMPLETED`/`WITHDRAWN` | `/api/student-enrollments` | **✔** |
 | Users (write-only BCrypt password) and roles | `/api/users`, `/api/roles` | soon |
 
 ### Teaching and assessment
@@ -399,7 +399,7 @@ Sortable fields always include `id`, `createdAt` and `updatedAt` in addition to 
 | `/api/class-academic-years` | `schoolId`, `schoolClassId`, `academicYearId` | `studyYear` |
 | `/api/lecturers` | `schoolId` | `firstName`, `lastName`, `email` |
 | `/api/students` | `schoolId`, `studentId` | `firstName`, `surname`, `email`, `studentNumber` |
-| `/api/student-enrollments` | `schoolId`, `studentId`, `status` | `enrollmentDate`, `status` |
+| `/api/student-enrollments` | `schoolId`, `studentId`, `classAcademicYearId`, `status` | `enrollmentDate`, `status` |
 | `/api/class-courses` | `schoolId`, `classCourseId`, `classAcademicYearId`, `courseId`, `lecturerId` | `course.name`, `lecturer.lastName`, `classAcademicYear.studyYear` |
 | `/api/attendance-sessions` | `schoolId`, `termId`, `classCourseId` | `sessionDate` |
 | `/api/attendance-records` | `schoolId`, `studentId`, `attendanceSessionId`, `status` (`true`/`false`) | `status` |
@@ -564,7 +564,7 @@ in. Before calling a change finished, grep your diff for the four drift points �
 | Area | Today | Intended |
 | --- | --- | --- |
 | Authentication | No auth: every endpoint is open and `User`/`Role` are inert data | Login, tokens, enforced roles (admin / lecturer / student-guardian) |
-| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years) and `/people/*` (`/people/students`, `/people/lecturers`) are real screens behind their group sidebars | One screen per sidebar entry, replacing each group's `ComingSoonPage` catch-all |
+| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years) and `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`) are real screens behind their group sidebars | One screen per sidebar entry, replacing each group's `ComingSoonPage` catch-all |
 | Dashboard | `/` is a group launcher; each group dashboard counts real rows through `countResource` and marks the unbuilt modules as planned | Aggregates for enrolments, attendance and outstanding balances (`ROADMAP` T2) |
 | Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope | Accept the special case, or add an items projection to the envelope |
 | Restore / bulk / cursor paging | Not implemented | Restore soft-deleted rows, bulk import, cursor pagination |

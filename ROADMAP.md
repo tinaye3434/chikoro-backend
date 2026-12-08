@@ -6,7 +6,7 @@ Sequence and progress for the remaining build. This file owns **order and status
 - what landed when → [`CHANGELOG.md`](CHANGELOG.md)
 - how to build a phase → [`specs/playbooks/add-frontend-module.md`](specs/playbooks/add-frontend-module.md) and [`specs/playbooks/add-backend-resource.md`](specs/playbooks/add-backend-resource.md)
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 ## How to use this file
 
@@ -35,7 +35,7 @@ Last updated: 2026-12-07
 | 4 | `/classes`: classes and class-academic-years | `[x]` |
 | 5 | `/lecturers` | `[x]` |
 | 6 | `/courses` second half: class-course offerings | `[x]` |
-| 7 | `/people/enrollments` | `[ ]` |
+| 7 | `/people/enrollments` | `[x]` |
 | 8 | `/people/attendance`: sessions and records | `[ ]` |
 | 9 | `/people/results`: coursework and annual exam | `[ ]` |
 | 10 | `/finance/fees`: fee types and fee structures | `[ ]` |
@@ -83,6 +83,10 @@ A plain module (no backend change): `/api/lecturers` with `firstName`/`lastName`
 
 Offerings on `/courses/offerings`. Backend: `classAcademicYearId`, `courseId` and `lecturerId` join the shared signature, `ClassCourseController` applies them plus `schoolId`/`classCourseId`, and `sortableFields()` allow-lists three **dotted** keys (`course.name`, `lecturer.lastName`, `classAcademicYear.studyYear`) — proven end-to-end by `filtersAndSortsClassCoursesByYearCourseAndLecturer()`, which retired the JPA-risk item. Frontend: `SORT_PATTERN` accepts dotted keys, `api/lookups.ts` gained a composite `label` callback plus the course/lecturer/class-year loaders, and `features/class-courses/` sits on `/courses/offerings` behind the same `ModuleTabs` strip as `/courses`. Commit `d785610`.
 
+### Phase 7 — `/people/enrollments`
+
+Student enrolments on `/people/enrollments`. Backend: `classAcademicYearId` joins the filter signature and `StudentEnrollmentController` applies it beside `schoolId`/`studentId`/`status`, covered by `filtersStudentEnrollmentsByClassYear()` (the D2 recipe). Frontend: `api/student-enrollments.ts`, `parseOptionalEnum` in `lib/list-search.ts` (an unset `status` facet must stay unset, not fall back), `listStudentOptions()` with a composite `number · name` label (retires the first row of *Reusable pieces still unbuilt*), and `features/enrollments/` with student / class-year / status facets and `ENROLLED`/`COMPLETED`/`WITHDRAWN` badges. The `student` and `classAcademicYear` columns are unsortable because the API sorts columns, not joins; the form sends today's date and `ENROLLED` by default and renders the out-of-year `400` and duplicate `409` as root errors. The people dashboard counts enrolments and drops that planned card.
+
 ### T6 — grouped navigation shell
 
 The app moved from flat module URLs to four groups: `/` is a sidebar-free launcher
@@ -102,14 +106,6 @@ Each phase replaces one `ComingSoonPage` served by
 add-frontend-module playbook end to end, and registers the URL in `navByGroup[<group>]`
 (`components/layout/data/sidebar-data.ts`) so the sidebar, the command palette and the group
 dashboard agree.
-
-### Phase 7 — `/people/enrollments`
-
-- **Endpoints** — `/api/student-enrollments` (filter `schoolId`, `studentId`, `status`; sort `enrollmentDate`, `status`).
-- **Depends on** — phase 4 for class-academic-year options, plus a student option loader, which does not exist yet.
-- **Backend** — none; the filters are sufficient.
-- **Frontend** — extends `api/lookups.ts` so an option label can be composite; `status` renders as badges.
-- **Unblocks** — 11, because an invoice needs an enrolled student.
 
 ### Phase 8 — `/people/attendance`
 
@@ -192,13 +188,12 @@ Add each one in the phase that first needs it, and document it in the owning spe
 
 | Piece | Why it is needed | First needed by |
 | --- | --- | --- |
-| Student option loader (`firstName` + `surname` through the composite `label` in `api/lookups.ts`) | Phase 7 filters enrolments by student; the mechanism now exists, the loader does not | 7, then 9, 11, 12 |
 | Nested collection editing | Invoice line items are the first non-flat save payload | 11 |
 | A real `getX` detail fetch | Unused everywhere today; knip reports `getStudent` as an unused export | 8 or 11 |
 
 ## Known backend filter gaps
 
-None today (verified against the controllers on 2026-12-07): every endpoint has the filters its screen
+None today (verified against the controllers on 2026-12-08): every endpoint has the filters its screen
 needs. Add a row here when a screen must filter on something the API cannot express.
 
 ## Open decisions
@@ -212,7 +207,7 @@ needs. Add a row here when a screen must filter on something the API cannot expr
 | # | Decision | Choice | Landed |
 | --- | --- | --- | --- |
 | D1 | Two-resource module layout | One route per resource plus a shared `ModuleTabs` strip, so each resource keeps its own `page`/`size`/`sort`. Documented in `specs/30` §Two-resource modules. | phase 3 (`5137d11`) |
-| D2 | Backend filter gaps | Close each gap in the phase that needs it: add the param to `QueryParameters` + `BaseCrudController.list(...)`, apply it in the controller's `Filter`, add a matrix row and a workflow test. | phase 3 (`academicYearId`, `5137d11`); 4 and 6 follow the same recipe |
+| D2 | Backend filter gaps | Close each gap in the phase that needs it: add the param to `QueryParameters` + `BaseCrudController.list(...)`, apply it in the controller's `Filter`, add a matrix row and a workflow test. | phase 3 (`academicYearId`, `5137d11`); 4 and 6 follow the same recipe; 7 added `classAcademicYearId` to `student-enrollments` |
 | D4 | Module URLs | Option A: group-prefixed URLs (`/academics`, `/people`, `/finance`, `/system`), flat module URLs dropped, no redirects. | T6 (`5e6844e`) |
 | D5 | Dashboard numbers | Frontend-only `countResource` over the existing list endpoints (`page=0&size=1` → `totalElements`, 60 s stale time); a real aggregate endpoint stays in T2. | T6 (`5e6844e`) |
 | D6 | Group map | Four groups — Academics, People, Finance and **System** (users and roles, `/system/settings/*`, help center); `/settings/*` disappears. | T6 (`5e6844e`) |

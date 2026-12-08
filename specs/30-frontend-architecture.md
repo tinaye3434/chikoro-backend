@@ -1,13 +1,13 @@
 # 30 — Frontend architecture
 
-Last verified: 2026-12-07
+Last verified: 2026-12-08
 
-`frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with four real
-feature modules (`features/students/`, `features/schools/`, `features/programmes/`,
-`features/courses/`), all on the shared table stack. `features/students/` is the richer reference
-(faceted filter + option lists); `/schools`, `/programmes` and `/courses` are the plain references
-(no filters, no option lists). Assume the template parts are "vendor code you may delete but not
-restyle by hand".
+`frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with eleven real
+feature modules under `src/features/` — `schools`, `programmes`, `courses`, `class-courses`,
+`academic-years`, `terms`, `classes`, `class-academic-years`, `students`, `lecturers` and
+`enrollments` — all on the shared table stack. `features/students/` is the richer reference
+(faceted filter + option lists); `/academics/schools` is the plain one (no filters, no option
+lists). Assume the template parts are "vendor code you may delete but not restyle by hand".
 
 ## Stack
 
@@ -31,13 +31,13 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 | Folder | Purpose | Notes |
 | --- | --- | --- |
-| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`), shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths |
+| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`), shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths |
 | `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
 | `src/features/dashboard/` | `launcher.tsx` (`/`), `groups/<group>.tsx` (one dashboard per group), `use-counts.ts`, and the `kpi-card` / `count-bar-chart` / `planned-card` pieces | Counts come from `api/dashboard.ts#countResource`; a planned module renders `planned-card`, never demo data |
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
 | `src/components/layout/` | Shells (`launcher-layout` without a sidebar, `group-layout` with one), `app-sidebar` + `group-switcher`, `header`, `main`, and the nav registry `data/sidebar-data.ts` | The registry is the single navigation truth — see [The nav registry](#the-nav-registry) |
-| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students` and `/people/lecturers` |
+| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/lecturers` and `/people/enrollments` |
 | `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module |
 | `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-dialog-state`, `use-mobile` | URL-state helpers live here |
 | `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `dates.ts` (`LocalDate` ⇄ `yyyy-MM-dd`, no timezone drift), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
@@ -81,7 +81,7 @@ there are no flat module URLs and no redirects.
   the sidebar scoped to that group plus a `GroupSwitcher` footer (other groups + "All groups").
 - `routes/_authenticated/<group>/index.tsx` is the group dashboard
   (`features/dashboard/groups/<group>.tsx`), and `routes/_authenticated/<group>/$module.tsx` is the
-  group's catch-all: any unmapped single segment (`/people/enrollments`, `/finance/invoices`,
+  group's catch-all: any unmapped single segment (`/people/attendance`, `/finance/fees`,
   `/system/users-and-roles`) renders `ComingSoonPage` **inside that group's shell**. Adding a real
   module means creating `routes/_authenticated/<group>/<module>/index.tsx`, which then takes
   precedence — you do not edit the catch-all and you do not add a top-level route.
@@ -129,7 +129,7 @@ Table page/size/sort/filters are **URL search params**, not `useState`:
    `<MODULE>_SORT_FIELDS` (the controller's `sortableFields()` plus `id, createdAt, updatedAt`),
    `<MODULE>_DEFAULT_SORT` and `parseThingSearch`. The parser is assembled from
    `src/lib/list-search.ts` (`parsePage`, `parsePageSize`, `parsePositiveInt`, `parseEnum`,
-   `normalizeSort`) so every module clamps identically — and it is unit-tested.
+   `parseOptionalEnum`, `normalizeSort`) so every module clamps identically — and it is unit-tested.
 2. The route declares `validateSearch: parseThingSearch`; nothing else. No parsing logic in the
    route file (it is excluded from coverage).
 3. The page takes `search` + `onSearchChange` and wires three pieces:
@@ -251,7 +251,7 @@ browser provider `playwright`, coverage excludes `components/ui`, `assets`,
 `src/lib/list-search.test.ts`, `src/lib/dates.test.ts`, `src/hooks/use-table-url-state.test.ts`,
 `src/hooks/use-server-sort.test.ts`, and one `src/features/<module>/search.test.ts` per implemented
 module (`students`, `schools`, `programmes`, `courses`, `academic-years`, `terms`, `classes`,
-`class-academic-years`, `lecturers`, `class-courses`) — put new parsers there rather than in a route
+`class-academic-years`, `lecturers`, `class-courses`, `enrollments`) — put new parsers there rather than in a route
 file. `src/components/layout/data/sidebar-data.test.ts` guards the nav registry (unique ids and URLs,
 every URL inside its group prefix) and `src/context/search-provider.test.tsx` covers the palette over
 that registry.

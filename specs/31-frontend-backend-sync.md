@@ -1,6 +1,6 @@
 # 31 — Frontend ⇄ backend sync
 
-Last verified: 2026-12-07
+Last verified: 2026-12-08
 
 The two halves of this repo are only coupled through `/api`. Nothing is generated from the OpenAPI
 document, so every contract change is a manual, two-sided edit. This file is the checklist; the
@@ -54,8 +54,8 @@ The twelve filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
    `BaseCrudController`, which changes the signature for every resource (harmless: unused filters
    are ignored). Then update the params table in `10-api-contract.md`.
 3. Specs: the filter/sort matrix in `10-api-contract.md`.
-4. Frontend: add it to `features/<module>/search.ts` (`parsePositiveInt`/`parseEnum`) and to the API
-   params type, then wire a toolbar faceted filter or `Select` that writes it through
+4. Frontend: add it to `features/<module>/search.ts` (`parsePositiveInt`/`parseOptionalEnum`) and to
+   the API params type, then wire a toolbar faceted filter or `Select` that writes it through
    `onSearchChange`. **Reset `page` to 0 whenever a filter changes.**
 5. Add `SomeResourceListParams` coverage in `src/api/<resource>.test.ts` if you add one.
 

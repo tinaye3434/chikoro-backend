@@ -1,6 +1,6 @@
 # 10 — API contract
 
-Last verified: 2026-12-07
+Last verified: 2026-12-08
 
 Applies to every endpoint under `/api`. Backend source of truth:
 `src/main/java/com/schoolmanagementsystem/controller/BaseCrudController.java` and
@@ -101,7 +101,7 @@ base signature). Never rely on a filter the matrix does not list.
 | `class-academic-years` | `schoolId` (via class), `schoolClassId`, `academicYearId` | `studyYear` |
 | `lecturers` | `schoolId` | `firstName`, `lastName`, `email` |
 | `students` | `schoolId`, `studentId` (row id) | `firstName`, `surname`, `email`, `studentNumber` |
-| `student-enrollments` | `schoolId` (via student), `studentId`, `status` | `enrollmentDate`, `status` |
+| `student-enrollments` | `schoolId` (via student), `studentId`, `classAcademicYearId`, `status` | `enrollmentDate`, `status` |
 | `class-courses` | `schoolId` (via class), `classCourseId` (row id), `classAcademicYearId`, `courseId`, `lecturerId` | `course.name`, `lecturer.lastName`, `classAcademicYear.studyYear` |
 | `attendance-sessions` | `schoolId`, `termId`, `classCourseId` | `sessionDate` |
 | `attendance-records` | `schoolId`, `studentId`, `attendanceSessionId`, `status` (`true`/`false`) | `status` |
