@@ -23,6 +23,7 @@ export type CountableResource =
   | 'fee-types'
   | 'fee-structures'
   | 'invoices'
+  | 'payments'
   | 'users'
   | 'roles'
 

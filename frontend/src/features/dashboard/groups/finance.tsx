@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { Wallet } from 'lucide-react'
 import { listSchoolOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -9,7 +8,6 @@ import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { CountBarChart } from '../components/count-bar-chart'
 import { KpiCard } from '../components/kpi-card'
-import { PlannedCard } from '../components/planned-card'
 import {
   type CountRequest,
   useCountsByLabel,
@@ -24,6 +22,7 @@ const FINANCE_TOTALS: CountRequest[] = [
     to: '/finance/fees/structures',
   },
   { label: 'Invoices', resource: 'invoices', to: '/finance/invoices' },
+  { label: 'Payments', resource: 'payments', to: '/finance/payments' },
 ]
 
 /** At most this many bars, so the chart stays readable. */
@@ -56,8 +55,8 @@ export function FinanceDashboard() {
         <div className='mb-6 space-y-1'>
           <h1 className='text-2xl font-bold tracking-tight'>Finance</h1>
           <p className='text-muted-foreground'>
-            The billing catalogue as it stands today; invoices bill it, payments
-            are still to be built.
+            The billing catalogue as it stands today: fee types and structures
+            price it, invoices bill it, payments settle it.
           </p>
         </div>
 
@@ -83,19 +82,6 @@ export function FinanceDashboard() {
             isLoading={feeStructuresPerSchool.isLoading}
             isError={feeStructuresPerSchool.isError}
             emptyMessage='Add a school and a fee structure to see this chart.'
-          />
-        </div>
-
-        <h2 className='mb-3 text-sm font-semibold tracking-tight text-muted-foreground'>
-          Planned in this group
-        </h2>
-        <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-          <PlannedCard
-            title='Payments'
-            description='Record payments against invoices.'
-            icon={Wallet}
-            group='finance'
-            slug='payments'
           />
         </div>
       </Main>
