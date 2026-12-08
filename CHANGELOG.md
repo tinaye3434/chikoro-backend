@@ -265,6 +265,19 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   map and routing rules, `specs/31` (the `/api/auth/**` types outside the resource tables), `specs/40`
   (29 tests, the new test files and how the seed is tested), `README.md` §6.3-6.5/§7/§8.8,
   `AGENTS.md` commands, rule 11 and status, and `ROADMAP.md` T1. (`f3427ac`)
+- Frontend: `/system/users-and-roles` (+ `/system/users-and-roles/roles`) - the last `ComingSoonPage`
+  behind a sidebar entry. `api/users.ts` models the write-only password as optional (required on
+  create, blank on edit keeps the stored hash) and the reset is its own mutation over
+  `POST /api/users/{id}/password` behind `ResetPasswordDialog`, because it ends that account's
+  sessions; `api/roles.ts` + `listRoleOptions()` feed a `Select` limited to the four canonical
+  `RoleEnum` names, so `RoleService.canonicalName` cannot be tripped by a typo. Two sibling routes
+  behind `ModuleTabs`, `USER_SORT_FIELDS`/`ROLE_SORT_FIELDS` with their search tests, and a `role`
+  column read from the row's own `Reference` (no lookup needed to pre-select the edit form). (`358117d`)
+- Frontend: the system dashboard counts users and roles and both cards drill into their lists, like
+  every other group. (`358117d`)
+- Docs: `README.md` §1/§2/§12 (the stale "no login screen yet" status, the auth row and the `soon`
+  module row), `AGENTS.md` status, `specs/00` matrix row, `specs/30` catch-all note and the eight
+  two-resource entries, and `ROADMAP.md` phase 13 ticked with *Remaining screens* closed. (`358117d`)
 
 ### Security
 
@@ -351,6 +364,8 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 - Repo: the template's `frontend/.github/FUNDING.yml` (it sponsors the template's author) and
   `frontend/.github/ISSUE_TEMPLATE/config.yml` (a link to the template's Discussions) - neither
   describes this project. Its generic `stale.yml` triage workflow is kept. (`d123f64`)
+- Frontend: `features/dashboard/components/planned-card.tsx` and `KpiCard`'s `moduleLink` - no sidebar
+  entry is a placeholder any more, so nothing rendered them. (`358117d`)
 
 ### Fixed
 
