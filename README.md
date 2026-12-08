@@ -50,9 +50,10 @@ their own courses) and students or guardians (read-only invoices).
 > catalogue — schools, programmes, courses (+ offerings), academic years (+ terms), classes (+ class
 > years) — the people directory — students, lecturers, enrollments, attendance (+ records), results
 > (+ annual exams) — and the finance catalogue — fee types and fee structures. Every other module
-> renders a "coming soon" page inside its group. There is also **no authentication yet**: every
-> `/api/**` endpoint is open and the `User`/`Role` tables are data only. Treat this as a
-> trusted-network system until access control is built.
+> renders a "coming soon" page inside its group. The API is **session-cookie authenticated**: reads
+> need a signed-in user, writes (and `/api/users`, `/api/roles`) need the `ADMIN` role, and unsafe
+> methods carry the `X-XSRF-TOKEN` header ([§8.8](#88-authentication-and-csrf)). The SPA does not
+> have its login screen yet, so today you drive the API through `curl`/Swagger with a session cookie.
 
 ## 2. Features
 
@@ -102,10 +103,11 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | --- | --- |
 | One response envelope for every resource, paging + allow-listed sorting, shared filters | **done** |
 | Soft delete (`204`, rows kept with `active = false`) | **done** |
-| Consistent JSON errors (`400` / `404` / `409`) including bean-validation field maps | **done** |
+| Consistent JSON errors (`400` / `404` / `409` / `401` / `403`) including bean-validation field maps | **done** |
+| Session-cookie login (`/api/auth/login`, `/me`, `/logout`, `/csrf`), CSRF header, `ADMIN`-only writes | **done** |
 | OpenAPI docs (`/swagger-ui.html`, `/v3/api-docs`) | **done** |
-| H2-backed integration tests that replay the real migrations | **done** (8 tests) |
-| Authentication, roles enforcement, dashboard API, reports | **not built yet** — see [section 12](#12-roadmap-and-known-limitations) |
+| H2-backed integration tests that replay the real migrations | **done** (27 tests) |
+| Row-level scoping (lecturer → own classes, guardian → own invoices), per-role UI, dashboard API, reports | **not built yet** — see [section 12](#12-roadmap-and-known-limitations) |
 
 ## 3. Architecture
 
@@ -158,7 +160,8 @@ request.
 | Database | **MariaDB** via `mariadb-java-client` | `jdbc:mariadb://localhost:3306/school_management_system` |
 | Migrations | **Flyway** (`spring-boot-starter-flyway`, `flyway-mysql`) | `V1__initial_schema.sql` and successors |
 | Validation | `spring-boot-starter-validation` | Bean validation → `400` field maps |
-| Passwords | `spring-security-crypto` | BCrypt; no Spring Security filter chain yet |
+| Passwords | `spring-security-crypto` | BCrypt; write-only in requests, never in a response |
+| Security | `spring-boot-starter-security` | Session cookie + CSRF double-submit (`security/`); one filter chain, no `formLogin` |
 | API docs | `springdoc-openapi-starter-webmvc-ui` 3.0.2 | `/swagger-ui.html`, `/v3/api-docs` |
 | Boilerplate | Lombok | Entities get getters/setters from it |
 | Build | Maven (wrapper 3.3.4 → Maven 3.9.16) | `./mvnw` / `mvnw.cmd` |
@@ -242,7 +245,11 @@ Then start the backend and Flyway applies `V1__initial_schema.sql`, creating all
 # No database required — H2 + Flyway replay every migration
 mvn -B test
 
-# Needs MariaDB
+# Needs MariaDB. Export these first or there is no account to log in with
+# (the four roles are always seeded; the admin is created only when both are set
+# and no active admin exists yet):
+export APP_BOOTSTRAP_ADMIN_USERNAME=admin
+export APP_BOOTSTRAP_ADMIN_PASSWORD='choose-something-long'
 mvn spring-boot:run
 ```
 
@@ -270,8 +277,23 @@ shell still renders. Start the backend first.
 
 ### 6.5 Smoke test
 
+Every `/api/**` call except `/api/auth/login` and `/api/auth/csrf` needs the session cookie, so log in
+first:
+
 ```bash
-curl "http://localhost:8080/api/students?page=0&size=2&sort=surname,asc"
+# 1) ask for a CSRF token — writes the XSRF-TOKEN cookie into cookies.txt
+curl -c cookies.txt "http://localhost:8080/api/auth/csrf"
+
+# 2) log in: paste the XSRF-TOKEN value from cookies.txt into the header
+curl -b cookies.txt -c cookies.txt \
+     -H "Content-Type: application/json" \
+     -H "X-XSRF-TOKEN: <the XSRF-TOKEN value>" \
+     -d '{"username":"admin","password":"<what you exported>"}' \
+     "http://localhost:8080/api/auth/login"
+# → 200 {"id":1,"username":"admin","role":"ADMIN"}
+
+# 3) every later call just carries the session cookie
+curl -b cookies.txt "http://localhost:8080/api/students?page=0&size=2&sort=surname,asc"
 ```
 
 ```json
@@ -318,6 +340,10 @@ flags above. With an empty database the response is an empty `content` array.
 | `spring.jpa.open-in-view` | `false` | No lazy loading in the view layer; services fetch what the mapper needs |
 | `spring.jpa.show-sql` / `spring.jpa.properties.hibernate.format_sql` | `true` / `true` | Readable SQL while developing |
 | `spring.flyway.enabled` | `true` | Migrations run at startup |
+| `server.servlet.session.timeout` | `30m` | Sliding session lifetime |
+| `server.servlet.session.cookie.name` | `SCHOOLSESSION` | The session cookie; `HttpOnly`, `SameSite=Lax` |
+| `server.servlet.session.cookie.secure` | `${SESSION_COOKIE_SECURE:false}` | Set `SESSION_COOKIE_SECURE=true` over HTTPS |
+| `app.security.bootstrap-admin-username` / `-password` | `${APP_BOOTSTRAP_ADMIN_USERNAME:}` / `${APP_BOOTSTRAP_ADMIN_PASSWORD:}` | Optional first administrator; never put a real password in this file |
 
 `src/test/resources/application.properties` swaps the datasource for in-memory H2
 (`jdbc:h2:mem:school_management_test;MODE=MariaDB;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE`) and
@@ -436,8 +462,12 @@ Every handled failure returns the same body (`ApiExceptionHandler.ApiError`):
 | `409` | Duplicate/conflicting data (`ConflictException`) | string |
 | `409` | A database constraint won a race (`DataIntegrityViolationException`) | `"The operation conflicts with existing data"` |
 | `500` | Anything else (the catch-all in `ApiExceptionHandler`) | `"Unexpected server error"`, stack trace logged server-side |
+| `401` | No session, or a session ended by a soft delete / password reset / role change | `"Authentication required"` |
+| `403` | Signed in but not `ADMIN` (any write, `/api/users/**`, `/api/roles/**`) | `"You do not have permission to perform this action"` |
+| `403` | Missing or stale `X-XSRF-TOKEN` header on a write | `"You do not have permission to perform this action"` |
 
-There is no `401`/`403` (no authentication), but **every** failure uses this shape: framework errors
+`401`/`403` come from the filter chain (`security/ApiErrorWriter`), not from the exception handler, but
+they use the same shape as everything else. **Every** failure uses this shape: framework errors
 (unknown path, unsupported method) keep their own status and detail, and anything unexpected becomes
 a logged `500` that never leaks its cause to the client.
 
@@ -462,6 +492,33 @@ Wire values are the exact Java names (parsed case-insensitively on input).
   not in JavaScript floats.
 - Response names are exactly the camelCase names documented in
   [`specs/11-resource-fields.md`](specs/11-resource-fields.md); there is no renaming layer.
+
+### 8.8 Authentication and CSRF
+
+Session cookie, not a token: `POST /api/auth/login` sets `SCHOOLSESSION` (`HttpOnly`, `SameSite=Lax`,
+30 minutes) and `GET /api/auth/me` tells the SPA who it is. Where a user is returned it looks like
+`{ "id": 1, "username": "admin", "role": "ADMIN" }` — not the envelope.
+
+| Endpoint | Body | Success |
+| --- | --- | --- |
+| `POST /api/auth/login` | `{ "username", "password" }` | `200` + the user above (session id rotated) · `401` `"Invalid username or password"` |
+| `GET /api/auth/me` | — | `200` + the user above · `401` |
+| `POST /api/auth/logout` | — | `204`, session invalidated |
+| `GET /api/auth/csrf` | — | `204` and writes the `XSRF-TOKEN` cookie |
+
+- **Who may call what**: `/api/auth/login`, `/api/auth/csrf`, `/v3/api-docs/**`, `/swagger-ui/**` and
+  `/error` are public. Everything else needs a session — `/api/auth/me` and `POST /api/auth/logout`
+  included, for every role. `POST`/`PUT`/`DELETE` on the resource paths and every verb on
+  `/api/users/**` + `/api/roles/**` need `ADMIN`. Row-level scoping is not built yet.
+- **CSRF**: every unsafe method must echo the non-`HttpOnly` `XSRF-TOKEN` cookie in the
+  `X-XSRF-TOKEN` header (`axios` does this automatically with `withCredentials`). `GET /api/auth/csrf`
+  exists so the SPA can obtain the cookie before its first write — including the login itself.
+- **Sessions end early** when the account changes: a soft delete, a password reset
+  (`POST /api/users/{id}/password`) or a role change expires every live session of that user, and the
+  next request answers `401`.
+- **Passwords** are write-only (`UserRequest.password`, `PasswordResetRequest.password`), BCrypt-hashed
+  server-side, never returned. The first admin comes from `APP_BOOTSTRAP_ADMIN_USERNAME` /
+  `APP_BOOTSTRAP_ADMIN_PASSWORD`; without them the app starts with roles but no accounts.
 
 ## 9. Domain model
 
@@ -526,7 +583,7 @@ A change is done when the gates for **both** sides it touches pass and the match
 
 | Item | Detail |
 | --- | --- |
-| Suite | `BackendWorkflowTests` (workflow scenarios) and `SchoolManagementSystemApplicationTests` (context load) — 8 tests today |
+| Suite | `BackendWorkflowTests` (workflow scenarios), `SecurityWorkflowTests` (login, `/me`, CSRF cookie/header, role gate, sign-out for every role, session revocation), `SchoolManagementSystemApplicationTests` (context load) and `ApiExceptionHandlerTests` — 27 tests today |
 | Command | `mvn -B test` |
 | Database | In-memory H2 in `MODE=MariaDB`, migrations replayed by Flyway, `ddl-auto=validate`, no external DB |
 | Style | `@SpringBootTest` workflow tests over real HTTP paths; assert status codes plus the `fields`/`audit` envelope, not internal classes |
@@ -573,7 +630,7 @@ in. Before calling a change finished, grep your diff for the four drift points �
 
 | Area | Today | Intended |
 | --- | --- | --- |
-| Authentication | No auth: every endpoint is open and `User`/`Role` are inert data | Login, tokens, enforced roles (admin / lecturer / student-guardian) |
+| Authentication | Session-cookie login/`me`/logout/CSRF with `ADMIN` gates on every write (`security/`, [§8.8](#88-authentication-and-csrf)); no login screen in the SPA yet | Sign-in screen, auth guard and role-aware UI in the SPA, plus row-level scoping per actor (both under `ROADMAP` T1) |
 | Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years), `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams) and `/finance/*` (`/finance/fees` + structures, `/finance/invoices`, `/finance/payments`) are real screens behind their group sidebars | One screen per sidebar entry, replacing each group's `ComingSoonPage` catch-all (only `/system/users-and-roles` is left) |
 | Dashboard | `/` is a group launcher; each group dashboard counts real rows through `countResource` and marks the unbuilt modules as planned | Aggregates for enrolments, attendance and outstanding balances (`ROADMAP` T2) |
 | Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope — settled in `ROADMAP` D3: the frontend models the flat shape explicitly | Unchanged unless an items projection is ever needed |

@@ -8,10 +8,17 @@ A change is done when the gates for **both** sides it touches pass, and the spec
 
 | Item | Detail |
 | --- | --- |
-| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios), `SchoolManagementSystemApplicationTests.java` (context load) and `exception/ApiExceptionHandlerTests.java` (`MockMvc` standalone, catch-all advice). 16 tests today. |
+| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios), `SecurityWorkflowTests.java` (the session/CSRF/role contract of `10-api-contract.md` §7), `SchoolManagementSystemApplicationTests.java` (context load) and `exception/ApiExceptionHandlerTests.java` (`MockMvc` standalone, catch-all advice). 27 tests today. |
 | Command | `mvn -B test` |
 | Database | In-memory H2 in `MODE=MariaDB`, migrations replayed by Flyway, `ddl-auto=validate`, `open-in-view=false`. No external DB required. |
-| Style | `@SpringBootTest` + `MockMvc`-style workflow tests against real HTTP paths; assert status codes and the `fields`/`audit` envelope, not internal classes. |
+| Style | `@SpringBootTest` + `MockMvc`-style workflow tests against real HTTP paths; assert status codes and the `fields`/`audit` envelope, not internal classes. `SecurityWorkflowTests` also signs in for real (`POST /api/auth/login` → `MockHttpSession`) and asserts the `XSRF-TOKEN` cookie on `GET /api/auth/csrf`. |
+
+`security` notes for test authors: unsafe requests need `.with(csrf())`, a signed-in caller is
+`.with(user("x").roles("ADMIN"))` unless the test really logs in, and `spring-security-test` swaps
+the chain's CSRF repository for its own — so never assert cookie *values*, only presence/attributes.
+`user(…)` bypasses `AuthController#login`, so it proves the *rule*, not the *session*: a test that
+cares about the session (id rotation, the password-free principal, `SessionRegistry` revocation) must
+go through `POST /api/auth/login` and keep the returned `MockHttpSession`.
 
 Every backend change must:
 

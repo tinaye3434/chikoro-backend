@@ -24,7 +24,7 @@ Last verified: 2026-12-08
 | Task | Command |
 | --- | --- |
 | Backend tests (H2, no external DB needed) | `mvn -B test` |
-| Run backend | `mvn spring-boot:run` (needs local MariaDB database `school_management_system`; no `spring-boot-devtools`, so **restart it after backend changes** — a stale process answers new routes with `500`) |
+| Run backend | `mvn spring-boot:run` (needs local MariaDB database `school_management_system`; no `spring-boot-devtools`, so **restart it after backend changes** — a stale process answers new routes with `500`). Without `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD` it starts with no accounts, so you cannot log in yet |
 | Frontend dev server | `cd frontend` then `npm run dev` |
 | Frontend gates | `cd frontend` then `npm run lint` / `npm run format:check` / `npm run test` / `npm run build` / `npm run knip` |
 | OpenAPI UI (backend running) | http://localhost:8080/swagger-ui.html · JSON at `/v3/api-docs` |
@@ -48,7 +48,8 @@ Last verified: 2026-12-08
 1. Flyway owns the schema. Add `V2__...sql` (etc.); never edit an applied migration; keep
    `spring.jpa.hibernate.ddl-auto=validate`.
 2. Every REST response is `ResourceResponse` (`id`, `resource`, `fields`, `audit`) unless the
-   spec says otherwise. Today the single exception is `InvoiceResponse` on `/api/invoices`.
+   spec says otherwise. The exceptions are `InvoiceResponse` on `/api/invoices` and
+   `AuthUserResponse` (`{id, username, role}`) on `/api/auth/**` — see `specs/10-api-contract.md`.
 3. `DELETE` is a soft delete (`active = false`) and returns `204`. All reads filter `active = true`.
 4. `sort` is an allow-list per resource: `Controller.sortableFields()`. Adding a sortable field
    means updating `<MODULE>_SORT_FIELDS` in `features/<module>/search.ts` as well
@@ -64,11 +65,22 @@ Last verified: 2026-12-08
 8. If you change behaviour, change the matching spec in the same edit.
 9. Every behaviour change gets a `CHANGELOG.md` line under `[Unreleased]` (grouped, short SHA at
    the end). Never rewrite a dated section.
+10. Auth is enforced centrally in `security/SecurityConfig.java`: a session cookie is required
+    everywhere except `POST /api/auth/login`, `GET /api/auth/csrf`, the docs and `/error`; every write
+    on a resource path plus `/api/users/**` and `/api/roles/**` is `ADMIN` only (`GET /api/auth/me`
+    and `POST /api/auth/logout` need nothing more than a session, whatever the role); unsafe methods
+    also need the `X-XSRF-TOKEN` header echoing the `XSRF-TOKEN` cookie. Contract:
+    `specs/10-api-contract.md` §7. Do not add per-endpoint security annotations or a second chain.
+11. Never commit a credential or a default password. The first administrator is created only from
+    `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD` (`security/RolesBootstrap`).
 
 ## Current status (2026-12-08)
 
-- Backend: 21 resources exposed, all CRUD + filters; 16 tests green (`mvn -B test`), including the
-  `ApiExceptionHandler` catch-all that keeps the error envelope for every failure.
+- Backend: 21 resources exposed, all CRUD + filters, plus `/api/auth/{login,me,logout,csrf}`;
+  session-cookie auth with CSRF and `ADMIN` gates on every write (`security/`, contract in
+  `specs/10-api-contract.md` §7); 27 tests green (`mvn -B test`), including
+  `SecurityWorkflowTests` and the `ApiExceptionHandler` catch-all that keeps the error envelope for
+  every failure.
 - Frontend: `/` is the group launcher (`LauncherLayout`, no sidebar); every page lives under one of
   four group prefixes — `/academics/*`, `/people/*`, `/finance/*`, `/system/*` — and each group owns a
   `GroupLayout` sidebar, a dashboard (`features/dashboard/groups/`) and a `$module` catch-all that

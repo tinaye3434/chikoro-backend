@@ -20,7 +20,7 @@ lists). Assume the template parts are "vendor code you may delete but not restyl
 | Routing | TanStack Router 1.x, **file-based**, auto code splitting; `src/routeTree.gen.ts` is generated |
 | Server state | TanStack Query 5 (no redux/RTK) |
 | Tables | TanStack Table 8 (`components/data-table/*`): `useReactTable` in **manual** mode — the server paginates, sorts and filters |
-| HTTP | axios, single instance in `src/api/client.ts`, `baseURL: '/api'` |
+| HTTP | axios, single instance in `src/api/client.ts`, `baseURL: '/api'`, `withCredentials: true` (the session cookie is HttpOnly; axios echoes the `XSRF-TOKEN` cookie as `X-XSRF-TOKEN` for unsafe methods) |
 | Forms | react-hook-form 7 + zod 4 via `@hookform/resolvers/zod` |
 | UI | shadcn/ui on Radix, Tailwind v4, `lucide-react` icons, `sonner` toasts, `recharts` |
 | Client state | React context providers in `src/context/` only — no store library is installed | Add `src/stores/` + a library only when state must outlive routing |
@@ -56,7 +56,8 @@ Always import with `@/…`; relative paths are only used inside a feature folder
   navigable error *page* is `/errors/$error`
   (`routes/_authenticated/_launcher/errors/$error.tsx`), which renders inside the launcher shell and
   therefore adds no `Header` of its own. There is no auth guard today, so they are reachable only by
-  navigation.
+  navigation — and because `/api/**` now needs a session cookie, every screen currently surfaces the
+  API's `401` until the sign-in route and the guard land (`ROADMAP.md` T1, frontend half).
 - Never edit `src/routeTree.gen.ts`; the Vite plugin regenerates it on `npm run dev`/`build`.
 - Route files are the only place allowed to use `createFileRoute`, `Route.useSearch()` and
   `Route.useNavigate()`. They also carry

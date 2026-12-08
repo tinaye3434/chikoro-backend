@@ -1,0 +1,29 @@
+package com.schoolmanagementsystem.security;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.stereotype.Component;
+
+/** Anonymous request to a protected endpoint: {@code 401} in the {@code ApiError} envelope. */
+@Component
+public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
+    static final String MESSAGE = "Authentication required";
+
+    private final ApiErrorWriter apiErrorWriter;
+
+    public RestAuthenticationEntryPoint(ApiErrorWriter apiErrorWriter) {
+        this.apiErrorWriter = apiErrorWriter;
+    }
+
+    @Override
+    public void commence(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            AuthenticationException exception) throws IOException {
+        apiErrorWriter.write(response, HttpStatus.UNAUTHORIZED, MESSAGE, request.getRequestURI());
+    }
+}

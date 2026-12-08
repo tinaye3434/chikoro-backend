@@ -9,12 +9,15 @@ calendar, classes, courses, people (students/lecturers), enrolments, attendance,
 finance (fees → invoices → payments). One REST API (Spring Boot) plus one SPA (React) that
 consumes it.
 
-**Actor model today.** Every `/api/**` endpoint is unauthenticated. `User`, `Role` and the
-`user` references on `Student`/`Lecturer` exist as data only; there is no login, no token and no
-role enforcement anywhere. Do not assume an authenticated principal exists.
+**Actor model today.** Every `/api/**` endpoint outside `/api/auth/**` needs a session cookie: reads
+are open to any signed-in role, writes and `/api/users/**` / `/api/roles/**` are `ADMIN` only, and
+unsafe methods also carry the CSRF header. `RoleEnum` (`ADMIN`, `LECTURER`, `STUDENT`, `GUARDIAN`)
+is the source of truth for roles; `Role` rows are seeded from it. The contract is §7 of
+`10-api-contract.md`.
 
-**Intended actors** (product intent, not implemented): registrar/admin (everything),
-lecturer (attendance + results for their courses), student or guardian (read-only invoices).
+**Intended actors** (product intent; only the coarse `ADMIN` gate is enforced so far): registrar/admin
+(everything), lecturer (attendance + results for their courses), student or guardian (read-only
+invoices). Row-level scoping is still open under T1 in `ROADMAP.md`.
 
 ## How the entities fit together
 
@@ -101,5 +104,6 @@ no feature folder for it yet.
 
 ## Explicitly out of scope (do not invent)
 
-- Authentication/authorisation, multi-tenancy, file uploads, notifications, reporting beyond the
-  result resources, soft-delete restore endpoints, bulk operations, cursor pagination.
+- Multi-tenancy, file uploads, notifications, reporting beyond the result resources, soft-delete
+  restore endpoints, bulk operations, cursor pagination. Authentication itself **is** in scope now
+  (`security/`); row-level scoping and per-role UI are not yet.

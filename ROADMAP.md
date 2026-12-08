@@ -42,7 +42,7 @@ Last updated: 2026-12-08
 | 11 | `/finance/invoices`: invoices and line items | `[x]` |
 | 12 | `/finance/payments` | `[x]` |
 | 13 | `/system/users-and-roles` | `[ ]` |
-| T1 | Authentication and role enforcement | `[ ]` |
+| T1 | Authentication and role enforcement | `[~]` |
 | T2 | Dashboard aggregates beyond per-resource counts | `[ ]` |
 | T3 | Invoice envelope decision | `[x]` |
 | T4 | Reporting: transcripts, statements, PDFs | `[ ]` |
@@ -216,7 +216,22 @@ dashboard agree.
 
 ### T1 — Authentication and role enforcement
 
-There is no login: `/api/**` is open and `frontend/src/routes/_authenticated/route.tsx` is a bare layout with no guard, no sign-in route and no auth store. This needs Spring Security plus token issuing on the backend, a sign-in screen and a guard on the frontend, and it makes `User` and `Role` load-bearing. Nothing currently depends on it, so it can land last.
+**Backend: done.** Session-cookie auth (decision D8) in `security/`: `POST /api/auth/login`,
+`GET /api/auth/me`, `POST /api/auth/logout`, `GET /api/auth/csrf`; reads need any session, every write
+and `/api/users/**` / `/api/roles/**` need `ADMIN`; unsafe methods need the `X-XSRF-TOKEN` header; a
+soft delete, password reset or role change ends the account's live sessions. `User` and `Role` are
+load-bearing now (roles are seeded from `RoleEnum`, the first admin from
+`APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD`). `SecurityWorkflowTests` covers the
+contract; `specs/10-api-contract.md` §7 is the reference.
+
+**Still to do:**
+
+- SPA: a sign-in route, an auth probe (`GET /api/auth/me`), a guard on
+  `frontend/src/routes/_authenticated/route.tsx`, CSRF header plumbing from the `XSRF-TOKEN` cookie,
+  logout, and hiding/read-only-ing the write affordances for non-`ADMIN` roles (the sidebar comes from
+  `components/layout/data/sidebar-data.ts`, so gate in one place).
+- Row-level scoping (a lecturer sees only their own class courses and results, a guardian only their
+  invoices). Until then `specs/00` calls the actor model coarse.
 
 ### T2 — Dashboard aggregates
 
@@ -272,6 +287,7 @@ None today (2026-12-08): D3 was the last one open, and it is recorded under [Dec
 | D5 | Dashboard numbers | Frontend-only `countResource` over the existing list endpoints (`page=0&size=1` → `totalElements`, 60 s stale time); a real aggregate endpoint stays in T2. | T6 (`5e6844e`) |
 | D6 | Group map | Four groups — Academics, People, Finance and **System** (users and roles, `/system/settings/*`, help center); `/settings/*` disappears. | T6 (`5e6844e`) |
 | D7 | Cross-resource cache invalidation | A mutation takes `alsoInvalidate` key prefixes (`[['invoices']]` on both payment mutations) instead of a hand-written `invalidateQueries` in a component, so the recalculated parent row refreshes with the write. Documented in `specs/30` §Data fetching. | phase 12 (`cd64c9d`) |
+| D8 | Auth mechanism | Server-side session + `SCHOOLSESSION` cookie (`HttpOnly`, `SameSite=Lax`) with CSRF double-submit (`XSRF-TOKEN` cookie echoed as `X-XSRF-TOKEN`) instead of JWTs: no token to store in JS, logout is a server-side `invalidate()`, and a soft delete / password reset / role change can end sessions immediately through `SessionRevoker`. Writes are `ADMIN`-only, reads need any session, row-level scoping stays in T1. Documented in `specs/10` §7 and `specs/20` §Security. | T1, backend half |
 
 ## Per-phase exit criteria
 

@@ -1,11 +1,13 @@
 package com.schoolmanagementsystem;
 
 import com.schoolmanagementsystem.dto.*;
+import com.schoolmanagementsystem.entity.Role;
 import com.schoolmanagementsystem.entity.User;
 import com.schoolmanagementsystem.enums.*;
 import com.schoolmanagementsystem.exception.BusinessValidationException;
 import com.schoolmanagementsystem.exception.ConflictException;
 import com.schoolmanagementsystem.exception.NotFoundException;
+import com.schoolmanagementsystem.repository.RoleRepository;
 import com.schoolmanagementsystem.repository.UserRepository;
 import com.schoolmanagementsystem.service.*;
 import java.math.BigDecimal;
@@ -23,6 +25,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
@@ -30,6 +34,9 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -59,20 +66,53 @@ class BackendWorkflowTests {
     @Autowired InvoiceService invoices;
     @Autowired PaymentService payments;
     @Autowired UserRepository userRepository;
+    @Autowired RoleRepository roleRepository;
     @Autowired WebApplicationContext webContext;
     @Autowired RequestMappingHandlerMapping mappings;
     @Autowired JdbcTemplate jdbcTemplate;
+
+    /** Every MockMvc request now crosses the real filter chain, so each one needs a principal. */
+    private static final RequestPostProcessor ADMIN = user("admin").roles("ADMIN");
+
+    private MockMvc mvc() {
+        return MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
+    }
+
+    private static MockHttpServletRequestBuilder adminGet(String url) {
+        return get(url).with(ADMIN);
+    }
+
+    private static MockHttpServletRequestBuilder adminPost(String url) {
+        return post(url).with(ADMIN).with(csrf());
+    }
+
+    private static MockHttpServletRequestBuilder adminDelete(String url) {
+        return delete(url).with(ADMIN).with(csrf());
+    }
+
+    /** The canonical roles are seeded at start-up; tests only look them up. */
+    private Long roleId(RoleEnum role) {
+        return roleRepository
+                .findByNameIgnoreCase(role.name())
+                .orElseGet(() -> {
+                    Role entity = new Role();
+                    entity.setName(role.name());
+                    return roleRepository.save(entity);
+                })
+                .getId();
+    }
 
     record Fixture(Long schoolId, Long studentId, Long termId, Long classCourseId, Long sessionId) {}
 
     private Fixture fixture(String suffix) {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "School " + suffix, "school" + suffix + "@example.com", null, null, StatusEnum.ACTIVE));
-        ResourceResponse role = roles.create(new RoleRequest("ROLE_" + suffix));
+        Long studentRole = roleId(RoleEnum.STUDENT);
+        Long lecturerRole = roleId(RoleEnum.LECTURER);
         ResourceResponse studentUser = users.create(
-                new UserRequest("student_" + suffix, "password1", role.id()));
+                new UserRequest("student_" + suffix, "password1", studentRole));
         ResourceResponse lecturerUser = users.create(
-                new UserRequest("lecturer_" + suffix, "password1", role.id()));
+                new UserRequest("lecturer_" + suffix, "password1", lecturerRole));
         ResourceResponse student = students.create(new StudentRequest(
                 "Jane", "Doe", "student" + suffix + "@example.com", null, null,
                 school.id(), studentUser.id()));
@@ -207,12 +247,15 @@ class BackendWorkflowTests {
     void normalizesUniqueValuesHashesPasswordsAndSoftDeletes() {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Soft Delete School", null, null, null, StatusEnum.ACTIVE));
-        ResourceResponse role = roles.create(new RoleRequest(" ADMIN_SOFT "));
-        ResourceResponse user = users.create(new UserRequest(" admin_soft ", "password1", role.id()));
+        Long role = roleId(RoleEnum.ADMIN);
+        ResourceResponse user = users.create(new UserRequest(" admin_soft ", "password1", role));
         User storedUser = userRepository.findById(user.id()).orElseThrow();
         assertEquals("admin_soft", storedUser.getUsername());
         assertNotEquals("password1", storedUser.getPassword());
         assertTrue(storedUser.getPassword().startsWith("$2"));
+        // Roles are reference data (D10a): anything outside RoleEnum is a 400, not a silent dead end.
+        assertThrows(BusinessValidationException.class,
+                () -> roles.create(new RoleRequest("ADMIN_SOFT")));
 
         courses.create(new CourseRequest(" code-1 ", "Course"));
         assertThrows(ConflictException.class,
@@ -238,29 +281,29 @@ class BackendWorkflowTests {
             assertCrudRoute(route);
         }
 
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
-        mvc.perform(post("/api/schools")
+        MockMvc mvc = mvc();
+        mvc.perform(adminPost("/api/schools")
                         .contentType("application/json")
                         .content("{\"name\":\"HTTP School\",\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.resource").value("school"))
                 .andExpect(jsonPath("$.fields.name").value("HTTP School"))
                 .andExpect(jsonPath("$.audit.active").value(true));
-        mvc.perform(post("/api/schools")
+        mvc.perform(adminPost("/api/schools")
                         .contentType("application/json")
                         .content("{\"name\":\"\",\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message.name").exists());
-        mvc.perform(get("/api/schools").param("sort", "password,asc"))
+        mvc.perform(adminGet("/api/schools").param("sort", "password,asc"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
-        mvc.perform(get("/api/student-enrollments").param("status", "unknown"))
+        mvc.perform(adminGet("/api/student-enrollments").param("status", "unknown"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
 
         Fixture fixture = fixture("FILTER");
-        mvc.perform(get("/api/students")
+        mvc.perform(adminGet("/api/students")
                         .param("schoolId", fixture.schoolId().toString())
                         .param("sort", "studentNumber,desc"))
                 .andExpect(status().isOk())
@@ -270,8 +313,8 @@ class BackendWorkflowTests {
 
     @Test
     void wrapsFrameworkErrorsInTheApiErrorEnvelope() throws Exception {
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
-        mvc.perform(post("/api/schools")
+        MockMvc mvc = mvc();
+        mvc.perform(adminPost("/api/schools")
                         .contentType("application/json")
                         .content("{\"name\": \"unterminated"))
                 .andExpect(status().isBadRequest())
@@ -279,12 +322,12 @@ class BackendWorkflowTests {
                 .andExpect(jsonPath("$.error").value("Bad Request"))
                 .andExpect(jsonPath("$.message").value("Malformed or unreadable request body"))
                 .andExpect(jsonPath("$.path").value("/api/schools"));
-        mvc.perform(delete("/api/schools"))
+        mvc.perform(adminDelete("/api/schools"))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.status").value(405))
                 .andExpect(jsonPath("$.error").value("Method Not Allowed"))
                 .andExpect(jsonPath("$.path").value("/api/schools"));
-        mvc.perform(get("/api/no-such-resource"))
+        mvc.perform(adminGet("/api/no-such-resource"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.error").value("Not Found"))
@@ -304,18 +347,18 @@ class BackendWorkflowTests {
         terms.create(new TermRequest(
                 "Term 1", 1, LocalDate.of(2027, 1, 1), LocalDate.of(2027, 6, 30), nextYear.id()));
 
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
-        mvc.perform(get("/api/terms")
+        MockMvc mvc = mvc();
+        mvc.perform(adminGet("/api/terms")
                         .param("academicYearId", currentYear.id().toString())
                         .param("sort", "termNumber,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(firstTerm.id()));
-        mvc.perform(get("/api/terms")
+        mvc.perform(adminGet("/api/terms")
                         .param("schoolId", school.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
-        mvc.perform(get("/api/terms").param("academicYearId", "999999"))
+        mvc.perform(adminGet("/api/terms").param("academicYearId", "999999"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
@@ -339,19 +382,19 @@ class BackendWorkflowTests {
         classYears.create(new ClassAcademicYearRequest(2, first.id(), nextYear.id()));
         classYears.create(new ClassAcademicYearRequest(1, second.id(), year.id()));
 
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
-        mvc.perform(get("/api/class-academic-years")
+        MockMvc mvc = mvc();
+        mvc.perform(adminGet("/api/class-academic-years")
                         .param("schoolClassId", first.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
-        mvc.perform(get("/api/class-academic-years")
+        mvc.perform(adminGet("/api/class-academic-years")
                         .param("schoolClassId", first.id().toString())
                         .param("academicYearId", year.id().toString())
                         .param("sort", "studyYear,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(firstLink.id()));
-        mvc.perform(get("/api/class-academic-years")
+        mvc.perform(adminGet("/api/class-academic-years")
                         .param("schoolId", school.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(3));
@@ -361,9 +404,9 @@ class BackendWorkflowTests {
     void filtersStudentEnrollmentsByClassYear() throws Exception {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Enrollment School", null, null, null, StatusEnum.ACTIVE));
-        ResourceResponse role = roles.create(new RoleRequest("ROLE_ENROLLMENT"));
+        Long role = roleId(RoleEnum.STUDENT);
         ResourceResponse user = users.create(
-                new UserRequest("enrollment_student", "password1", role.id()));
+                new UserRequest("enrollment_student", "password1", role));
         ResourceResponse student = students.create(new StudentRequest(
                 "Ada", "Lovelace", "ada.enrollment@example.com", null, null,
                 school.id(), user.id()));
@@ -388,19 +431,19 @@ class BackendWorkflowTests {
         enrollments.create(new StudentEnrollmentRequest(
                 student.id(), secondLink.id(), LocalDate.of(2027, 1, 2), null));
 
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
-        mvc.perform(get("/api/student-enrollments")
+        MockMvc mvc = mvc();
+        mvc.perform(adminGet("/api/student-enrollments")
                         .param("classAcademicYearId", firstLink.id().toString())
                         .param("sort", "enrollmentDate,asc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(firstEnrollment.id()))
                 .andExpect(jsonPath("$.content[0].fields.status").value("ENROLLED"));
-        mvc.perform(get("/api/student-enrollments")
+        mvc.perform(adminGet("/api/student-enrollments")
                         .param("studentId", student.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
-        mvc.perform(get("/api/student-enrollments")
+        mvc.perform(adminGet("/api/student-enrollments")
                         .param("classAcademicYearId", "999999"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
@@ -410,11 +453,11 @@ class BackendWorkflowTests {
     void filtersAndSortsClassCoursesByYearCourseAndLecturer() throws Exception {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Offering School", null, null, null, StatusEnum.ACTIVE));
-        ResourceResponse role = roles.create(new RoleRequest("ROLE_OFFERING"));
+        Long role = roleId(RoleEnum.LECTURER);
         ResourceResponse firstUser =
-                users.create(new UserRequest("offering_a", "password1", role.id()));
+                users.create(new UserRequest("offering_a", "password1", role));
         ResourceResponse secondUser =
-                users.create(new UserRequest("offering_b", "password1", role.id()));
+                users.create(new UserRequest("offering_b", "password1", role));
         ResourceResponse programme =
                 programmes.create(new ProgrammeRequest("OFF", "Programme OFF", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
@@ -433,34 +476,34 @@ class BackendWorkflowTests {
                 new ClassCourseRequest(classYear.id(), algebra.id(), lecturerB.id()));
         classCourses.create(new ClassCourseRequest(classYear.id(), zoology.id(), lecturerA.id()));
 
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
-        mvc.perform(get("/api/class-courses")
+        MockMvc mvc = mvc();
+        mvc.perform(adminGet("/api/class-courses")
                         .param("classAcademicYearId", classYear.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
-        mvc.perform(get("/api/class-courses")
+        mvc.perform(adminGet("/api/class-courses")
                         .param("courseId", algebra.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(algebraOffering.id()));
-        mvc.perform(get("/api/class-courses")
+        mvc.perform(adminGet("/api/class-courses")
                         .param("lecturerId", lecturerA.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].fields.lecturer.label")
                         .value("Grace Hopper"));
-        mvc.perform(get("/api/class-courses")
+        mvc.perform(adminGet("/api/class-courses")
                         .param("classAcademicYearId", classYear.id().toString())
                         .param("sort", "course.name,asc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].fields.course.label").value("Algebra"))
                 .andExpect(jsonPath("$.content[1].fields.course.label").value("Zoology"));
-        mvc.perform(get("/api/class-courses")
+        mvc.perform(adminGet("/api/class-courses")
                         .param("classAcademicYearId", classYear.id().toString())
                         .param("sort", "classAcademicYear.studyYear,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
-        mvc.perform(get("/api/class-courses").param("sort", "lecturer,asc"))
+        mvc.perform(adminGet("/api/class-courses").param("sort", "lecturer,asc"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -468,9 +511,9 @@ class BackendWorkflowTests {
     void filtersAttendanceSessionsByTermAndClassCourse() throws Exception {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Session Filter School", null, null, null, StatusEnum.ACTIVE));
-        ResourceResponse role = roles.create(new RoleRequest("ROLE_SESSION"));
+        Long role = roleId(RoleEnum.LECTURER);
         ResourceResponse lecturerUser =
-                users.create(new UserRequest("session_lecturer", "password1", role.id()));
+                users.create(new UserRequest("session_lecturer", "password1", role));
         ResourceResponse programme =
                 programmes.create(new ProgrammeRequest("SEF", "Programme SEF", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
@@ -499,33 +542,33 @@ class BackendWorkflowTests {
         ResourceResponse thirdSession = sessions.create(new AttendanceSessionRequest(
                 firstOffering.id(), secondTerm.id(), LocalDate.of(2026, 6, 1)));
 
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
-        mvc.perform(get("/api/attendance-sessions")
+        MockMvc mvc = mvc();
+        mvc.perform(adminGet("/api/attendance-sessions")
                         .param("termId", firstTerm.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
-        mvc.perform(get("/api/attendance-sessions")
+        mvc.perform(adminGet("/api/attendance-sessions")
                         .param("termId", firstTerm.id().toString())
                         .param("classCourseId", firstOffering.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(firstSession.id()));
-        mvc.perform(get("/api/attendance-sessions")
+        mvc.perform(adminGet("/api/attendance-sessions")
                         .param("classCourseId", secondOffering.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(secondSession.id()));
-        mvc.perform(get("/api/attendance-sessions")
+        mvc.perform(adminGet("/api/attendance-sessions")
                         .param("schoolId", school.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(3));
-        mvc.perform(get("/api/attendance-sessions")
+        mvc.perform(adminGet("/api/attendance-sessions")
                         .param("classCourseId", firstOffering.id().toString())
                         .param("sort", "sessionDate,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(thirdSession.id()))
                 .andExpect(jsonPath("$.content[1].id").value(firstSession.id()));
-        mvc.perform(get("/api/attendance-sessions").param("sort", "term.name,asc"))
+        mvc.perform(adminGet("/api/attendance-sessions").param("sort", "term.name,asc"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -533,13 +576,13 @@ class BackendWorkflowTests {
     void filtersAttendanceRecordsBySessionAndStatus() throws Exception {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Record Filter School", null, null, null, StatusEnum.ACTIVE));
-        ResourceResponse role = roles.create(new RoleRequest("ROLE_RECORD"));
+        Long role = roleId(RoleEnum.STUDENT);
         ResourceResponse firstUser =
-                users.create(new UserRequest("record_present", "password1", role.id()));
+                users.create(new UserRequest("record_present", "password1", role));
         ResourceResponse secondUser =
-                users.create(new UserRequest("record_absent", "password1", role.id()));
+                users.create(new UserRequest("record_absent", "password1", role));
         ResourceResponse lecturerUser =
-                users.create(new UserRequest("record_lecturer", "password1", role.id()));
+                users.create(new UserRequest("record_lecturer", "password1", role));
         ResourceResponse presentStudent = students.create(new StudentRequest(
                 "Present", "Pupil", "present.record@example.com", null, null,
                 school.id(), firstUser.id()));
@@ -573,12 +616,12 @@ class BackendWorkflowTests {
         ResourceResponse absentRecord = attendance.create(new AttendanceRecordRequest(
                 session.id(), absentStudent.id(), false));
 
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webContext).build();
-        mvc.perform(get("/api/attendance-records")
+        MockMvc mvc = mvc();
+        mvc.perform(adminGet("/api/attendance-records")
                         .param("attendanceSessionId", session.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
-        mvc.perform(get("/api/attendance-records")
+        mvc.perform(adminGet("/api/attendance-records")
                         .param("attendanceSessionId", session.id().toString())
                         .param("status", "true"))
                 .andExpect(status().isOk())
@@ -587,28 +630,28 @@ class BackendWorkflowTests {
                 .andExpect(jsonPath("$.content[0].fields.present").value(true))
                 .andExpect(jsonPath("$.content[0].fields.attendanceSessionId")
                         .value(session.id()));
-        mvc.perform(get("/api/attendance-records")
+        mvc.perform(adminGet("/api/attendance-records")
                         .param("attendanceSessionId", session.id().toString())
                         .param("status", "false"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(absentRecord.id()))
                 .andExpect(jsonPath("$.content[0].fields.present").value(false));
-        mvc.perform(get("/api/attendance-records")
+        mvc.perform(adminGet("/api/attendance-records")
                         .param("schoolId", school.id().toString())
                         .param("studentId", presentStudent.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(presentRecord.id()));
-        mvc.perform(get("/api/attendance-records")
+        mvc.perform(adminGet("/api/attendance-records")
                         .param("attendanceSessionId", session.id().toString())
                         .param("sort", "status,asc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
-        mvc.perform(get("/api/attendance-records").param("status", "maybe"))
+        mvc.perform(adminGet("/api/attendance-records").param("status", "maybe"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Status must be true or false"));
-        mvc.perform(get("/api/attendance-records").param("sort", "student.firstName,asc"))
+        mvc.perform(adminGet("/api/attendance-records").param("sort", "student.firstName,asc"))
                 .andExpect(status().isBadRequest());
     }
 

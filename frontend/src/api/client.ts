@@ -3,6 +3,9 @@ import type { ApiError } from './types'
 
 export const apiClient = axios.create({
   baseURL: '/api',
+  // The session cookie is HttpOnly, so the browser must send it, and axios reads the
+  // XSRF-TOKEN cookie and echoes it as X-XSRF-TOKEN by itself.
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 })
 

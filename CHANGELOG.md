@@ -224,9 +224,46 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   `alsoInvalidate` rule in `specs/30`, the cross-resource invariant and checklist item in `specs/31`, the
   payment tests in `specs/40`, the bare-parent-id / recalculation / drill-down recipes in the
   add-frontend-module playbook, the `README.md` §2/§12 rows and the `AGENTS.md` status. (`601173a`)
+- Backend: session-cookie authentication - `POST /api/auth/login`, `GET /api/auth/me`,
+  `POST /api/auth/logout` and `GET /api/auth/csrf` in `controller/AuthController.java` over the
+  `security/` package (one filter chain, `AppUserDetailsService`, `CurrentUser`, `RolesBootstrap`).
+  The `SCHOOLSESSION` cookie is `HttpOnly`/`SameSite=Lax` with a 30-minute timeout; reads need any
+  session, writes and `/api/users/**` / `/api/roles/**` need `ADMIN`, and `401`/`403` keep the
+  documented `ApiError` body (`specs/10` §7). (`pending commit`)
+- Backend: `SecurityWorkflowTests` (11 tests) pins that contract - anonymous `401`, non-admin write
+  `403`, a real `POST /api/auth/login` session that never keeps the BCrypt hash, sign-out for every
+  signed-in role (and `401` without one), the `XSRF-TOKEN` cookie from `/api/auth/csrf`, the
+  CSRF header requirement and the `401` a revoked session gets - taking the suite to 27 tests.
+  (`pending commit`)
+- Docs: `specs/10` §7 (auth/session/CSRF contract, the who-may-call-what matrix), `specs/20` §Security
+  and the package row, the `specs/00` actor model, `specs/30` (client credentials + the missing guard),
+  `specs/40` test notes, `README.md` §2/§6.3/§6.5/§7/§8.5/§8.8/§11.1/§12, `AGENTS.md` rules 2/10/11
+  plus the status block, and `ROADMAP.md` T1 (`[~]`) with decision D8. (`pending commit`)
+
+### Security
+
+- Backend: CSRF double-submit for the SPA - one `CookieCsrfTokenRepository` bean (`XSRF-TOKEN`, not
+  `HttpOnly`) shared by the filter chain and `AuthController#csrf`, which saves the token itself so the
+  cookie exists even on the `204`; a `POST`/`PUT`/`DELETE` without the matching `X-XSRF-TOKEN` header
+  is a `403`. (`pending commit`)
+- Backend: a soft delete, a password reset (`POST /api/users/{id}/password`) or a role change ends
+  every live session of that account (`SessionRevoker` + `RevokedSessionFilter`); login stores
+  `CurrentUser#withoutPassword()` in the session, so the BCrypt hash never reaches the session (or a
+  serialised session file) even though the principal still implements `UserDetails` - both pinned by
+  `SecurityWorkflowTests`. (`pending commit`)
+- Backend: no default credentials - the four roles are seeded from `RoleEnum` and the first
+  administrator is created only from `APP_BOOTSTRAP_ADMIN_USERNAME` /
+  `APP_BOOTSTRAP_ADMIN_PASSWORD`. (`pending commit`)
+- Backend: `GET /api/auth/me` and `POST /api/auth/logout` are matched before the `ADMIN` write rule, so
+  a signed-in `LECTURER`/`STUDENT`/`GUARDIAN` can read its own session and sign out instead of taking a
+  `403`. (`pending commit`)
 
 ### Changed
 
+- Frontend: `src/api/client.ts` sets `withCredentials: true`, so the browser attaches the HttpOnly
+  `SCHOOLSESSION` cookie and axios echoes `XSRF-TOKEN` as `X-XSRF-TOKEN` on unsafe methods. The API
+  now demands a session, so every screen surfaces its `401` until the sign-in route lands
+  (`ROADMAP.md` T1). (`pending commit`)
 - Docs: `specs/10` §4 error table gained the `400` unreadable-body, `404` unknown-path, `405` and
   `500` rows and lost the "no catch-all" caveat, `specs/20`/`specs/40` describe the catch-all and the
   new test class, `README.md` §8.5 matches it and §6.3 records the no-devtools restart rule (also in

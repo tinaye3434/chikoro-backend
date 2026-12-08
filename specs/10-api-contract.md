@@ -43,7 +43,7 @@ Collection response is a Spring `Page<O>`:
 
 The frontend types only those eight keys (`SpringPage<T>` in `frontend/src/api/types.ts`).
 
-### The one exception
+### The exceptions
 
 `/api/invoices` returns `InvoiceResponse`, **not** `ResourceResponse`:
 `{ id, invoiceNumber, school: Reference, student: Reference, term: Reference, currency,
@@ -53,6 +53,9 @@ This is a deliberate exception, not a gap (decision D3 in `ROADMAP.md`): an invo
 whose items and derived totals belong to the row, so `/finance/invoices` models the flat shape
 explicitly in `frontend/src/api/invoices.ts` instead of the frontend carrying two readers. Every new
 resource still returns the envelope.
+
+`/api/auth/**` returns `AuthUserResponse` = `{ id, username, role }` instead of the envelope — a
+session is not a resource. Details in §7.
 
 ## 2. Verbs and status codes
 
@@ -144,8 +147,12 @@ Every failure uses this body (`ApiExceptionHandler.ApiError`):
 | `409` | `ConflictException` (duplicates in `00-domain-and-scope.md`) | string |
 | `409` | `DataIntegrityViolationException` (DB constraint won a race) | `"The operation conflicts with existing data"` |
 | `500` | Anything else — the catch-all `@ExceptionHandler(Exception.class)` | `"Unexpected server error"`, stack trace logged server-side |
+| `401` | No session, or a session revoked by a soft delete / password reset / role change | `"Authentication required"` |
+| `403` | Signed in, but the action is admin-only | `"You do not have permission to perform this action"` |
+| `403` | Unsafe method without a valid `X-XSRF-TOKEN` header (see §7) | `"You do not have permission to perform this action"` |
 
-There is no `401`/`403` (no auth). **Every** failure uses the body above: the explicit
+`401`/`403` are written by `security/ApiErrorWriter` — filter-chain failures never reach
+`@RestControllerAdvice` — into exactly the body above. **Every** failure uses that body: the explicit
 `@ExceptionHandler` methods map the domain exceptions, and the catch-all keeps the envelope for the
 rest — exceptions that are Spring `ErrorResponse`s (unknown path, unsupported method, unacceptable
 media type, …) keep their own status and `detail`, while anything unexpected becomes the logged
@@ -170,5 +177,65 @@ frontend's `normalizeApiError` still tolerates its absence.
 - `gender` on lecturers is a nullable single `Character` (`'M'`/`'F'`) and is returned as
   `fields.gender`.
 - Response names are exactly as listed in `11-resource-fields.md`: camelCase, no renaming layer.
+
+## 7. Authentication, sessions and CSRF
+
+Session-cookie auth: the browser holds a `SCHOOLSESSION` cookie (`HttpOnly`, `SameSite=Lax`,
+30-minute timeout, `secure` when `SESSION_COOKIE_SECURE=true`) and never a token. The whole policy
+is `security/SecurityConfig.java`; the endpoints are `/api/auth/**` in `controller/AuthController.java`.
+They are the **second** exception to the envelope — a session is not a resource:
+
+```json
+{ "id": 4, "username": "registrar", "role": "ADMIN" }
+```
+
+| Endpoint | Request | Success | Failure |
+| --- | --- | --- | --- |
+| `POST /api/auth/login` | `{ "username": string, "password": string }` | `200` + the body above; opens the session and rotates its id | `401` `"Invalid username or password"` (same answer for unknown user and wrong password), `400` on a blank field |
+| `GET /api/auth/me` | — | `200` + the body above | `401` |
+| `POST /api/auth/logout` | — | `204`, the session is invalidated | `401` when there is no session |
+| `GET /api/auth/csrf` | — | `204`, writes the `XSRF-TOKEN` cookie | — |
+
+`role` is one of `ADMIN`, `LECTURER`, `STUDENT`, `GUARDIAN` (`enums/RoleEnum.java`, the only
+accepted `roles` names). The password is never returned anywhere; it is write-only on
+`UserRequest` **and** on `PasswordResetRequest`, and login stores the principal in the session
+*without* its BCrypt hash (`CurrentUser#withoutPassword`).
+
+### Who may call what
+
+| Rule | Matches |
+| --- | --- |
+| public | `POST /api/auth/login`, `GET /api/auth/csrf`, `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html`, `/error` |
+| any signed-in role | `GET /api/auth/me`, `POST /api/auth/logout` — the session, not a resource, so the write rule below does not apply |
+| admin only, every verb | `/api/users/**` (including `POST /api/users/{id}/password`), `/api/roles/**` |
+| admin only | `POST`/`PUT`/`DELETE` on any other `/api/**` path |
+| any signed-in role | `GET` on any other `/api/**` path |
+
+Row-level scoping (a lecturer sees only their own classes, a guardian only their invoices) is **not**
+implemented — that is the open half of track T1 in `ROADMAP.md`. Do not rely on it.
+
+### CSRF
+
+- Every `POST`/`PUT`/`DELETE` needs the `X-XSRF-TOKEN` header echoing the `XSRF-TOKEN` cookie
+  value. The header wins over the `_csrf` form/query parameter. A missing or stale value is a `403`.
+- The cookie is deliberately **not** `HttpOnly` so the SPA can read it (`CookieCsrfTokenRepository`
+  + `SpaCsrfTokenRequestHandler`); the login request itself is CSRF-protected, so the SPA calls
+  `GET /api/auth/csrf` on boot and before its first write.
+- `GET /api/auth/csrf` writes the cookie itself (it does not rely on the filter's side effect), so
+  the token exists even on a `204`.
+
+### Sessions end early when the account changes
+
+A soft delete of a user, a password reset (`POST /api/users/{id}/password`) or a role change marks
+every live session of that account expired (`security/SessionRevoker`), and
+`security/RevokedSessionFilter` answers its next request with the anonymous `401` instead of waiting
+for the timeout.
+
+### First start
+
+The four canonical roles are always seeded (`security/RolesBootstrap`). An administrator is created
+only when `APP_BOOTSTRAP_ADMIN_USERNAME` **and** `APP_BOOTSTRAP_ADMIN_PASSWORD` are exported and no
+active admin exists yet — there is no default password in the repository, and without those
+variables the app starts with no accounts at all.
 
 
