@@ -137,7 +137,7 @@ export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
         {
           title: 'Attendance',
           url: '/people/attendance',
-          icon: ClipboardCheck,
+          icon: CalendarDays,
         },
         {
           title: 'Results',
