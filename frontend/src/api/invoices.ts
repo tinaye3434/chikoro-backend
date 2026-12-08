@@ -4,6 +4,19 @@ import type { InvoiceStatus } from './invoice-status'
 import type { Audit, Reference, SpringPage } from './types'
 
 /**
+ * One invoice, reduced to what a picker or a facet needs. It carries the
+ * outstanding `balance` as well, which is what the payment form shows under the
+ * amount field so most "completed payments cannot exceed invoice total" answers
+ * never happen.
+ */
+export type InvoiceOption = Reference & {
+  invoiceNumber: string
+  studentLabel: string
+  balance: number
+  currency: Currency
+}
+
+/**
  * One `InvoiceItemResponse`: a fee type charged on an invoice, already priced.
  * Not exported on its own — a caller always has the whole `Invoice` in hand.
  */
@@ -89,4 +102,22 @@ export async function updateInvoice(id: number, input: InvoiceInput) {
 
 export async function deleteInvoice(id: number) {
   await apiClient.delete(`/invoices/${id}`)
+}
+
+/**
+ * Invoice picker options. `listOptions` in `api/lookups.ts` is typed on
+ * `ResourceResponse`, which an invoice is not (see `Invoice` above), so the
+ * mapping lives here instead of being bolted onto the shared helper. One request
+ * per page, capped at the API's maximum page size like every other option list.
+ */
+export async function listInvoiceOptions(): Promise<InvoiceOption[]> {
+  const page = await listInvoices({ page: 0, size: 100, sort: 'invoiceNumber,asc' })
+  return page.content.map((invoice) => ({
+    id: invoice.id,
+    label: `${invoice.invoiceNumber} · ${invoice.student.label}`,
+    invoiceNumber: invoice.invoiceNumber,
+    studentLabel: invoice.student.label,
+    balance: invoice.balance,
+    currency: invoice.currency,
+  }))
 }

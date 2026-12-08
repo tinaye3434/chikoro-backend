@@ -40,4 +40,10 @@ export const queryKeys = {
   feeTypeOptions: ['fee-types', 'options'] as const,
   feeStructures: (params?: unknown) => ['fee-structures', params] as const,
   invoices: (params?: unknown) => ['invoices', params] as const,
+  /**
+   * Under the `invoices` prefix on purpose: a payment write rewrites the parent
+   * invoice, so invalidating `['invoices']` has to refresh this list too.
+   */
+  invoiceOptions: ['invoices', 'options'] as const,
+  payments: (params?: unknown) => ['payments', params] as const,
 }

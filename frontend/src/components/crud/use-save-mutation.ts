@@ -7,6 +7,12 @@ type SaveVariables<TInput> = { id: number | null; input: TInput }
 type UseSaveMutationParams<TInput> = {
   /** Prefix to invalidate, e.g. `['students']` — matches list and detail keys. */
   resourceKey: readonly unknown[]
+  /**
+   * Extra prefixes to invalidate after a write, for resources whose save changes
+   * a *different* row: a payment rewrites its invoice's totals and status, so the
+   * payments page passes `[['invoices']]`.
+   */
+  alsoInvalidate?: readonly (readonly unknown[])[]
   create: (input: TInput) => Promise<unknown>
   update: (id: number, input: TInput) => Promise<unknown>
   createdMessage: string
@@ -20,6 +26,7 @@ type UseSaveMutationParams<TInput> = {
  */
 export function useSaveMutation<TInput>({
   resourceKey,
+  alsoInvalidate,
   create,
   update,
   createdMessage,
@@ -31,7 +38,11 @@ export function useSaveMutation<TInput>({
     mutationFn: ({ id, input }: SaveVariables<TInput>) =>
       id === null ? create(input) : update(id, input),
     onSuccess: async (_, variables) => {
-      await queryClient.invalidateQueries({ queryKey: resourceKey })
+      await Promise.all(
+        [resourceKey, ...(alsoInvalidate ?? [])].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey })
+        )
+      )
       toast.success(variables.id === null ? createdMessage : updatedMessage)
     },
   })
