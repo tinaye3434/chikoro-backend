@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BookOpen, GraduationCap } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import { listSchoolOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import { ConfigDrawer } from '@/components/config-drawer'
@@ -23,6 +23,16 @@ const PEOPLE_TOTALS: CountRequest[] = [
     label: 'Enrollments',
     resource: 'student-enrollments',
     to: '/people/enrollments',
+  },
+  {
+    label: 'Attendance sessions',
+    resource: 'attendance-sessions',
+    to: '/people/attendance',
+  },
+  {
+    label: 'Attendance records',
+    resource: 'attendance-records',
+    to: '/people/attendance/records',
   },
 ]
 
@@ -61,8 +71,8 @@ export function PeopleDashboard() {
         <div className='mb-6 space-y-1'>
           <h1 className='text-2xl font-bold tracking-tight'>People</h1>
           <p className='text-muted-foreground'>
-            Students and teaching staff per school, plus the coursework areas
-            that are still to come.
+            Students and teaching staff per school, plus their enrolments and
+            attendance.
           </p>
         </div>
 
@@ -102,13 +112,6 @@ export function PeopleDashboard() {
           Planned in this group
         </h2>
         <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-          <PlannedCard
-            title='Attendance'
-            description='Track sessions and per-student attendance.'
-            icon={GraduationCap}
-            group='people'
-            slug='attendance'
-          />
           <PlannedCard
             title='Results'
             description='Coursework and exam results per student.'
