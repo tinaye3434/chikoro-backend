@@ -265,6 +265,11 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   `src/tanstack-table.d.ts` are analysed again, so an unused file shows up as an unused file instead
   of living in the ignore list. `specs/30` (folder map, the `getX` rule, the knip row),
   `frontend/AGENTS.md` and the `ROADMAP` getX row follow. (`fd78aec`)
+- Repo: `frontend/.github/` speaks for this project instead of the template - `CONTRIBUTING.md` and
+  `PULL_REQUEST_TEMPLATE.md` name the five npm gates plus `mvn -B test`, the specs/CHANGELOG rule and
+  the generated files that are off-limits, the issue templates lost their `Shadcn-Admin` wording, and
+  `ci.yml` runs Node 22 with an npm cache and executes `npm run knip` instead of a commented-out
+  `pnpm knip`; `specs/40` records that CI runs the same gates. (`d123f64`)
 
 ### Removed
 
@@ -279,6 +284,9 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   `utils#getDisplayNameInitials`, `api/students#getStudent`) went with them, and so did
   `@radix-ui/react-avatar`, `input-otp` and `zustand`, which only dead code (or an unanalysed
   primitive) pulled in. `npm run knip` is green again. (`fd78aec`)
+- Repo: the template's `frontend/.github/FUNDING.yml` (it sponsors the template's author) and
+  `frontend/.github/ISSUE_TEMPLATE/config.yml` (a link to the template's Discussions) - neither
+  describes this project. Its generic `stale.yml` triage workflow is kept. (`d123f64`)
 
 ### Fixed
 
