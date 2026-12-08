@@ -261,6 +261,10 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   invalidate after a write - so a module whose save recalculates another row refreshes it without a
   hand-written `invalidateQueries`; both payment mutations pass `[['invoices']]`, and `payments` plus
   `invoiceOptions` joined `api/query-keys.ts`. Decision D7. (`cd64c9d`)
+- Frontend: `knip.config.ts` now ignores only `src/components/ui/**` - `app-title.tsx` and
+  `src/tanstack-table.d.ts` are analysed again, so an unused file shows up as an unused file instead
+  of living in the ignore list. `specs/30` (folder map, the `getX` rule, the knip row),
+  `frontend/AGENTS.md` and the `ROADMAP` getX row follow. (`fd78aec`)
 
 ### Removed
 
@@ -268,6 +272,13 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   (no bulk endpoints exist) and the duplicated option loaders in `api/students.ts`. (`71f61db`)
 - Frontend: inherited `frontend/CHANGELOG.md` - the template's own release notes, not this
   project's history. Its MIT licence notice stays in `frontend/LICENSE`.
+- Frontend: template leftovers nothing imported - the brand-icon set and `assets/logo.tsx`,
+  `components/learn-more`, `components/long-text`, `components/select-dropdown`,
+  `hooks/use-dialog-state`, the unused table mock in `test-utils/`, and the generated primitives
+  `alert`/`avatar`/`input-otp`; the exports nothing called (`utils#sleep`,
+  `utils#getDisplayNameInitials`, `api/students#getStudent`) went with them, and so did
+  `@radix-ui/react-avatar`, `input-otp` and `zustand`, which only dead code (or an unanalysed
+  primitive) pulled in. `npm run knip` is green again. (`fd78aec`)
 
 ### Fixed
 
