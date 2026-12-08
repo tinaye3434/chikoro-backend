@@ -41,6 +41,7 @@ import { Route as AuthenticatedAcademicsProgrammesIndexRouteImport } from './rou
 import { Route as AuthenticatedAcademicsSchoolsIndexRouteImport } from './routes/_authenticated/academics/schools/index'
 import { Route as AuthenticatedFinanceFeesIndexRouteImport } from './routes/_authenticated/finance/fees/index'
 import { Route as AuthenticatedFinanceFeesStructuresRouteImport } from './routes/_authenticated/finance/fees/structures'
+import { Route as AuthenticatedFinanceInvoicesIndexRouteImport } from './routes/_authenticated/finance/invoices/index'
 import { Route as AuthenticatedPeopleAttendanceIndexRouteImport } from './routes/_authenticated/people/attendance/index'
 import { Route as AuthenticatedPeopleAttendanceRecordsRouteImport } from './routes/_authenticated/people/attendance/records'
 import { Route as AuthenticatedPeopleEnrollmentsIndexRouteImport } from './routes/_authenticated/people/enrollments/index'
@@ -239,6 +240,12 @@ const AuthenticatedFinanceFeesStructuresRoute =
     path: '/fees/structures',
     getParentRoute: () => AuthenticatedFinanceRouteRoute,
   } as any)
+const AuthenticatedFinanceInvoicesIndexRoute =
+  AuthenticatedFinanceInvoicesIndexRouteImport.update({
+    id: '/invoices/',
+    path: '/invoices/',
+    getParentRoute: () => AuthenticatedFinanceRouteRoute,
+  } as any)
 const AuthenticatedPeopleAttendanceIndexRoute =
   AuthenticatedPeopleAttendanceIndexRouteImport.update({
     id: '/attendance/',
@@ -355,6 +362,7 @@ export interface FileRoutesByFullPath {
   '/academics/programmes/': typeof AuthenticatedAcademicsProgrammesIndexRoute
   '/academics/schools/': typeof AuthenticatedAcademicsSchoolsIndexRoute
   '/finance/fees/': typeof AuthenticatedFinanceFeesIndexRoute
+  '/finance/invoices/': typeof AuthenticatedFinanceInvoicesIndexRoute
   '/people/attendance/': typeof AuthenticatedPeopleAttendanceIndexRoute
   '/people/enrollments/': typeof AuthenticatedPeopleEnrollmentsIndexRoute
   '/people/lecturers/': typeof AuthenticatedPeopleLecturersIndexRoute
@@ -395,6 +403,7 @@ export interface FileRoutesByTo {
   '/academics/programmes': typeof AuthenticatedAcademicsProgrammesIndexRoute
   '/academics/schools': typeof AuthenticatedAcademicsSchoolsIndexRoute
   '/finance/fees': typeof AuthenticatedFinanceFeesIndexRoute
+  '/finance/invoices': typeof AuthenticatedFinanceInvoicesIndexRoute
   '/people/attendance': typeof AuthenticatedPeopleAttendanceIndexRoute
   '/people/enrollments': typeof AuthenticatedPeopleEnrollmentsIndexRoute
   '/people/lecturers': typeof AuthenticatedPeopleLecturersIndexRoute
@@ -443,6 +452,7 @@ export interface FileRoutesById {
   '/_authenticated/academics/programmes/': typeof AuthenticatedAcademicsProgrammesIndexRoute
   '/_authenticated/academics/schools/': typeof AuthenticatedAcademicsSchoolsIndexRoute
   '/_authenticated/finance/fees/': typeof AuthenticatedFinanceFeesIndexRoute
+  '/_authenticated/finance/invoices/': typeof AuthenticatedFinanceInvoicesIndexRoute
   '/_authenticated/people/attendance/': typeof AuthenticatedPeopleAttendanceIndexRoute
   '/_authenticated/people/enrollments/': typeof AuthenticatedPeopleEnrollmentsIndexRoute
   '/_authenticated/people/lecturers/': typeof AuthenticatedPeopleLecturersIndexRoute
@@ -490,6 +500,7 @@ export interface FileRouteTypes {
     | '/academics/programmes/'
     | '/academics/schools/'
     | '/finance/fees/'
+    | '/finance/invoices/'
     | '/people/attendance/'
     | '/people/enrollments/'
     | '/people/lecturers/'
@@ -530,6 +541,7 @@ export interface FileRouteTypes {
     | '/academics/programmes'
     | '/academics/schools'
     | '/finance/fees'
+    | '/finance/invoices'
     | '/people/attendance'
     | '/people/enrollments'
     | '/people/lecturers'
@@ -577,6 +589,7 @@ export interface FileRouteTypes {
     | '/_authenticated/academics/programmes/'
     | '/_authenticated/academics/schools/'
     | '/_authenticated/finance/fees/'
+    | '/_authenticated/finance/invoices/'
     | '/_authenticated/people/attendance/'
     | '/_authenticated/people/enrollments/'
     | '/_authenticated/people/lecturers/'
@@ -821,6 +834,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFinanceFeesStructuresRouteImport
       parentRoute: typeof AuthenticatedFinanceRouteRoute
     }
+    '/_authenticated/finance/invoices/': {
+      id: '/_authenticated/finance/invoices/'
+      path: '/invoices'
+      fullPath: '/finance/invoices/'
+      preLoaderRoute: typeof AuthenticatedFinanceInvoicesIndexRouteImport
+      parentRoute: typeof AuthenticatedFinanceRouteRoute
+    }
     '/_authenticated/people/attendance/': {
       id: '/_authenticated/people/attendance/'
       path: '/attendance'
@@ -977,6 +997,7 @@ interface AuthenticatedFinanceRouteRouteChildren {
   AuthenticatedFinanceIndexRoute: typeof AuthenticatedFinanceIndexRoute
   AuthenticatedFinanceFeesStructuresRoute: typeof AuthenticatedFinanceFeesStructuresRoute
   AuthenticatedFinanceFeesIndexRoute: typeof AuthenticatedFinanceFeesIndexRoute
+  AuthenticatedFinanceInvoicesIndexRoute: typeof AuthenticatedFinanceInvoicesIndexRoute
 }
 
 const AuthenticatedFinanceRouteRouteChildren: AuthenticatedFinanceRouteRouteChildren =
@@ -986,6 +1007,8 @@ const AuthenticatedFinanceRouteRouteChildren: AuthenticatedFinanceRouteRouteChil
     AuthenticatedFinanceFeesStructuresRoute:
       AuthenticatedFinanceFeesStructuresRoute,
     AuthenticatedFinanceFeesIndexRoute: AuthenticatedFinanceFeesIndexRoute,
+    AuthenticatedFinanceInvoicesIndexRoute:
+      AuthenticatedFinanceInvoicesIndexRoute,
   }
 
 const AuthenticatedFinanceRouteRouteWithChildren =

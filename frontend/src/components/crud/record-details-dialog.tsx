@@ -15,6 +15,11 @@ type RecordDetailsDialogProps = {
   description?: string
   rows: DetailRow[]
   onOpenChange: (open: boolean) => void
+  /**
+   * Extra content below the definition list, for a record that owns a nested
+   * collection (an invoice's line items). Omitted by every scalar resource.
+   */
+  children?: ReactNode
 }
 
 /** Read-only "view" dialog: a two-column definition list of label/value rows. */
@@ -24,6 +29,7 @@ export function RecordDetailsDialog({
   description,
   rows,
   onOpenChange,
+  children,
 }: RecordDetailsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -44,6 +50,7 @@ export function RecordDetailsDialog({
             </div>
           ))}
         </dl>
+        {children}
       </DialogContent>
     </Dialog>
   )
