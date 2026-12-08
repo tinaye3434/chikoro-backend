@@ -23,7 +23,7 @@ lists). Assume the template parts are "vendor code you may delete but not restyl
 | HTTP | axios, single instance in `src/api/client.ts`, `baseURL: '/api'` |
 | Forms | react-hook-form 7 + zod 4 via `@hookform/resolvers/zod` |
 | UI | shadcn/ui on Radix, Tailwind v4, `lucide-react` icons, `sonner` toasts, `recharts` |
-| Client state | `zustand` installed (no stores yet — see folder map); React context providers in `src/context/` |
+| Client state | React context providers in `src/context/` only — no store library is installed | Add `src/stores/` + a library only when state must outlive routing |
 | Tests | Vitest 4 in **browser mode** (Playwright/Chromium) |
 
 Path alias: `@/` → `frontend/src/` (declared in both `vite.config.ts` and `tsconfig.app.json`).
@@ -41,11 +41,10 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 | `src/components/layout/` | Shells (`launcher-layout` without a sidebar, `group-layout` with one), `app-sidebar` + `group-switcher`, `header`, `main`, and the nav registry `data/sidebar-data.ts` | The registry is the single navigation truth — see [The nav registry](#the-nav-registry) |
 | `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` (+ records), `/people/results` (+ annual exams), `/finance/fees` (+ structures), `/finance/invoices` and `/finance/payments` |
 | `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module. `RecordDetailsDialog` takes an optional `children` slot for a nested collection |
-| `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-dialog-state`, `use-mobile` | URL-state helpers live here |
+| `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-mobile` | URL-state helpers live here |
 | `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `dates.ts` (`LocalDate` ⇄ `yyyy-MM-dd`, no timezone drift), `money.ts` (`formatAmount`/`formatMoney` + `CURRENCY_LABELS`), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
 | `src/context/`, `src/config/`, `src/styles/`, `src/assets/` | theme/direction/font/layout/search providers, fonts, Tailwind entry `styles/index.css` | Template infrastructure |
-| `src/stores/` | zustand is installed but this folder is currently **empty** | Don't add state here unless it must outlive routing |
-| `src/test-utils/` | render helpers for Vitest | Excluded from coverage |
+| `src/test-utils/` | render helpers for Vitest (`cookies.ts`) | Excluded from coverage |
 
 ## Routing
 
@@ -238,7 +237,7 @@ frontend half of the backend allow-list (see `31-frontend-backend-sync.md`).
 - One module per resource in `src/api/`, e.g. `students.ts`:
   `StudentFields` (typed from `11-resource-fields.md`), `Student = ResourceResponse<StudentFields>`,
   `StudentInput` (the `*Request` payload), `StudentListParams`, and plain `async` functions
-  (`listStudents`, `getStudent`, `createStudent`, `updateStudent`, `deleteStudent`).
+  (`listStudents`, `createStudent`, `updateStudent`, `deleteStudent`).
   Option loaders shared by several modules live in `src/api/lookups.ts`
   (`listSchoolOptions`, `listUserOptions`, built on `listOptions`) and map to `{ id, label }`.
   They are suffixed `…Options` because `listSchools`/`listUsers` in the per-resource modules are the
@@ -249,8 +248,9 @@ frontend half of the backend allow-list (see `31-frontend-backend-sync.md`).
   keys are constants (`queryKeys.schoolOptions`, `queryKeys.userOptions`). Add a key **before**
   writing the `useQuery`; option keys stay under the resource prefix (`['schools', …]`) so saving a
   record invalidates the option lists with it. Ship a `getX` only if a detail route consumes it —
-  `/schools`, `/programmes` and `/courses` have no detail page, so they have no `getX` and knip
-  reports no unused export.
+  `getClassCourse` (the attendance roster) is the only one in the repo today, and `/schools`,
+  `/programmes`, `/courses` and `/students` have no detail page, so they have none and knip reports
+  no unused export.
 - Dashboards never fetch pages: `src/api/dashboard.ts#countResource(resource, filters)` asks for
   `page=0&size=1` and returns `totalElements`, keyed by
   `queryKeys.dashboard(resource, filters)` with a 60 s `staleTime`. A dashboard is a snapshot, so a
@@ -316,7 +316,7 @@ fields — `/programmes` and `/courses` are the reference for that path, because
 | ESLint (flat config) | `npm run lint` | `no-console` is an **error**; `import type` is mandatory (`consistent-type-imports`); `no-duplicate-imports`; hooks rules; `@tanstack/query` plugin. React-refresh rule must be disabled only in route files. |
 | Prettier | `npm run format:check` | `semi: false`, `singleQuote: true`, `jsxSingleQuote: true`, `printWidth: 80`, `trailingComma: es5`, LF. Import order is enforced by `@trivago/prettier-plugin-sort-imports` (fixed list in `.prettierrc`); Tailwind classes are sorted by `prettier-plugin-tailwindcss` (`cn`/`clsx` aware) against `src/styles/index.css`. |
 | TypeScript | `npm run build` (`tsc -b`) | `strict` + `noUnusedLocals`/`noUnusedParameters` — an unused import fails the build, not just lint. |
-| knip | `npm run knip` | Reports unused files/exports/deps. `src/components/ui/**`, `src/components/layout/app-title.tsx` and `src/tanstack-table.d.ts` are ignored; if you add an export used only by a route, knip still sees it — but a new unused export will fail the gate. |
+| knip | `npm run knip` | Reports unused files/exports/deps. Only `src/components/ui/**` is ignored (generated primitives, not analysed); everything else — `app-title.tsx`, `src/tanstack-table.d.ts` included — must be reachable, so a new unused file, export or dependency fails the gate. |
 
 Never add a `// eslint-disable` unless the rule genuinely cannot apply (the route-file
 `react-refresh` case is the established exception).

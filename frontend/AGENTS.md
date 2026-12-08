@@ -15,14 +15,16 @@ Local notes for `frontend/`. The full contract is one level up.
 
 1. `npm run test` runs **Vitest browser mode** (real Chromium via Playwright), not jsdom. First run:
    `npm run test:browser:install`.
-2. Only `/students` is implemented. Every other sidebar route falls through
-   `src/routes/_authenticated/$module.tsx` to `ComingSoonPage` — adding a route folder there makes
-   the route real; do not edit the catch-all.
+2. Every implemented route lives under a group (`/academics/*`, `/people/*`, `/finance/*`,
+   `/system/*`); only `/system/users-and-roles` still falls through a group `$module.tsx` to
+   `ComingSoonPage`. Never edit a catch-all — register the module in
+   `components/layout/data/sidebar-data.ts` and add the route folder.
 3. `src/routeTree.gen.ts` and everything in `src/components/ui/**` are generated — never hand-edit.
 4. Prettier is `semi: false` + single quotes + enforced import order (`@trivago` plugin) + Tailwind
    class sorting; run `npm run format` rather than fighting it.
 5. `npm run knip` must stay clean — don't leave unused exports, and don't extend its ignore list to
-   hide one.
+   hide one. `src/components/ui/**` is the only ignore; a primitive that nothing imports is deleted
+   together with any dependency only it used.
 
 ## Before you say "done"
 

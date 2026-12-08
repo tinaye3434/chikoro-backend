@@ -1,7 +1,7 @@
 import { apiClient } from './client'
 import type { Reference, ResourceResponse, SpringPage } from './types'
 
-export type StudentFields = {
+type StudentFields = {
   firstName: string
   surname: string
   email: string
@@ -35,11 +35,6 @@ export async function listStudents(params: StudentListParams) {
   const response = await apiClient.get<SpringPage<Student>>('/students', {
     params,
   })
-  return response.data
-}
-
-export async function getStudent(id: number) {
-  const response = await apiClient.get<Student>(`/students/${id}`)
   return response.data
 }
 

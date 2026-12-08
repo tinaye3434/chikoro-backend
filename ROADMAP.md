@@ -245,7 +245,7 @@ Add each one in the phase that first needs it, and document it in the owning spe
 
 | Piece | Why it is needed | First needed by |
 | --- | --- | --- |
-| More `getX` detail fetches | `getClassCourse` landed for the attendance roster (phase 8); the remaining `getX` calls are still unused, so knip keeps reporting `getStudent` as an unused export. Phases 11 and 12 needed none: an invoice row carries its items, and a payment names its invoice through an option loader (`listInvoiceOptions`), not a detail fetch | 13 |
+| More `getX` detail fetches | `getClassCourse` (attendance roster, phase 8) is the only detail fetch in `src/api/`; every other screen edits from the row it already has, so `knip` has no unused `getX` to report. Phases 11 and 12 needed none either: an invoice row carries its items, and a payment names its invoice through an option loader (`listInvoiceOptions`), not a detail fetch | 13 |
 
 ## Known backend filter gaps
 
