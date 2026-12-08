@@ -32,4 +32,8 @@ export const queryKeys = {
   attendanceSessionOptions: ['attendance-sessions', 'options'] as const,
   attendanceRecords: (params?: unknown) =>
     ['attendance-records', params] as const,
+  courseworkResults: (params?: unknown) =>
+    ['coursework-results', params] as const,
+  annualExamResults: (params?: unknown) =>
+    ['annual-exam-results', params] as const,
 }
