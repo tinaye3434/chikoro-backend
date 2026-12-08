@@ -93,19 +93,21 @@ Last verified: 2026-12-08
   (+ `/academics/classes/class-years`), `/people/students`, `/people/lecturers`,
   `/people/enrollments`, `/people/attendance` (+ `/people/attendance/records`),
   `/people/results` (+ `/people/results/annual-exams`), `/finance/fees`
-  (+ `/finance/fees/structures`), `/finance/invoices` and `/finance/payments`; settings live at
-  `/system/settings/*`. `/people/students` stays the richer
+  (+ `/finance/fees/structures`), `/finance/invoices`, `/finance/payments` and
+  `/system/users-and-roles` (+ `/system/users-and-roles/roles`); settings live at
+  `/system/settings/*`. Every sidebar entry is now a real screen — only `/system/help-center` still
+  renders `ComingSoonPage` through the `$module` catch-all. `/people/students` stays the richer
   reference (faceted filter, option lists), `/academics/schools` the plain one,
   `/finance/invoices` the reference for a flat-response row with a nested line-item editor
   (`useFieldArray`, `RecordDetailsDialog`'s `children` slot) and `/finance/payments` the reference for a
   **bare parent id** (`listInvoiceOptions()`, a synthesised facet chip) plus a write that recalculates
   another resource (`alsoInvalidate: [['invoices']]`, decision D7) and a cross-module drill-down
-  (`invoicePaymentsSearch()`). Every URL and group is
-  registered once in `components/layout/data/sidebar-data.ts`.
+  (`invoicePaymentsSearch()`). `/system/users-and-roles` is the reference for a **write-only field**
+  (`api/users.ts` types `password` as optional, the edit form never pre-fills it) and for a mutation
+  outside the CRUD save (`POST /api/users/{id}/password`, its own `ResetPasswordDialog`). Every URL
+  and group is registered once in `components/layout/data/sidebar-data.ts`.
   A two-resource entry uses sibling routes plus `components/crud/module-tabs.tsx` (see the
-  *Two-resource modules* section of `specs/30`). Finance has no placeholder left;
-  `/system/users-and-roles` is the only sidebar entry that still renders `ComingSoonPage`
-  through `frontend/src/routes/_authenticated/system/$module.tsx`.
+  *Two-resource modules* section of `specs/30`).
 - Frontend auth: `/sign-in` (`routes/(auth)/sign-in.tsx` + `features/auth/`) signs in through
   `GET /api/auth/csrf` then `POST /api/auth/login`, and `routes/_authenticated/route.tsx` guards every
   screen — `/` included — with the `GET /api/auth/me` probe, so an anonymous visitor lands on

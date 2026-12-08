@@ -1,7 +1,6 @@
 import { Link, type LinkProps } from '@tanstack/react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { type ModuleTarget } from '../use-counts'
 
 type KpiCardProps = {
   label: string
@@ -10,8 +9,6 @@ type KpiCardProps = {
   isError?: boolean
   /** Drill-down into the list this number counts. */
   to?: NonNullable<LinkProps['to']>
-  /** Drill-down into a module that is still a `$module` placeholder. */
-  moduleLink?: ModuleTarget
 }
 
 /** A single real total. Never renders a number the API did not return. */
@@ -21,15 +18,10 @@ export function KpiCard({
   isLoading,
   isError,
   to,
-  moduleLink,
 }: KpiCardProps) {
   const card = (
     <Card
-      className={
-        to || moduleLink
-          ? 'h-full transition-colors hover:bg-accent/40'
-          : 'h-full'
-      }
+      className={to ? 'h-full transition-colors hover:bg-accent/40' : 'h-full'}
     >
       <CardHeader className='pb-2'>
         <CardTitle className='text-sm font-medium text-muted-foreground'>
@@ -47,17 +39,6 @@ export function KpiCard({
       </CardContent>
     </Card>
   )
-
-  if (moduleLink)
-    return (
-      <Link
-        to={`/${moduleLink.group}/$module`}
-        params={{ module: moduleLink.slug }}
-        className='block rounded-xl focus-visible:outline-none'
-      >
-        {card}
-      </Link>
-    )
 
   if (!to) return card
   return (

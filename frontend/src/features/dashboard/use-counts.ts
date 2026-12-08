@@ -7,16 +7,9 @@ import {
 } from '@/api/dashboard'
 import { queryKeys } from '@/api/query-keys'
 import type { Reference } from '@/api/types'
-import { type ModuleGroupId } from '@/components/layout/data/sidebar-data'
 
 /** A dashboard is a snapshot, not a live view. */
 const DASHBOARD_STALE_TIME = 60 * 1000
-
-export type ModuleTarget = {
-  group: ModuleGroupId
-  /** `$module` segment of the group's placeholder route. */
-  slug: string
-}
 
 export type CountRequest = {
   label: string
@@ -24,8 +17,6 @@ export type CountRequest = {
   filters?: CountFilters
   /** Where the number comes from, so a card can drill into its list. */
   to?: NonNullable<LinkProps['to']>
-  /** Drill-down for a module that is still a `$module` placeholder. */
-  moduleLink?: ModuleTarget
 }
 
 export type KpiValue = {
@@ -34,7 +25,6 @@ export type KpiValue = {
   isLoading: boolean
   isError: boolean
   to?: NonNullable<LinkProps['to']>
-  moduleLink?: ModuleTarget
 }
 
 export type BarDatum = {
@@ -58,7 +48,6 @@ export function useResourceCounts(requests: CountRequest[]): KpiValue[] {
     isLoading: queries[index].isPending,
     isError: queries[index].isError,
     to: request.to,
-    moduleLink: request.moduleLink,
   }))
 }
 

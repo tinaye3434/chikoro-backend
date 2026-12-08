@@ -68,7 +68,6 @@ export function FinanceDashboard() {
               value={total.value}
               isLoading={total.isLoading}
               isError={total.isError}
-              moduleLink={total.moduleLink}
               to={total.to}
             />
           ))}

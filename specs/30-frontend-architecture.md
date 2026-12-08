@@ -85,11 +85,11 @@ there are no flat module URLs and no redirects.
   the sidebar scoped to that group plus a `GroupSwitcher` footer (other groups + "All groups").
 - `routes/_authenticated/<group>/index.tsx` is the group dashboard
   (`features/dashboard/groups/<group>.tsx`), and `routes/_authenticated/<group>/$module.tsx` is the
-  group's catch-all: any unmapped single segment (`/system/users-and-roles`) renders `ComingSoonPage`
+  group's catch-all: any unmapped single segment (`/system/help-center`) renders `ComingSoonPage`
   **inside that group's shell**. Adding a real module means creating
   `routes/_authenticated/<group>/<module>/index.tsx`, which then takes precedence — you do not edit the
-  catch-all and you do not add a top-level route. Finance is complete (`/finance/fees` (+ structures),
-  `/finance/invoices`, `/finance/payments`), so `/system/users-and-roles` is the only placeholder left.
+  catch-all and you do not add a top-level route. Every sidebar entry is a real screen now;
+  `/system/help-center` is the only URL that still falls through.
 - Settings moved with the group: `/system/settings`, `/system/settings/account`, `.../appearance`,
   `.../notifications`, `.../display`. `/settings/*` no longer exists.
 
@@ -110,9 +110,9 @@ own group prefix; never restate a module list in a component.
 
 ### Two-resource modules
 
-Seven sidebar entries are backed by two endpoints each — academic years (+ terms), classes (+ class
-years), courses (+ offerings), attendance (+ records), results (+ coursework and annual exams) and
-fee types (+ structures). The convention (decision D1 in `ROADMAP.md`)
+Eight sidebar entries are backed by two endpoints each — academic years (+ terms), classes (+ class
+years), courses (+ offerings), attendance (+ records), results (+ coursework and annual exams), fee
+types (+ structures) and users (+ roles). The convention (decision D1 in `ROADMAP.md`)
 is **one route per resource plus a shared tab strip** — not tabs inside a single route, because each
 resource needs its own `page`/`size`/`sort` and therefore its own `validateSearch`.
 

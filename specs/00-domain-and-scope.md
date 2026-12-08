@@ -98,7 +98,7 @@ no feature folder for it yet.
 | Finance | `/finance/invoices` | `/api/invoices` (+ `/{id}/items`) | **implemented** (`features/invoices/`) — flat `InvoiceResponse`, nested line-item editor |
 | Finance | `/finance/payments` | `/api/payments` | **implemented** (`features/payments/`) — bare `invoiceId`, `listInvoiceOptions()` labels, invoice → payments drill-down |
 | System | `/system` | counts over `/api/users`, `/api/roles` | dashboard, `features/dashboard/groups/system.tsx` |
-| System | `/system/users-and-roles` | `/api/users`, `/api/roles` | `ComingSoonPage` |
+| System | `/system/users-and-roles` | `/api/users`, `/api/roles` | **implemented** (`features/users/`, `features/roles/`) — write-only password, reset via `POST /api/users/{id}/password` |
 | System | `/system/settings/*` | — | template pages (`features/settings/`) |
 | System | `/system/help-center` | — | template page |
 

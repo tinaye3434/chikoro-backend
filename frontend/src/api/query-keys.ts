@@ -9,6 +9,15 @@ export const queryKeys = {
   schools: (params?: unknown) => ['schools', params] as const,
   schoolOptions: ['schools', 'options'] as const,
   userOptions: ['users', 'options'] as const,
+  users: (params?: unknown) => ['users', params] as const,
+  user: (id: number) => ['users', id] as const,
+  roles: (params?: unknown) => ['roles', params] as const,
+  role: (id: number) => ['roles', id] as const,
+  /**
+   * Under the `roles` prefix on purpose: a role write renames the label every
+   * user row shows, so invalidating `['roles']` has to refresh this list too.
+   */
+  roleOptions: ['roles', 'options'] as const,
   programmes: (params?: unknown) => ['programmes', params] as const,
   programmeOptions: ['programmes', 'options'] as const,
   courses: (params?: unknown) => ['courses', params] as const,

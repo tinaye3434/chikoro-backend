@@ -46,6 +46,11 @@ export function listUserOptions(): Promise<Reference[]> {
   return listOptions('/users', { sort: 'username,asc', labelField: 'username' })
 }
 
+/** Role options for `Select`s, sorted by name; also the user form's role picker. */
+export function listRoleOptions(): Promise<Reference[]> {
+  return listOptions('/roles', { sort: 'name,asc', labelField: 'name' })
+}
+
 /** Academic year options for `Select`s, newest first. */
 export function listAcademicYearOptions(): Promise<Reference[]> {
   return listOptions('/academic-years', {

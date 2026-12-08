@@ -41,7 +41,7 @@ Last updated: 2026-12-08
 | 10 | `/finance/fees`: fee types and fee structures | `[x]` |
 | 11 | `/finance/invoices`: invoices and line items | `[x]` |
 | 12 | `/finance/payments` | `[x]` |
-| 13 | `/system/users-and-roles` | `[ ]` |
+| 13 | `/system/users-and-roles` | `[x]` |
 | T1 | Authentication and role enforcement | `[~]` |
 | T2 | Dashboard aggregates beyond per-resource counts | `[ ]` |
 | T3 | Invoice envelope decision | `[x]` |
@@ -199,18 +199,22 @@ flat URLs are gone. Decision D6 records the group map. Commit `5e6844e`.
 
 ## Remaining screens
 
-One phase is left. It replaces the last `ComingSoonPage` — served by
-`frontend/src/routes/_authenticated/system/$module.tsx` — with a real route folder, following the
-add-frontend-module playbook end to end, and registers the URL in `navByGroup[<group>]`
-(`components/layout/data/sidebar-data.ts`) so the sidebar, the command palette and the group
-dashboard agree.
+None: phase 13 was the last `ComingSoonPage` behind a sidebar entry. The catch-all
+`frontend/src/routes/_authenticated/system/$module.tsx` stays for `/system/help-center`, which is a
+template page by design.
 
-### Phase 13 — `/system/users-and-roles`
+### Phase 13 — `/system/users-and-roles` ✅
 
-- **Endpoints** — `/api/users` (no filter; sort `username`) and `/api/roles` (no filter; sort `name`).
-- **Depends on** — phase 5, so the lecturer link is meaningful; otherwise independent.
-- **Backend** — none; BCrypt hashing and the eight-character minimum are server-side.
-- **Frontend** — the first write-only field. A password is never returned, so the edit form treats it as optional and never pre-fills it; `components/password-input.tsx` already exists.
+Users on `/system/users-and-roles` and roles on `/system/users-and-roles/roles`, with no backend
+change: `/api/users` (no filter; sort `username`) already returns `role` as a `Reference`, so a row can
+name and pre-select its role without a probe, and `/api/roles` (no filter; sort `name`) already rejects
+a non-`RoleEnum` name with `400` and a duplicate with `409`. `api/users.ts` types `password` as optional
+— write-only, required on create, blank on edit keeps the stored hash — and the reset is its own
+mutation (`POST /api/users/{id}/password` → `204`) behind `features/users/reset-password-dialog.tsx`,
+because it ends that account's sessions. `features/roles/` offers the four canonical names as a
+`Select` instead of free text, so `RoleService.canonicalName` can never be tripped by a typo. The
+system dashboard counts users and roles, and both cards now drill into their lists; `PlannedCard` and
+`KpiCard`'s `moduleLink` were deleted because nothing is planned any more. Commits `…`.
 
 ## Cross-cutting tracks
 
@@ -240,9 +244,9 @@ anonymous visitor to `/sign-in?redirect=<url>`, and logout in the account menu. 
 ### T2 — Dashboard aggregates
 
 The group dashboards already count real rows per resource (`api/dashboard.ts#countResource`,
-`page=0&size=1` → `totalElements`) and mark unbuilt modules as planned. Missing: one aggregate
-endpoint (enrolments, attendance, outstanding balances) so a dashboard does not fan out into N count
-calls, plus a cross-group summary. Only meaningful after phases 7, 8 and 11.
+`page=0&size=1` → `totalElements`), and since phase 13 every card drills into its list. Missing: one
+aggregate endpoint (enrolments, attendance, outstanding balances) so a dashboard does not fan out into
+N count calls, plus a cross-group summary.
 
 ### T3 — Invoice envelope decision
 

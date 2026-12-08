@@ -45,20 +45,22 @@ college money**. This system models exactly that spine:
 Intended users: the registrar/administrator (everything), lecturers (attendance and results for
 their own courses) and students or guardians (read-only invoices).
 
-> **Status.** The API for all of the above is implemented; the UI covers part of it. `/` is a group
-> launcher (Academics · People · Finance · System) and the real screens today are the academics
-> catalogue — schools, programmes, courses (+ offerings), academic years (+ terms), classes (+ class
-> years) — the people directory — students, lecturers, enrollments, attendance (+ records), results
-> (+ annual exams) — and the finance catalogue — fee types and fee structures. Every other module
-> renders a "coming soon" page inside its group. The API is **session-cookie authenticated**: reads
-> need a signed-in user, writes (and `/api/users`, `/api/roles`) need the `ADMIN` role, and unsafe
-> methods carry the `X-XSRF-TOKEN` header ([§8.8](#88-authentication-and-csrf)). The SPA does not
-> have its login screen yet, so today you drive the API through `curl`/Swagger with a session cookie.
+> **Status.** The API for all of the above is implemented, and so is every screen. `/` is a group
+> launcher (Academics · People · Finance · System) behind a sign-in page; each group owns a sidebar
+> and its modules are real: the academics catalogue — schools, programmes, courses (+ offerings),
+> academic years (+ terms), classes (+ class years) — the people directory — students, lecturers,
+> enrollments, attendance (+ records), results (+ annual exams) — the finance catalogue — fee types
+> and fee structures, invoices, payments — and `/system/users-and-roles`. The API is
+> **session-cookie authenticated**: reads need a signed-in user, writes (and `/api/users`,
+> `/api/roles`) need the `ADMIN` role, and unsafe methods carry the `X-XSRF-TOKEN` header
+> ([§8.8](#88-authentication-and-csrf)). The SPA signs in at `/sign-in` and bounces an anonymous
+> visitor there from any URL; `mvn spring-boot:run` seeds `superadmin` / `Superadmin@123` locally
+> ([§6.3](#63-backend)), so you can open the UI instead of using `curl`.
 
 ## 2. Features
 
 Status legend: **API** = complete and tested REST endpoints · **UI** = a real screen exists in
-`frontend/` (`✔`) or falls back to the "coming soon" page.
+`frontend/` (`✔`).
 
 ### Academics and calendar
 
@@ -78,7 +80,7 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | Students with student number, contact details, school and optional login | `/api/students` | **✔** |
 | Lecturers with contact details, gender, school and optional login | `/api/lecturers` | **✔** |
 | Enrolments of students into class-academic-years, with `ENROLLED`/`COMPLETED`/`WITHDRAWN` | `/api/student-enrollments` | **✔** |
-| Users (write-only BCrypt password) and roles | `/api/users`, `/api/roles` | soon |
+| Users (write-only BCrypt password) and roles | `/api/users`, `/api/roles` | **✔** |
 
 ### Teaching and assessment
 
@@ -640,9 +642,9 @@ in. Before calling a change finished, grep your diff for the four drift points �
 
 | Area | Today | Intended |
 | --- | --- | --- |
-| Authentication | Session-cookie login/`me`/logout/CSRF with `ADMIN` gates on every write (`security/`, [§8.8](#88-authentication-and-csrf)); no login screen in the SPA yet | Sign-in screen, auth guard and role-aware UI in the SPA, plus row-level scoping per actor (both under `ROADMAP` T1) |
-| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years), `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams) and `/finance/*` (`/finance/fees` + structures, `/finance/invoices`, `/finance/payments`) are real screens behind their group sidebars | One screen per sidebar entry, replacing each group's `ComingSoonPage` catch-all (only `/system/users-and-roles` is left) |
-| Dashboard | `/` is a group launcher; each group dashboard counts real rows through `countResource` and marks the unbuilt modules as planned | Aggregates for enrolments, attendance and outstanding balances (`ROADMAP` T2) |
+| Authentication | Session-cookie login/`me`/logout/CSRF with `ADMIN` gates on every write (`security/`, [§8.8](#88-authentication-and-csrf)), `/sign-in` in the SPA, a guard on every screen and a role-aware shell | Row-level scoping per actor (`ROADMAP` T1) — until then the actor model is coarse: any session reads every resource |
+| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years), `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams), `/finance/*` (`/finance/fees` + structures, `/finance/invoices`, `/finance/payments`) and `/system/users-and-roles` + roles are real screens behind their group sidebars | Every sidebar entry is a real screen; only `/system/help-center` still renders the template page |
+| Dashboard | `/` is a group launcher; each group dashboard counts real rows through `countResource` and every card drills into its list | Aggregates for enrolments, attendance and outstanding balances (`ROADMAP` T2) |
 | Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope — settled in `ROADMAP` D3: the frontend models the flat shape explicitly | Unchanged unless an items projection is ever needed |
 | Restore / bulk / cursor paging | Not implemented | Restore soft-deleted rows, bulk import, cursor pagination |
 | Reporting | Results exist as data only | Transcripts, statements of account, receipt and invoice PDFs |

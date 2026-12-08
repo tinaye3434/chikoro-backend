@@ -57,6 +57,8 @@ import { Route as AuthenticatedSystemSettingsAccountRouteImport } from './routes
 import { Route as AuthenticatedSystemSettingsAppearanceRouteImport } from './routes/_authenticated/system/settings/appearance'
 import { Route as AuthenticatedSystemSettingsDisplayRouteImport } from './routes/_authenticated/system/settings/display'
 import { Route as AuthenticatedSystemSettingsNotificationsRouteImport } from './routes/_authenticated/system/settings/notifications'
+import { Route as AuthenticatedSystemUsersAndRolesIndexRouteImport } from './routes/_authenticated/system/users-and-roles/index'
+import { Route as AuthenticatedSystemUsersAndRolesRolesRouteImport } from './routes/_authenticated/system/users-and-roles/roles'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -337,6 +339,18 @@ const AuthenticatedSystemSettingsNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
   } as any)
+const AuthenticatedSystemUsersAndRolesIndexRoute =
+  AuthenticatedSystemUsersAndRolesIndexRouteImport.update({
+    id: '/users-and-roles/',
+    path: '/users-and-roles/',
+    getParentRoute: () => AuthenticatedSystemRouteRoute,
+  } as any)
+const AuthenticatedSystemUsersAndRolesRolesRoute =
+  AuthenticatedSystemUsersAndRolesRolesRouteImport.update({
+    id: '/users-and-roles/roles',
+    path: '/users-and-roles/roles',
+    getParentRoute: () => AuthenticatedSystemRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedLauncherIndexRoute
@@ -370,6 +384,7 @@ export interface FileRoutesByFullPath {
   '/system/settings/appearance': typeof AuthenticatedSystemSettingsAppearanceRoute
   '/system/settings/display': typeof AuthenticatedSystemSettingsDisplayRoute
   '/system/settings/notifications': typeof AuthenticatedSystemSettingsNotificationsRoute
+  '/system/users-and-roles/roles': typeof AuthenticatedSystemUsersAndRolesRolesRoute
   '/academics/academic-years/': typeof AuthenticatedAcademicsAcademicYearsIndexRoute
   '/academics/classes/': typeof AuthenticatedAcademicsClassesIndexRoute
   '/academics/courses/': typeof AuthenticatedAcademicsCoursesIndexRoute
@@ -385,6 +400,7 @@ export interface FileRoutesByFullPath {
   '/people/students/': typeof AuthenticatedPeopleStudentsIndexRoute
   '/system/help-center/': typeof AuthenticatedSystemHelpCenterIndexRoute
   '/system/settings/': typeof AuthenticatedSystemSettingsIndexRoute
+  '/system/users-and-roles/': typeof AuthenticatedSystemUsersAndRolesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AuthenticatedLauncherIndexRoute
@@ -413,6 +429,7 @@ export interface FileRoutesByTo {
   '/system/settings/appearance': typeof AuthenticatedSystemSettingsAppearanceRoute
   '/system/settings/display': typeof AuthenticatedSystemSettingsDisplayRoute
   '/system/settings/notifications': typeof AuthenticatedSystemSettingsNotificationsRoute
+  '/system/users-and-roles/roles': typeof AuthenticatedSystemUsersAndRolesRolesRoute
   '/academics/academic-years': typeof AuthenticatedAcademicsAcademicYearsIndexRoute
   '/academics/classes': typeof AuthenticatedAcademicsClassesIndexRoute
   '/academics/courses': typeof AuthenticatedAcademicsCoursesIndexRoute
@@ -428,6 +445,7 @@ export interface FileRoutesByTo {
   '/people/students': typeof AuthenticatedPeopleStudentsIndexRoute
   '/system/help-center': typeof AuthenticatedSystemHelpCenterIndexRoute
   '/system/settings': typeof AuthenticatedSystemSettingsIndexRoute
+  '/system/users-and-roles': typeof AuthenticatedSystemUsersAndRolesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -464,6 +482,7 @@ export interface FileRoutesById {
   '/_authenticated/system/settings/appearance': typeof AuthenticatedSystemSettingsAppearanceRoute
   '/_authenticated/system/settings/display': typeof AuthenticatedSystemSettingsDisplayRoute
   '/_authenticated/system/settings/notifications': typeof AuthenticatedSystemSettingsNotificationsRoute
+  '/_authenticated/system/users-and-roles/roles': typeof AuthenticatedSystemUsersAndRolesRolesRoute
   '/_authenticated/academics/academic-years/': typeof AuthenticatedAcademicsAcademicYearsIndexRoute
   '/_authenticated/academics/classes/': typeof AuthenticatedAcademicsClassesIndexRoute
   '/_authenticated/academics/courses/': typeof AuthenticatedAcademicsCoursesIndexRoute
@@ -479,6 +498,7 @@ export interface FileRoutesById {
   '/_authenticated/people/students/': typeof AuthenticatedPeopleStudentsIndexRoute
   '/_authenticated/system/help-center/': typeof AuthenticatedSystemHelpCenterIndexRoute
   '/_authenticated/system/settings/': typeof AuthenticatedSystemSettingsIndexRoute
+  '/_authenticated/system/users-and-roles/': typeof AuthenticatedSystemUsersAndRolesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -514,6 +534,7 @@ export interface FileRouteTypes {
     | '/system/settings/appearance'
     | '/system/settings/display'
     | '/system/settings/notifications'
+    | '/system/users-and-roles/roles'
     | '/academics/academic-years/'
     | '/academics/classes/'
     | '/academics/courses/'
@@ -529,6 +550,7 @@ export interface FileRouteTypes {
     | '/people/students/'
     | '/system/help-center/'
     | '/system/settings/'
+    | '/system/users-and-roles/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -557,6 +579,7 @@ export interface FileRouteTypes {
     | '/system/settings/appearance'
     | '/system/settings/display'
     | '/system/settings/notifications'
+    | '/system/users-and-roles/roles'
     | '/academics/academic-years'
     | '/academics/classes'
     | '/academics/courses'
@@ -572,6 +595,7 @@ export interface FileRouteTypes {
     | '/people/students'
     | '/system/help-center'
     | '/system/settings'
+    | '/system/users-and-roles'
   id:
     | '__root__'
     | '/_authenticated'
@@ -607,6 +631,7 @@ export interface FileRouteTypes {
     | '/_authenticated/system/settings/appearance'
     | '/_authenticated/system/settings/display'
     | '/_authenticated/system/settings/notifications'
+    | '/_authenticated/system/users-and-roles/roles'
     | '/_authenticated/academics/academic-years/'
     | '/_authenticated/academics/classes/'
     | '/_authenticated/academics/courses/'
@@ -622,6 +647,7 @@ export interface FileRouteTypes {
     | '/_authenticated/people/students/'
     | '/_authenticated/system/help-center/'
     | '/_authenticated/system/settings/'
+    | '/_authenticated/system/users-and-roles/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -972,6 +998,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSystemSettingsNotificationsRouteImport
       parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
     }
+    '/_authenticated/system/users-and-roles/': {
+      id: '/_authenticated/system/users-and-roles/'
+      path: '/users-and-roles'
+      fullPath: '/system/users-and-roles/'
+      preLoaderRoute: typeof AuthenticatedSystemUsersAndRolesIndexRouteImport
+      parentRoute: typeof AuthenticatedSystemRouteRoute
+    }
+    '/_authenticated/system/users-and-roles/roles': {
+      id: '/_authenticated/system/users-and-roles/roles'
+      path: '/users-and-roles/roles'
+      fullPath: '/system/users-and-roles/roles'
+      preLoaderRoute: typeof AuthenticatedSystemUsersAndRolesRolesRouteImport
+      parentRoute: typeof AuthenticatedSystemRouteRoute
+    }
   }
 }
 
@@ -1126,7 +1166,9 @@ interface AuthenticatedSystemRouteRouteChildren {
   AuthenticatedSystemSettingsRouteRoute: typeof AuthenticatedSystemSettingsRouteRouteWithChildren
   AuthenticatedSystemModuleRoute: typeof AuthenticatedSystemModuleRoute
   AuthenticatedSystemIndexRoute: typeof AuthenticatedSystemIndexRoute
+  AuthenticatedSystemUsersAndRolesRolesRoute: typeof AuthenticatedSystemUsersAndRolesRolesRoute
   AuthenticatedSystemHelpCenterIndexRoute: typeof AuthenticatedSystemHelpCenterIndexRoute
+  AuthenticatedSystemUsersAndRolesIndexRoute: typeof AuthenticatedSystemUsersAndRolesIndexRoute
 }
 
 const AuthenticatedSystemRouteRouteChildren: AuthenticatedSystemRouteRouteChildren =
@@ -1135,8 +1177,12 @@ const AuthenticatedSystemRouteRouteChildren: AuthenticatedSystemRouteRouteChildr
       AuthenticatedSystemSettingsRouteRouteWithChildren,
     AuthenticatedSystemModuleRoute: AuthenticatedSystemModuleRoute,
     AuthenticatedSystemIndexRoute: AuthenticatedSystemIndexRoute,
+    AuthenticatedSystemUsersAndRolesRolesRoute:
+      AuthenticatedSystemUsersAndRolesRolesRoute,
     AuthenticatedSystemHelpCenterIndexRoute:
       AuthenticatedSystemHelpCenterIndexRoute,
+    AuthenticatedSystemUsersAndRolesIndexRoute:
+      AuthenticatedSystemUsersAndRolesIndexRoute,
   }
 
 const AuthenticatedSystemRouteRouteWithChildren =
