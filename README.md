@@ -48,10 +48,11 @@ their own courses) and students or guardians (read-only invoices).
 > **Status.** The API for all of the above is implemented; the UI covers part of it. `/` is a group
 > launcher (Academics · People · Finance · System) and the real screens today are the academics
 > catalogue — schools, programmes, courses (+ offerings), academic years (+ terms), classes (+ class
-> years) — and the people directory — students, lecturers. Every other module renders a "coming soon"
-> page inside its group. There is also **no authentication yet**: every `/api/**` endpoint is open and
-> the `User`/`Role` tables are data only. Treat this as a trusted-network system until access control
-> is built.
+> years) — the people directory — students, lecturers, enrollments, attendance (+ records), results
+> (+ annual exams) — and the finance catalogue — fee types and fee structures. Every other module
+> renders a "coming soon" page inside its group. There is also **no authentication yet**: every
+> `/api/**` endpoint is open and the `User`/`Role` tables are data only. Treat this as a
+> trusted-network system until access control is built.
 
 ## 2. Features
 
@@ -91,7 +92,7 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 
 | Capability | API | UI |
 | --- | --- | --- |
-| Fee types (catalogue) and fee structures (amount + currency per school) | `/api/fee-types`, `/api/fee-structures` | soon |
+| Fee types (catalogue) and fee structures (amount + currency per school) | `/api/fee-types`, `/api/fee-structures` | **✔** |
 | Invoices with line items; totals, balance and status derived server-side | `/api/invoices`, `/api/invoices/{id}/items` | soon |
 | Payments against invoices, auto-generated receipt numbers, invoice recalculated on change | `/api/payments` | soon |
 
@@ -573,7 +574,7 @@ in. Before calling a change finished, grep your diff for the four drift points �
 | Area | Today | Intended |
 | --- | --- | --- |
 | Authentication | No auth: every endpoint is open and `User`/`Role` are inert data | Login, tokens, enforced roles (admin / lecturer / student-guardian) |
-| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years) and `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams) are real screens behind their group sidebars | One screen per sidebar entry, replacing each group's `ComingSoonPage` catch-all |
+| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years), `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams) and `/finance/fees` + `/finance/fees/structures` are real screens behind their group sidebars | One screen per sidebar entry, replacing each group's `ComingSoonPage` catch-all |
 | Dashboard | `/` is a group launcher; each group dashboard counts real rows through `countResource` and marks the unbuilt modules as planned | Aggregates for enrolments, attendance and outstanding balances (`ROADMAP` T2) |
 | Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope | Accept the special case, or add an items projection to the envelope |
 | Restore / bulk / cursor paging | Not implemented | Restore soft-deleted rows, bulk import, cursor pagination |

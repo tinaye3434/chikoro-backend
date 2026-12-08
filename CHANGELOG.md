@@ -161,6 +161,26 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 - Docs: phase 9 of `ROADMAP.md` closed (and moved to the completed phases), the `/people/results` row in
   `specs/00`, the independent-two-resource convention in `specs/30`, the module/test lists in `specs/40`,
   and the `README.md` / `AGENTS.md` status. (`dd087f8`)
+- Frontend: `/finance/fees` and `/finance/fees/structures` - the last Finance placeholder becomes a
+  two-resource module behind the shared `ModuleTabs` strip. Fee types are a flat catalogue (no facet,
+  `code,asc` default, `code`/`name` sort); fee structures carry a **school** facet keyed on the
+  `school` column id and written to `?schoolId=` - the only filter the endpoint has - plus
+  `amount`/`currency` sorts and an `amount,asc` default, with the amount and the currency in their own
+  cells so both stay sortable. The zod forms mirror the backend (`amount` strictly positive,
+  `currency` a `Select` over `CurrencyEnum`, `code`/`name` trimmed), so the duplicate `409`s and the
+  `404` for an unknown school or fee type land in the form's root slot. (`ae0741e`)
+- Frontend: `api/fee-types.ts`, `api/fee-structures.ts`, a shared `api/currency.ts` for `CurrencyEnum`,
+  and `listFeeTypeOptions()` (`CODE · Name`) - a fee structure response carries both references, so no
+  table needs a lookup map. (`62d628c`)
+- Frontend: `lib/money.ts` (+ tests) - `formatAmount`/`formatMoney` always show the two decimals of
+  `DECIMAL(38,2)` and append the ISO code (`1,250.00 USD`) instead of a symbol, because `ZWG` has none;
+  `features/fees/` holds the tab strip and the `amount`/`currency` fields both schemas reuse.
+  (`62d628c`)
+- Frontend: the Finance dashboard counts fee types and fee structures and its two KPI cards now drill
+  into the real routes; invoices and payments stay `planned-card`s. (`fb989ee`)
+- Docs: phase 10 of `ROADMAP.md` closed (and moved to the completed phases), the `/finance/fees` row in
+  `specs/00`, the fee-pair convention and `lib/money.ts` in `specs/30`, the module/test lists in
+  `specs/40`, the `README.md` status/§2/§12 rows and the `AGENTS.md` status. (`ae0741e`)
 
 ### Changed
 

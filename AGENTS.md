@@ -76,8 +76,9 @@ Last verified: 2026-12-08
   `/academics/programmes`, `/academics/courses` (+ `/academics/courses/offerings`),
   `/academics/academic-years` (+ `/academics/academic-years/terms`), `/academics/classes`
   (+ `/academics/classes/class-years`), `/people/students`, `/people/lecturers`,
-  `/people/enrollments`, `/people/attendance` (+ `/people/attendance/records`) and
-  `/people/results` (+ `/people/results/annual-exams`); settings live at
+  `/people/enrollments`, `/people/attendance` (+ `/people/attendance/records`),
+  `/people/results` (+ `/people/results/annual-exams`) and `/finance/fees`
+  (+ `/finance/fees/structures`); settings live at
   `/system/settings/*`. `/people/students` stays the richer
   reference (faceted filter, option lists), `/academics/schools` the plain one. Every URL and group is
   registered once in `components/layout/data/sidebar-data.ts`.

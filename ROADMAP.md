@@ -38,7 +38,7 @@ Last updated: 2026-12-08
 | 7 | `/people/enrollments` | `[x]` |
 | 8 | `/people/attendance`: sessions and records | `[x]` |
 | 9 | `/people/results`: coursework and annual exam | `[x]` |
-| 10 | `/finance/fees`: fee types and fee structures | `[ ]` |
+| 10 | `/finance/fees`: fee types and fee structures | `[x]` |
 | 11 | `/finance/invoices`: invoices and line items | `[?]` |
 | 12 | `/finance/payments` | `[ ]` |
 | 13 | `/system/users-and-roles` | `[ ]` |
@@ -104,6 +104,22 @@ records table labels the bare `attendanceSessionId` through `sessionLabels`. Col
 sort keys, so the `classCourse`, `term` and `student` joins are unsortable. `/people/results` is now the
 last People `ComingSoonPage`. Commit `30f329c`.
 
+### Phase 10 — `/finance/fees`
+
+Fee types and fee structures on sibling routes `/finance/fees` and `/finance/fees/structures`. No
+backend change: `/api/fee-types` (no filter; `code`/`name` sort) and `/api/fee-structures`
+(`schoolId` filter; `amount`/`currency` sort) already existed, with the duplicate-code and
+duplicate-`(school, feeType, currency)` `409`s and `amount` on
+`@DecimalMin(value = "0", inclusive = false)`. Frontend: `api/fee-types.ts`, `api/fee-structures.ts`,
+a shared `api/currency.ts` and `listFeeTypeOptions()`; `features/fees/` for the tab strip plus the
+`amount`/`currency` zod fields both schemas reuse; `features/fee-types/` (`code,asc` default, no
+facet — the endpoint has none) and `features/fee-structures/` (a school facet on `?schoolId=`,
+`amount,asc` default, amount and currency in separate sortable cells, both references rendered from
+the response so no lookup map is needed). `lib/money.ts` formats amounts with two decimals and the
+ISO code, because `ZWG` has no stable symbol. The finance dashboard counts both resources and drills
+into both routes, leaving invoices and payments as planned cards. Commits `62d628c`, `ae0741e`,
+`fb989ee`.
+
 ### Phase 9 — `/people/results`
 
 Coursework and annual exam results on sibling routes `/people/results` and
@@ -139,13 +155,6 @@ Each phase replaces one `ComingSoonPage` served by
 add-frontend-module playbook end to end, and registers the URL in `navByGroup[<group>]`
 (`components/layout/data/sidebar-data.ts`) so the sidebar, the command palette and the group
 dashboard agree.
-
-### Phase 10 — `/finance/fees`
-
-- **Endpoints** — `/api/fee-types` (no filter, a global catalogue; sort `code`, `name`) and `/api/fee-structures` (filter `schoolId`; sort `amount`, `currency`).
-- **Depends on** — phase 1.
-- **Backend** — none; a fee structure is fee type plus school plus amount plus currency, with no term.
-- **Frontend** — a two-resource module, plus `CurrencyEnum` values and money formatting.
 
 ### Phase 11 — `/finance/invoices`
 

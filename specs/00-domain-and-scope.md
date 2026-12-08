@@ -91,7 +91,7 @@ no feature folder for it yet.
 | People | `/people/attendance` | `/api/attendance-sessions`, `/api/attendance-records` | **implemented** (`features/attendance-sessions/`, `features/attendance-records/`) |
 | People | `/people/results` | `/api/coursework-results`, `/api/annual-exam-results` | **implemented** (`features/coursework-results/`, `features/annual-exam-results/`) |
 | Finance | `/finance` | counts over `/api/fee-types`, `/api/fee-structures` | dashboard, `features/dashboard/groups/finance.tsx` |
-| Finance | `/finance/fees` | `/api/fee-types`, `/api/fee-structures` | `ComingSoonPage` |
+| Finance | `/finance/fees` | `/api/fee-types`, `/api/fee-structures` | **implemented** (`features/fee-types/`, `features/fee-structures/`) |
 | Finance | `/finance/invoices` | `/api/invoices` (+ `/{id}/items`) | `ComingSoonPage` |
 | Finance | `/finance/payments` | `/api/payments` | `ComingSoonPage` |
 | System | `/system` | counts over `/api/users`, `/api/roles` | dashboard, `features/dashboard/groups/system.tsx` |
