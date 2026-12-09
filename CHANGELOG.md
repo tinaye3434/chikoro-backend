@@ -356,6 +356,15 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   the generated files that are off-limits, the issue templates lost their `Shadcn-Admin` wording, and
   `ci.yml` runs Node 22 with an npm cache and executes `npm run knip` instead of a commented-out
   `pnpm knip`; `specs/40` records that CI runs the same gates. (`d123f64`)
+- Frontend: `RoleEnum` has one frontend source again - `api/auth.ts` declares `ROLE_NAMES` as an
+  `as const` array like every other enum and derives `RoleName`, `ROLE_LABELS` and `AuthUser.role`
+  from it, so the roles form imports the list instead of restating the four names, its hint borrows
+  the same array and the sidebar test's role union reuses `RoleName`;
+  `features/roles/schema.test.ts` pins that the form accepts exactly those values. (`a0fbc77`)
+- Docs: `specs/31` §D records where a frontend enum lives (in the resource module for a single
+  consumer, its own `api/<enum>.ts` when shared) and the order to edit when a value changes, with the
+  enum invariant row and the *Never do this* list following; `specs/30` names the one `RoleEnum` list
+  in `api/auth.ts`, and `specs/40` lists the new roles schema test. (`a0fbc77`)
 
 ### Removed
 
