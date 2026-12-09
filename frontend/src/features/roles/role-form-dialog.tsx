@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { ROLE_NAMES } from '@/api/auth'
 import { normalizeApiError } from '@/api/client'
 import type { Role, RoleInput } from '@/api/roles'
 import { Button } from '@/components/ui/button'
@@ -28,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { roleSchema, ROLE_NAMES, type RoleFormValues } from './schema'
+import { roleSchema, type RoleFormValues } from './schema'
 
 type Props = {
   open: boolean
@@ -108,8 +109,8 @@ export function RoleFormDialog({ open, role, onOpenChange, onSubmit }: Props) {
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    The set is fixed by the API: ADMIN, LECTURER, STUDENT,
-                    GUARDIAN. A duplicate name is rejected.
+                    The set is fixed by the API: {ROLE_NAMES.join(', ')}. A
+                    duplicate name is rejected.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

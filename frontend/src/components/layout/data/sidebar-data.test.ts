@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { type RoleName } from '@/api/auth'
 import {
   moduleGroupById,
   moduleGroups,
@@ -78,9 +79,7 @@ describe('sidebar-data module registry', () => {
 
 describe('visibleNavGroups', () => {
   /** Every URL one role can reach, across all four groups. */
-  function urlsFor(
-    role: 'ADMIN' | 'LECTURER' | 'STUDENT' | 'GUARDIAN' | undefined
-  ) {
+  function urlsFor(role: RoleName | undefined) {
     return moduleGroups.flatMap((group) =>
       visibleNavGroups(group.id, role).flatMap((section) =>
         section.items.flatMap((item) =>

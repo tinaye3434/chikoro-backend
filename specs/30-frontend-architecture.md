@@ -1,6 +1,6 @@
 # 30 — Frontend architecture
 
-Last verified: 2026-12-08
+Last verified: 2026-12-09
 
 `frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with sixteen real
 feature modules under `src/features/` — `schools`, `programmes`, `courses`, `class-courses`,
@@ -263,7 +263,7 @@ each:
 
 | Piece | File | Does |
 | --- | --- | --- |
-| API module | `src/api/auth.ts` | `signIn` (CSRF token first, then `POST /api/auth/login`), `fetchCurrentUser` (`GET /api/auth/me`, `401` → `null`), `signOut` (a `401` is tolerated), `isUnauthorized`, `ROLE_LABELS` |
+| API module | `src/api/auth.ts` | `signIn` (CSRF token first, then `POST /api/auth/login`), `fetchCurrentUser` (`GET /api/auth/me`, `401` → `null`), `signOut` (a `401` is tolerated), `isUnauthorized`, and the one `RoleEnum` list the shell and the roles form read: `ROLE_NAMES` (array), `RoleName` (derived union) and `ROLE_LABELS` |
 | Session probe | `features/auth/queries.ts` | `currentUserQueryOptions` on `queryKeys.currentUser` — `retry: false`, `staleTime` of five minutes so a navigation is not a round trip; `useCurrentUser()` for the chrome and `useCanWrite()` (`role === 'ADMIN'`) for the write affordances |
 | Guard | `routes/_authenticated/route.tsx` | `beforeLoad` → `queryClient.ensureQueryData(currentUserQueryOptions)`; `null` throws `redirect({ to: '/sign-in', search: { redirect: location.href } })` |
 

@@ -2,26 +2,33 @@ import axios from 'axios'
 import { apiClient } from './client'
 
 /**
- * `AuthUserResponse` (`specs/10-api-contract.md` §7) — the one body that is not a
- * `ResourceResponse`. `role` is one of `enums/RoleEnum.java`, and it is what the
- * write gates are built on: reads need any session, writes need `ADMIN`.
+ * `RoleEnum` on the backend — the only names `POST /api/roles` accepts, and the
+ * set the write gates are built on. Declared as a value array like every other
+ * enum in `src/api/`, so the union, the labels and the roles form all read from
+ * this one list (`specs/31-frontend-backend-sync.md` §D).
  */
-type AuthUser = {
-  id: number
-  username: string
-  role: 'ADMIN' | 'LECTURER' | 'STUDENT' | 'GUARDIAN'
-}
+export const ROLE_NAMES = ['ADMIN', 'LECTURER', 'STUDENT', 'GUARDIAN'] as const
+
+export type RoleName = (typeof ROLE_NAMES)[number]
 
 /** UI wording for `RoleEnum`; the API value is the bare enum name. */
-export const ROLE_LABELS: Record<AuthUser['role'], string> = {
+export const ROLE_LABELS: Record<RoleName, string> = {
   ADMIN: 'Administrator',
   LECTURER: 'Lecturer',
   STUDENT: 'Student',
   GUARDIAN: 'Guardian',
 }
 
-/** The four canonical roles, derived from the label map so they cannot drift. */
-export type RoleName = keyof typeof ROLE_LABELS
+/**
+ * `AuthUserResponse` (`specs/10-api-contract.md` §7) — the one body that is not a
+ * `ResourceResponse`. `role` is what the write gates are built on: reads need
+ * any session, writes need `ADMIN`.
+ */
+type AuthUser = {
+  id: number
+  username: string
+  role: RoleName
+}
 
 /** Every failure that means "no session" rather than "the call is broken". */
 export function isUnauthorized(error: unknown) {

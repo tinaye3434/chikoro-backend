@@ -1,6 +1,6 @@
 # 31 — Frontend ⇄ backend sync
 
-Last verified: 2026-12-08
+Last verified: 2026-12-09
 
 The two halves of this repo are only coupled through `/api`. Nothing is generated from the OpenAPI
 document, so every contract change is a manual, two-sided edit. This file is the checklist; the
@@ -13,7 +13,7 @@ reference tables stay in `10-api-contract.md` and `11-resource-fields.md`.
 | Sort allow-list | `*Controller.sortableFields(...)` | `<MODULE>_SORT_FIELDS` in `features/<module>/search.ts` + the `columns.tsx` ids (sortable columns only) |
 | Field catalog | `EntityMapper.map(...)` | `XFields` in `src/api/<resource>.ts` + `fields.*` reads in the feature |
 | Request payload | `dto/*Request.java` | `XInput` in `src/api/<resource>.ts` + zod schema in `features/<module>/schema.ts` |
-| Enum values | `enums/*.java` (+ MariaDB `ENUM(...)` column) | option arrays / `z.enum([...])` in the feature |
+| Enum values | `enums/*.java` (+ MariaDB `ENUM(...)` column) | one `as const` array (+ the union derived from it) in `src/api/` — its own file when shared, the resource module otherwise — plus `z.enum(...)` and a `Record<X, string>` label map in the feature |
 | Error contract | `ApiExceptionHandler` | `normalizeApiError` consumers (`toast`, form `fieldErrors`, form root error) |
 | Cross-resource write | `<Parent>Service` recalculates the parent row (`PaymentService` → invoice totals/status) | `alsoInvalidate: [['<parent>']]` on the mutation, and the bare id named through `list<Parent>Options()` |
 
@@ -76,8 +76,24 @@ The twelve filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
 2. If the column is a MariaDB `ENUM(...)`, add a migration that `ALTER TABLE`s it — otherwise the
    insert fails at the DB level while Hibernate stays happy.
 3. Specs: the enum table in `10-api-contract.md`.
-4. Frontend: the enum is **not** generated, so update the local union type, the option array, the
-   `z.enum([...])`, and any label map in the feature.
+4. Frontend: nothing is generated, so every copy is a manual edit — but there is only ever **one
+   list** per enum. Declare an `as const` array and derive the union from it
+   (`export type X = (typeof X_VALUES)[number]`); never restate the literals.
+   - **Where it lives.** An enum only one resource carries stays in that resource's
+     `src/api/<resource>.ts` (`SCHOOL_STATUSES` in `schools.ts`, `ENROLLMENT_STATUSES` in
+     `student-enrollments.ts`); an enum two or more features share gets its own `src/api/<enum>.ts`
+     (`currency.ts`, `invoice-status.ts`, `payment-status.ts`, `result-status.ts`). `RoleEnum` is the
+     one list with consumers outside a CRUD table: `ROLE_NAMES`, `RoleName` and `ROLE_LABELS` all live
+     in `api/auth.ts`, and `features/roles/schema.ts` imports the array from there.
+   - **Then, in this order:** the label map (`Record<X, string>` in `features/<module>/schema.ts`, so
+     TypeScript fails on a value without wording), every `z.enum(X_VALUES)` in the module's form
+     schemas, and the `STATUS_VARIANTS`-style badge map next to the column that renders it.
+   - **Filters.** `search.ts` hands the same array to `parseOptionalEnum`, so a URL value the backend
+     no longer accepts is dropped rather than sent as a `400`.
+   - **Tests.** Extend the module's `schema.test.ts` wording assertion (or add one) when a label map
+     changes; the filter round-trip is already covered by the module's `search.test.ts`.
+5. A filter or sort key names the **column**, not the values, so a new value alone changes nothing in
+   §B/§C — revisit those only if the enum field itself becomes filterable or sortable.
 
 ## E. Change a status code or error shape
 
@@ -117,3 +133,5 @@ When one screen rows into another (`/finance/invoices` → `/finance/payments`):
 - Keep table state in `useState` and duplicate it in the URL.
 - Hand-build a cross-module URL string, or call `invalidateQueries` in a component for a write that
   recalculates another resource — use the target's `search.ts` helper and `alsoInvalidate` (§G).
+- Restate an enum's literals — a second `['A', 'B']`, a `'ADMIN' | 'LECTURER' | …` union — instead of
+  deriving them from the one `as const` array in `src/api/` (§D).

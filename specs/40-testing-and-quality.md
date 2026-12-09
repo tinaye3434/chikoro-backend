@@ -1,6 +1,6 @@
 # 40 — Testing and quality gates
 
-Last verified: 2026-12-08
+Last verified: 2026-12-09
 
 A change is done when the gates for **both** sides it touches pass, and the specs are updated.
 
@@ -66,6 +66,8 @@ line-item schema, the non-empty `items` rule, the status labels and `invoiceTota
 `src/features/payments/schema.test.ts` (the payment schema, the blank-receipt rule and
 `PAYMENT_STATUS_LABELS`; `payments/search.test.ts` also proves the drill-down helper
 `invoicePaymentsSearch()` round-trips through `parsePaymentSearch`),
+`src/features/roles/schema.test.ts` (the one `RoleEnum` list: `roleSchema` accepts every
+`ROLE_NAMES` value and rejects an unknown name, `ROLE_LABELS` words exactly those names),
 `src/features/auth/search.test.ts` (the sign-in `redirect` parser: in-app paths kept, absolute and
 protocol-relative URLs dropped), `src/components/*.test.tsx`, and
 `src/components/layout/data/sidebar-data.test.ts` (nav registry: unique ids and URLs, every URL

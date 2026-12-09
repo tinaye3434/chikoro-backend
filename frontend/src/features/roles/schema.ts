@@ -1,12 +1,11 @@
 import { z } from 'zod'
+import { ROLE_NAMES } from '@/api/auth'
 
 /**
- * The canonical roles (`enums/RoleEnum.java`). `RoleService.canonicalName`
- * rejects anything else with `400`, so the form picks from these four instead of
- * letting a typo reach the server.
+ * The canonical roles (`enums/RoleEnum.java`) are the list `api/auth.ts` already
+ * declares for `RoleName`/`ROLE_LABELS`, so this form cannot offer a name the API
+ * rejects — `RoleService.canonicalName` answers `400` for anything else.
  */
-export const ROLE_NAMES = ['ADMIN', 'LECTURER', 'STUDENT', 'GUARDIAN'] as const
-
 export const roleSchema = z.object({
   name: z.enum(ROLE_NAMES, 'Choose a role name'),
 })
