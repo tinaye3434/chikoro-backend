@@ -31,16 +31,16 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   filter signature and `type` the sort allow-list, and `ClassCourseService` answers `400` for any
   `lecturerId` that is not a `LECTURER` (marks belong to whoever teaches the course, D16). The import
   target is `staff` and still creates `LECTURER` rows only; `GET /api/auth/me` returns `staffId`
-  instead of `lecturerId` (`serialVersionUID` 4). (`pending`)
+  instead of `lecturerId` (`serialVersionUID` 4). (`a666670`)
 - Frontend: the staff screen (D20) - `api/staff.ts` (`STAFF_TYPES`, `STAFF_TYPE_LABELS`, `type` on the
   read and the write), `features/staff/` with a required Type select in the dialog, a Type facet and a
   `type` sort, `/people/staff` in the one nav registry, the People dashboard card and chart, and
   `listStaffOptions()` filtering `staffType=LECTURER` so the offering form offers lecturers and nothing
-  else. (`pending`)
+  else. (`a666670`)
 - Frontend: the Zones screen - `/academics/zones` (`api/zones.ts`, `features/zones/`) manages the zonal
   offices `/api/zones` already exposed: no filter, `name`/`status` sort, the status select only while
   editing, `zones:write` on the "Add" and the row actions, and `alsoInvalidate: [['schools']]` because
-  a school row shows its zone. (`pending`)
+  a school row shows its zone. (`a666670`)
 - Backend: the class representative (D17) - a student that fills the attendance register of the class
   year its enrolment marks, at most one active representative per class year (`409` from
   `StudentEnrollmentService`), with `CurrentUser` carrying `studentId`/`lecturerId`/`classRepOf`
