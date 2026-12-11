@@ -2,7 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { Eye, Pencil, Trash2 } from 'lucide-react'
 import type { Programme } from '@/api/programmes'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
 type ProgrammeColumnActions = {
@@ -78,7 +78,7 @@ export function programmeColumns({
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='catalogue:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -87,8 +87,8 @@ export function programmeColumns({
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='catalogue:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -97,7 +97,7 @@ export function programmeColumns({
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

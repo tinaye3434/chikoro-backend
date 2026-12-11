@@ -4,8 +4,6 @@ import {
   flexRender,
   getCoreRowModel,
   useReactTable,
-  type ColumnFiltersState,
-  type OnChangeFn,
 } from '@tanstack/react-table'
 import { Plus } from 'lucide-react'
 import {
@@ -17,7 +15,6 @@ import {
   type AcademicYearInput,
 } from '@/api/academic-years'
 import { normalizeApiError } from '@/api/client'
-import { listSchoolOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import { formatIsoDate } from '@/lib/dates'
 import { useServerSort } from '@/hooks/use-server-sort'
@@ -74,10 +71,6 @@ export function AcademicYearsPage({ search, onSearchChange }: Props) {
     queryKey: queryKeys.academicYears(search),
     queryFn: () => listAcademicYears(search),
   })
-  const schoolsQuery = useQuery({
-    queryKey: queryKeys.schoolOptions,
-    queryFn: listSchoolOptions,
-  })
 
   const saveMutation = useSaveMutation<AcademicYearInput>({
     resourceKey: ['academic-years'],
@@ -125,29 +118,6 @@ export function AcademicYearsPage({ search, onSearchChange }: Props) {
     onSortChange: (sort) => onSearchChange({ sort, page: 0 }),
   })
 
-  // The URL is the only filter state: back/forward and deep links stay honest.
-  const columnFilters = useMemo<ColumnFiltersState>(
-    () =>
-      search.schoolId
-        ? [{ id: 'school', value: [String(search.schoolId)] }]
-        : [],
-    [search.schoolId]
-  )
-
-  const onColumnFiltersChange: OnChangeFn<ColumnFiltersState> = (updater) => {
-    const next =
-      typeof updater === 'function' ? updater(columnFilters) : updater
-    const selected = next.find((filter) => filter.id === 'school')?.value
-    const schoolId =
-      Array.isArray(selected) && selected.length
-        ? Number(selected[0])
-        : undefined
-    onSearchChange({
-      schoolId: Number.isInteger(schoolId) ? schoolId : undefined,
-      page: 0,
-    })
-  }
-
   // Column ids are the backend sort keys, so a header click maps 1:1.
   const columns = useMemo(
     () =>
@@ -168,14 +138,12 @@ export function AcademicYearsPage({ search, onSearchChange }: Props) {
   const table = useReactTable({
     data: academicYears,
     columns,
-    state: { pagination, sorting, columnFilters },
+    state: { pagination, sorting },
     pageCount: page?.totalPages ?? 0,
     manualPagination: true,
     manualSorting: true,
-    manualFiltering: true,
     onPaginationChange,
     onSortingChange,
-    onColumnFiltersChange,
     getCoreRowModel: getCoreRowModel(),
   })
 
@@ -187,17 +155,11 @@ export function AcademicYearsPage({ search, onSearchChange }: Props) {
     }
   }, [ensurePageInRange, totalPages])
 
-  const schoolOptions = (schoolsQuery.data ?? []).map((school) => ({
-    label: school.label,
-    value: String(school.id),
-  }))
-
   const detailRows: DetailRow[] = viewing
     ? [
         { label: 'Name', value: viewing.fields.name },
         { label: 'Starts', value: formatIsoDate(viewing.fields.startDate) },
         { label: 'Ends', value: formatIsoDate(viewing.fields.endDate) },
-        { label: 'School', value: viewing.fields.school.label },
         {
           label: 'Created',
           value: new Date(viewing.audit.createdAt).toLocaleString(),
@@ -220,15 +182,15 @@ export function AcademicYearsPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='catalogue:write'
           title='Academic years'
-          description='Manage the school years that terms, classes and enrolments hang off.'
+          description='Manage the national school years that terms, classes and enrolments hang off.'
         >
           <Button
             onClick={() => {
               setEditing(null)
               setFormOpen(true)
             }}
-            disabled={schoolsQuery.isPending}
           >
             <Plus />
             Add academic year
@@ -252,17 +214,8 @@ export function AcademicYearsPage({ search, onSearchChange }: Props) {
               <ListSkeleton rows={5} />
             ) : (
               <>
-                <DataTableToolbar
-                  table={table}
-                  showSearch={false}
-                  filters={[
-                    {
-                      columnId: 'school',
-                      title: 'School',
-                      options: schoolOptions,
-                    },
-                  ]}
-                />
+                {/* `/api/academic-years` has no filters: the calendar is national. */}
+                <DataTableToolbar table={table} showSearch={false} />
                 <div className='overflow-x-auto rounded-md border'>
                   <Table>
                     <TableHeader>
@@ -332,7 +285,6 @@ export function AcademicYearsPage({ search, onSearchChange }: Props) {
       <AcademicYearFormDialog
         open={formOpen}
         academicYear={editing}
-        schools={schoolsQuery.data ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>
           saveMutation.mutateAsync({ id: editing?.id ?? null, input })

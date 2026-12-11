@@ -1,4 +1,4 @@
-export { GroupLauncher } from './launcher'
+export { HomeDashboard } from './home'
 export { AcademicsDashboard } from './groups/academics'
 export { PeopleDashboard } from './groups/people'
 export { FinanceDashboard } from './groups/finance'

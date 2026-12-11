@@ -4,7 +4,7 @@ import type { FeeStructure } from '@/api/fee-structures'
 import { formatAmount } from '@/lib/money'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
 type FeeStructureColumnActions = {
@@ -16,8 +16,9 @@ type FeeStructureColumnActions = {
 /**
  * Column definitions for the fee structures table. Column ids **are** the
  * backend sort field names: `useServerSort` writes them straight into `?sort=`.
- * `amount` and `currency` are sortable, `school` and `feeType` are joins (see
- * `FEE_STRUCTURE_SORT_FIELDS`). The amount and the currency sit in their own
+ * `amount` and `currency` are sortable, `feeType` is a join (see
+ * `FEE_STRUCTURE_SORT_FIELDS`). The price list is national (decision D13), so
+ * there is no school column. The amount and the currency sit in their own
  * cells, so both stay sortable without repeating the code in every amount.
  */
 export function feeStructureColumns({
@@ -26,16 +27,6 @@ export function feeStructureColumns({
   onDelete,
 }: FeeStructureColumnActions): ColumnDef<FeeStructure>[] {
   return [
-    {
-      id: 'school',
-      accessorFn: (structure) => structure.fields.school.label,
-      enableHiding: false,
-      enableSorting: false,
-      header: () => <span>School</span>,
-      cell: ({ row }) => (
-        <span className='font-medium'>{row.original.fields.school.label}</span>
-      ),
-    },
     {
       id: 'feeType',
       accessorFn: (structure) => structure.fields.feeType.label,
@@ -91,7 +82,7 @@ export function feeStructureColumns({
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='catalogue:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -100,8 +91,8 @@ export function feeStructureColumns({
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='catalogue:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -110,7 +101,7 @@ export function feeStructureColumns({
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

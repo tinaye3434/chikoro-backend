@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { LogOut, UserRound } from 'lucide-react'
-import { ROLE_LABELS, signOut } from '@/api/auth'
+import { OFFICE_LABELS, ROLE_LABELS, signOut } from '@/api/auth'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -49,6 +49,12 @@ export function UserMenu({ className }: { className?: string }) {
           <span className='block truncate font-medium'>{user.username}</span>
           <span className='block text-xs text-muted-foreground'>
             {ROLE_LABELS[user.role]}
+          </span>
+          {/* Which slice of the hierarchy this session writes: the school, else the zone, else all. */}
+          <span className='block text-xs text-muted-foreground'>
+            {OFFICE_LABELS[user.office]}
+            {user.school ? ` · ${user.school.label}` : null}
+            {!user.school && user.zone ? ` · ${user.zone.label}` : null}
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

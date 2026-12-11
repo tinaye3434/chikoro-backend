@@ -180,6 +180,7 @@ export function FeeTypesPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='catalogue:write'
           title='Fee types'
           description='The catalogue of charges a fee structure can be built from.'
         >

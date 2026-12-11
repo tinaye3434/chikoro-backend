@@ -1,0 +1,63 @@
+package com.schoolmanagementsystem.dto;
+
+import com.schoolmanagementsystem.enums.CurrencyEnum;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
+import java.util.List;
+
+/**
+ * One billing run: the fee lines every invoice carries, and the students it covers (decision D19).
+ *
+ * <p>The students are resolved by the server from a {@link Selector} - the classes of {@code termId}'s
+ * academic year in one campus - so "bill the whole of Form 2A" is one request, not a page-by-page walk
+ * through {@code /api/student-enrollments}. {@code studentIds} narrows that roster further, so "bill these
+ * five of Form 2A" is the same call; an id the selector does not resolve is reported, never silently
+ * dropped.
+ *
+ * <p>A line without {@code amount} takes the national price list (D13) for its fee type and currency,
+ * which is then copied onto the invoice's items - a later price change never rewrites an issued bill.
+ *
+ * @param dryRun every row goes through the same checks and is rolled back, exactly like
+ *     {@link ImportRequest#dryRun()}, so the screen can show the verdicts before anything is written.
+ * @param onExisting what a student who already has an invoice for this term counts as: {@link
+ *     OnExisting#SKIP} (the default) reports it and moves on, which makes a re-run of a partially failed
+ *     batch idempotent; {@link OnExisting#FAIL} refuses it instead.
+ */
+public record BulkInvoiceRequest(
+        boolean dryRun,
+        @NotNull Long termId,
+        @NotNull CurrencyEnum currency,
+        @NotEmpty List<@Valid Item> items,
+        @Valid Selector selector,
+        List<Long> studentIds,
+        OnExisting onExisting) {
+
+    public enum OnExisting {
+        SKIP,
+        FAIL
+    }
+
+    /** @param amount {@code null} means "the price list amount for this fee type and currency". */
+    public record Item(
+            @NotNull Long feeTypeId,
+            @DecimalMin(value = "0", inclusive = false) BigDecimal amount) {}
+
+    /**
+     * The campus and the classes a run covers. A school office never has to name its campus - the one its
+     * session carries is used, and naming another is refused ({@code 403}): the classes are the choice, the
+     * school is who is asking (decision D19). Only an office without a school of its own (the system
+     * administrator) has to give {@code schoolId}.
+     *
+     * @param schoolId the campus the caller means; {@code null} means "the caller's own school".
+     * @param classAcademicYearIds empty means "every enrolled student of that campus in the term's
+     *     academic year".
+     */
+    public record Selector(Long schoolId, List<Long> classAcademicYearIds) {}
+
+    public OnExisting onExistingOrSkip() {
+        return onExisting == null ? OnExisting.SKIP : onExisting;
+    }
+}

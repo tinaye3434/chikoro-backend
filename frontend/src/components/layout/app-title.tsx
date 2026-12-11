@@ -10,9 +10,9 @@ import {
 import { Button } from '../ui/button'
 
 export function AppTitle({
-  subtitle = 'Administration',
+  subtitle = 'Workspace',
 }: {
-  /** Second line under the app name; the group shell passes the group title. */
+  /** Second line under the app name; the shell passes the signed-in role's label. */
   subtitle?: string
 }) {
   const { setOpenMobile } = useSidebar()

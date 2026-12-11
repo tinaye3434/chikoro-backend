@@ -237,6 +237,7 @@ export function LecturersPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='school-data:write'
           title='Lecturers'
           description='Manage lecturer profiles and the user accounts they sign in with.'
         >

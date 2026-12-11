@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { ResourceResponse, SpringPage } from './types'
+import type { Reference, ResourceResponse, SpringPage } from './types'
 
 /** `StatusEnum` on the backend; `schools.status` is never null. */
 export const SCHOOL_STATUSES = ['ACTIVE', 'INACTIVE'] as const
@@ -12,6 +12,11 @@ type SchoolFields = {
   phoneNumber: string | null
   address: string | null
   status: SchoolStatus
+  /**
+   * The zonal office that supervises this school (decision D12). `null` until a zonal
+   * administrator scopes a row created before `zones` existed.
+   */
+  zone: Reference | null
 }
 
 export type School = ResourceResponse<SchoolFields>
@@ -22,6 +27,12 @@ export type SchoolInput = {
   phoneNumber: string
   address: string
   status: SchoolStatus
+  /**
+   * The zone is written as a bare id, the read carries a `Reference` (like
+   * `StudentRequest.schoolId`). `null` means "no zone named": a zonal administrator's own
+   * zone is filled in by `SchoolService`, and an edit keeps the stored zone.
+   */
+  zoneId: number | null
 }
 
 /** `/api/schools` declares no filters, so there is no `schoolId`/`status` param. */

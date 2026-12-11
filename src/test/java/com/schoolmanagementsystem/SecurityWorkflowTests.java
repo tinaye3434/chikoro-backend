@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -49,8 +50,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class SecurityWorkflowTests {
     private static final String PASSWORD = "password1";
-    private static final RequestPostProcessor ADMIN = user("security_admin").roles("ADMIN");
+    private static final RequestPostProcessor NATIONAL =
+            user("security_national").roles("NATIONAL_ADMIN");
+    private static final RequestPostProcessor ZONAL = user("security_zonal").roles("ZONAL_ADMIN");
+    private static final RequestPostProcessor SCHOOL = user("security_school").roles("SCHOOL_ADMIN");
+    /** All three offices at once, for the tests that are about the endpoint and not about the matrix. */
+    private static final RequestPostProcessor ADMIN = user("security_admin")
+            .roles("NATIONAL_ADMIN", "ZONAL_ADMIN", "SCHOOL_ADMIN");
     private static final RequestPostProcessor LECTURER = user("security_lecturer").roles("LECTURER");
+    private static final RequestPostProcessor CLASS_REP = user("security_class_rep").roles("CLASS_REP");
+    private static final RequestPostProcessor STUDENT = user("security_student").roles("STUDENT");
+    /** The break-glass account: it may act in every column of the matrix (D16). */
+    private static final RequestPostProcessor SUPER = user("security_super").roles("SUPER_ADMIN");
 
     @Autowired UserService users;
     @Autowired UserRepository userRepository;
@@ -79,7 +90,7 @@ class SecurityWorkflowTests {
     }
 
     private Long createUser(String username) {
-        return createUser(username, RoleEnum.ADMIN);
+        return createUser(username, RoleEnum.NATIONAL_ADMIN);
     }
 
     private Long createUser(String username, RoleEnum role) {
@@ -96,6 +107,16 @@ class SecurityWorkflowTests {
 
     private static String credentials(String username) {
         return "{\"username\":\"" + username + "\",\"password\":\"" + PASSWORD + "\"}";
+    }
+
+    private static String programmeBody(String code) {
+        return "{\"code\":\"" + code + "\",\"name\":\"Programme " + code
+                + "\",\"durationYears\":3}";
+    }
+
+    private String userBody(String username, RoleEnum role) {
+        return "{\"username\":\"" + username + "\",\"password\":\"" + PASSWORD
+                + "\",\"roleId\":" + roleId(role) + "}";
     }
 
     private MockHttpSession sessionFor(String username) throws Exception {
@@ -121,7 +142,8 @@ class SecurityWorkflowTests {
     }
 
     @Test
-    void readsAreOpenToEveryRoleButWritesAreAdminOnly() throws Exception {
+    void readsAreOpenToEveryRoleButEachResourceHasExactlyOneWriterOffice() throws Exception {
+        // A lecturer reads, but writes nothing anywhere in the matrix.
         mvc.perform(get("/api/schools").with(LECTURER)).andExpect(status().isOk());
         mvc.perform(post("/api/schools")
                         .with(LECTURER)
@@ -130,12 +152,79 @@ class SecurityWorkflowTests {
                         .content(schoolBody("Lecturer Attempt")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
+
+        // Schools belong to the zonal office ...
         mvc.perform(post("/api/schools")
-                        .with(ADMIN)
+                        .with(ZONAL)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(schoolBody("Admin Attempt")))
+                        .content(schoolBody("Zonal Attempt")))
                 .andExpect(status().isCreated());
+        // ... and only to it: neither the school office nor the national office may write them.
+        mvc.perform(post("/api/schools")
+                        .with(SCHOOL)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(schoolBody("School Attempt")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/schools")
+                        .with(NATIONAL)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(schoolBody("National Attempt")))
+                .andExpect(status().isForbidden());
+
+        // The national catalogue is the other way round: zonal reads it, national writes it.
+        mvc.perform(get("/api/programmes").with(ZONAL)).andExpect(status().isOk());
+        mvc.perform(post("/api/programmes")
+                        .with(ZONAL)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(programmeBody("ZONAL-1")))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/programmes")
+                        .with(NATIONAL)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(programmeBody("NATIONAL-1")))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void provisioningIsDelegatedDownwardsAndRefusedUpwards() throws Exception {
+        // A school office may create its own lecturers ...
+        mvc.perform(post("/api/users")
+                        .with(SCHOOL)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(userBody("school_makes_lecturer", RoleEnum.LECTURER)))
+                .andExpect(status().isCreated());
+        // ... but not another office's account (D14).
+        mvc.perform(post("/api/users")
+                        .with(SCHOOL)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(userBody("school_makes_national", RoleEnum.NATIONAL_ADMIN)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+        // A class representative is one of the school's own people, so the school office seeds it (D17) ...
+        mvc.perform(post("/api/users")
+                        .with(SCHOOL)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(userBody("school_makes_rep", RoleEnum.CLASS_REP)))
+                .andExpect(status().isCreated());
+        // ... while a second break-glass administrator is a bootstrap decision, not a click (D16).
+        mvc.perform(post("/api/users")
+                        .with(NATIONAL)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(userBody("national_makes_super", RoleEnum.SUPER_ADMIN)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+        // A lecturer may not touch account administration at all.
+        mvc.perform(get("/api/users").with(LECTURER)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/users").with(ZONAL)).andExpect(status().isOk());
     }
 
     @Test
@@ -149,7 +238,7 @@ class SecurityWorkflowTests {
     }
 
     @Test
-    void userAndRoleAdministrationIsAdminOnly() throws Exception {
+    void userAndRoleAdministrationIsOfficeOnly() throws Exception {
         mvc.perform(get("/api/users").with(LECTURER)).andExpect(status().isForbidden());
         mvc.perform(get("/api/roles").with(LECTURER)).andExpect(status().isForbidden());
         mvc.perform(get("/api/users").with(ADMIN)).andExpect(status().isOk());
@@ -169,14 +258,21 @@ class SecurityWorkflowTests {
         mvc.perform(get("/api/auth/me").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("login_success"))
-                .andExpect(jsonPath("$.role").value("ADMIN"))
+                .andExpect(jsonPath("$.role").value("NATIONAL_ADMIN"))
+                .andExpect(jsonPath("$.office").value("NATIONAL"))
+                .andExpect(jsonPath("$.permissions", hasItem("catalogue:write")))
+                .andExpect(jsonPath("$.provisionableRoles", hasItem("CLASS_REP")))
+                .andExpect(jsonPath("$.classRepOf").isEmpty())
+                .andExpect(jsonPath("$.studentId").doesNotExist())
+                .andExpect(jsonPath("$.lecturerId").doesNotExist())
+                .andExpect(jsonPath("$.school").doesNotExist())
                 .andExpect(jsonPath("$.password").doesNotExist());
 
-        mvc.perform(post("/api/schools")
+        mvc.perform(post("/api/programmes")
                         .session(session)
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(schoolBody("Session Write")))
+                        .content(programmeBody("SESSION-1")))
                 .andExpect(status().isCreated());
 
         mvc.perform(post("/api/auth/logout").session(session).with(csrf()))
@@ -282,5 +378,72 @@ class SecurityWorkflowTests {
 
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+    }
+
+    /**
+     * The writer matrix of decisions D16/D17, proved without any fixture: a refused role is stopped by
+     * the filter chain before the body is read (403), and an allowed one reaches bean validation and is
+     * answered with 400 for the empty object. One request per column, so a rule that silently widened or
+     * narrowed shows up as the wrong status.
+     */
+    @Test
+    void theWriterMatrixGrantsEachColumnToExactlyItsRoles() throws Exception {
+        // The security perimeter itself: only the super administrator defines a role (D16).
+        assertPost("/api/roles", SUPER, 400);
+        assertPost("/api/roles", NATIONAL, 403);
+        assertPost("/api/roles", SCHOOL, 403);
+
+        // The national catalogue, plus the super administrator's standing in every column.
+        assertPost("/api/zones", NATIONAL, 400);
+        assertPost("/api/zones", SUPER, 400);
+        assertPost("/api/zones", ZONAL, 403);
+        assertPost("/api/zones", SCHOOL, 403);
+
+        // Schools belong to the zonal office.
+        assertPost("/api/schools", ZONAL, 400);
+        assertPost("/api/schools", SUPER, 400);
+        assertPost("/api/schools", NATIONAL, 403);
+
+        // The people and the money of a school.
+        assertPost("/api/students", SCHOOL, 400);
+        assertPost("/api/students", SUPER, 400);
+        assertPost("/api/students", ZONAL, 403);
+        assertPost("/api/invoices", SCHOOL, 400);
+        assertPost("/api/invoices", LECTURER, 403);
+    }
+
+    /** The two narrow columns: a lecturer's marks, and a register a class representative may fill. */
+    @Test
+    void marksAndTheRegisterAreNarrowerThanTheSchoolOffice() throws Exception {
+        // A register is opened by the school office or by the lecturer teaching the course ...
+        assertPost("/api/attendance-sessions", LECTURER, 400);
+        assertPost("/api/attendance-sessions", SCHOOL, 400);
+        assertPost("/api/attendance-sessions", CLASS_REP, 403);
+        assertPost("/api/attendance-sessions", STUDENT, 403);
+
+        // ... and filled by those two or by the representative of that class year (D17).
+        assertPost("/api/attendance-records", CLASS_REP, 400);
+        assertPost("/api/attendance-records", LECTURER, 400);
+        assertPost("/api/attendance-records", SCHOOL, 400);
+        assertPost("/api/attendance-records", STUDENT, 403);
+
+        // Marks are the lecturer's own: the school office lost the override (D16).
+        assertPost("/api/coursework-results", LECTURER, 400);
+        assertPost("/api/coursework-results", SUPER, 400);
+        assertPost("/api/coursework-results", SCHOOL, 403);
+        assertPost("/api/annual-exam-results", LECTURER, 400);
+        assertPost("/api/annual-exam-results", SCHOOL, 403);
+        assertPost("/api/annual-exam-results", CLASS_REP, 403);
+    }
+
+    /** One request, one expected status: the body is only ever read by a caller the column allows. */
+    private void assertPost(String path, RequestPostProcessor caller, int expectedStatus)
+            throws Exception {
+        mvc.perform(post(path)
+                        .with(caller)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().is(expectedStatus));
     }
 }

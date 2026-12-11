@@ -125,3 +125,68 @@ export async function listInvoiceOptions(): Promise<InvoiceOption[]> {
     currency: invoice.currency,
   }))
 }
+
+/** One student's verdict in a billing run (decision D19). */
+export type BulkInvoiceRowStatus = 'VALID' | 'CREATED' | 'SKIPPED' | 'FAILED'
+
+/**
+ * A row of `BulkInvoiceReport.rows`: who was considered and what became of them.
+ * `SKIPPED` means "an invoice already exists"; `FAILED` means "not billed, a
+ * person has to look" — the `message` says why in both cases.
+ */
+type BulkInvoiceRow = {
+  studentId: number
+  studentLabel: string
+  status: BulkInvoiceRowStatus
+  invoiceId: number | null
+  invoiceNumber: string | null
+  message: string | null
+}
+
+/**
+ * `BulkInvoiceReport` is the second documented exception to the envelope
+ * (`specs/10-api-contract.md` §9): a call names a roster and answers per student,
+ * so neither the paged envelope nor a single `ResourceResponse` applies.
+ */
+export type BulkInvoiceReport = {
+  dryRun: boolean
+  termId: number
+  currency: Currency
+  total: number
+  valid: number
+  created: number
+  skipped: number
+  failed: number
+  rows: BulkInvoiceRow[]
+}
+
+/**
+ * One billing run. The roster is resolved by the server — a page is capped at 100
+ * rows, so the browser cannot enumerate a school — and `studentIds` only narrows
+ * what the `selector` resolves; an id the selector does not resolve is reported,
+ * never silently dropped. A line without `amount` takes the national price list.
+ *
+ * `selector.schoolId` is the campus **only** for an office that has none of its
+ * own (the system administrator): a school office bills its own school, and the
+ * server refuses another campus (D19).
+ */
+export type BulkInvoiceInput = {
+  dryRun: boolean
+  termId: number
+  currency: Currency
+  items: { feeTypeId: number; amount?: number }[]
+  selector: { schoolId?: number; classAcademicYearIds?: number[] }
+  studentIds?: number[]
+  onExisting?: 'SKIP' | 'FAIL'
+}
+
+/** The server's own ceiling (`InvoiceBillingService.MAX_STUDENTS`). */
+export const MAX_BULK_INVOICES = 500
+
+export async function bulkInvoice(input: BulkInvoiceInput) {
+  const response = await apiClient.post<BulkInvoiceReport>(
+    '/invoices/bulk',
+    input
+  )
+  return response.data
+}

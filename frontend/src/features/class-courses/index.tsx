@@ -270,6 +270,7 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='school-data:write'
           title='Course offerings'
           description='Which course runs in which class year, taught by which lecturer.'
         >

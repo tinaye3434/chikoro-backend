@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { type RoleName } from '@/api/auth'
+import { OFFICE_ROLES, ROLE_NAMES, type RoleName } from '@/api/auth'
 import {
   moduleGroupById,
   moduleGroups,
   moduleTitle,
   navByGroup,
   visibleNavGroups,
+  visibleNavSections,
 } from './sidebar-data'
 
 /** Every URL in the registry, flattened out of the sidebar sections. */
@@ -91,8 +92,10 @@ describe('visibleNavGroups', () => {
     )
   }
 
-  it('shows an administrator every registered URL', () => {
-    expect(urlsFor('ADMIN').sort()).toEqual([...registeredUrls()].sort())
+  it('shows every office every registered URL', () => {
+    for (const role of OFFICE_ROLES) {
+      expect(urlsFor(role).sort()).toEqual([...registeredUrls()].sort())
+    }
   })
 
   it('shows everything while the probe has not answered yet', () => {
@@ -101,14 +104,70 @@ describe('visibleNavGroups', () => {
     expect(urlsFor(undefined).sort()).toEqual([...registeredUrls()].sort())
   })
 
-  it('hides the ADMIN-only entries from every other role', () => {
-    for (const role of ['LECTURER', 'STUDENT', 'GUARDIAN'] as const) {
+  it('keeps the office-only screens away from the three school roles', () => {
+    for (const role of ['LECTURER', 'CLASS_REP', 'STUDENT'] as const) {
       expect(urlsFor(role)).not.toContain('/system/users-and-roles')
+      expect(urlsFor(role)).not.toContain('/system/imports')
       // The rest of the group survives, so the sidebar is not emptied.
       expect(urlsFor(role)).toContain('/system/help-center')
       expect(urlsFor(role)).toContain('/system/settings/account')
-      expect(urlsFor(role)).toContain('/finance/invoices')
     }
+  })
+
+  it('gives the lecturer the coursework and nothing it cannot act on', () => {
+    const lecturer = urlsFor('LECTURER')
+
+    expect(lecturer).toEqual(
+      expect.arrayContaining([
+        '/academics/courses',
+        '/academics/classes',
+        '/people/students',
+        '/people/enrollments',
+        '/people/attendance',
+        '/people/results',
+      ])
+    )
+    // No money, no lecturer-free catalogue pages, no administration.
+    expect(lecturer).not.toContain('/finance/fees')
+    expect(lecturer).not.toContain('/finance/invoices')
+    expect(lecturer).not.toContain('/academics/schools')
+    expect(lecturer).not.toContain('/people/lecturers')
+  })
+
+  it('gives the class representative the register and the student-like set', () => {
+    const classRep = urlsFor('CLASS_REP')
+
+    expect(classRep).toContain('/people/attendance')
+    expect(classRep).toContain('/people/results')
+    expect(classRep).toContain('/finance/invoices')
+    // Enrollments are the office's and the lecturer's; a representative fills a register.
+    expect(classRep).not.toContain('/people/enrollments')
+  })
+
+  it('gives the student the records that are its own', () => {
+    const student = urlsFor('STUDENT')
+
+    expect(student).toEqual(
+      expect.arrayContaining([
+        '/people/results',
+        '/finance/invoices',
+        '/finance/payments',
+      ])
+    )
+    // A student reads its own register; it does not keep one.
+    expect(student).not.toContain('/people/attendance')
+    expect(student).not.toContain('/academics/schools')
+  })
+
+  it('never shows a role an empty sidebar', () => {
+    for (const role of ROLE_NAMES) {
+      expect(urlsFor(role).length).toBeGreaterThan(0)
+    }
+  })
+
+  it('leaves no registered screen unreachable for every role at once', () => {
+    const reachable = new Set(ROLE_NAMES.flatMap((role) => urlsFor(role)))
+    for (const url of registeredUrls()) expect(reachable.has(url)).toBe(true)
   })
 
   it('never leaves an empty section behind', () => {
@@ -120,5 +179,37 @@ describe('visibleNavGroups', () => {
         }
       }
     }
+  })
+})
+
+describe('visibleNavSections', () => {
+  it('flattens the four groups into the one shell, in launcher order', () => {
+    const sections = visibleNavSections('SUPER_ADMIN')
+
+    expect(sections.map((section) => section.title)).toEqual([
+      'Academic setup',
+      'People',
+      'Coursework',
+      'Billing',
+      'Administration',
+      'Workspace',
+    ])
+  })
+
+  it('keeps one section per title, so the sidebar can key on it', () => {
+    const titles = moduleGroups.flatMap((group) =>
+      navByGroup[group.id].map((section) => section.title)
+    )
+
+    expect(new Set(titles).size).toBe(titles.length)
+    expect(
+      visibleNavSections('LECTURER').map((section) => section.title)
+    ).toEqual([
+      'Academic setup',
+      'People',
+      'Coursework',
+      'Administration',
+      'Workspace',
+    ])
   })
 })

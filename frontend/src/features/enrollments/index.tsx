@@ -273,6 +273,7 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='school-data:write'
           title='Enrollments'
           description='Which student sits in which class year, and where that stands.'
         >

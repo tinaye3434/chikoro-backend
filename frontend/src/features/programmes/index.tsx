@@ -184,6 +184,7 @@ export function ProgrammesPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='catalogue:write'
           title='Programmes'
           description='Manage the study programmes that classes and academic years hang off.'
         >

@@ -3,7 +3,7 @@ import { Eye, Pencil, Trash2 } from 'lucide-react'
 import type { AnnualExamResult } from '@/api/annual-exam-results'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { RESULT_STATUS_LABELS, formatMark } from '@/features/results/schema'
 
@@ -116,7 +116,7 @@ export function annualExamResultColumns(
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='results:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -125,8 +125,8 @@ export function annualExamResultColumns(
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='results:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -135,7 +135,7 @@ export function annualExamResultColumns(
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

@@ -223,6 +223,7 @@ export function TermsPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='catalogue:write'
           title='Terms'
           description='Divide each academic year into terms that attendance and results hang off.'
         >

@@ -86,7 +86,9 @@ describe('SearchProvider and CommandMenu', () => {
     await expect
       .element(getByText('People', { exact: true }))
       .toBeInTheDocument()
-    await expect.element(getByText('All groups')).toBeInTheDocument()
+    await expect
+      .element(getByRole('option', { name: 'Home' }))
+      .toBeInTheDocument()
   })
 
   it('does not show the dialog content when search is closed', async () => {
@@ -97,7 +99,7 @@ describe('SearchProvider and CommandMenu', () => {
       .not.toBeInTheDocument()
   })
 
-  it('hides an ADMIN-only entry from a lecturer', async () => {
+  it('hides the entries a lecturer may not reach', async () => {
     mocks.user = { id: 2, username: 'lecturer', role: 'LECTURER' }
 
     const screen = await renderWithSearchProvider()
@@ -106,14 +108,17 @@ describe('SearchProvider and CommandMenu', () => {
     await expect
       .element(screen.getByRole('option', { name: 'Users & roles' }))
       .not.toBeInTheDocument()
-    // Everything else in the registry is still reachable.
+    // The lecturer teaches coursework, so the money stays out of its palette.
     await expect
       .element(screen.getByRole('option', { name: 'Invoices' }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('option', { name: 'Results' }))
       .toBeInTheDocument()
   })
 
   it('shows an ADMIN-only entry to an administrator', async () => {
-    mocks.user = { id: 1, username: 'superadmin', role: 'ADMIN' }
+    mocks.user = { id: 1, username: 'superadmin', role: 'NATIONAL_ADMIN' }
 
     const screen = await renderWithSearchProvider()
     await openCommandPalette(screen)

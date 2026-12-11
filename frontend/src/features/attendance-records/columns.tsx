@@ -3,7 +3,7 @@ import { Eye, Pencil, Trash2 } from 'lucide-react'
 import type { AttendanceRecord } from '@/api/attendance-records'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { presentLabel } from './schema'
 
@@ -86,7 +86,7 @@ export function attendanceRecordColumns(
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='attendance-records:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -95,8 +95,8 @@ export function attendanceRecordColumns(
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='attendance-records:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -105,7 +105,7 @@ export function attendanceRecordColumns(
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

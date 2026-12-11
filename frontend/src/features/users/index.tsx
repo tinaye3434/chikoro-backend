@@ -48,6 +48,7 @@ import { DataTablePagination, DataTableToolbar } from '@/components/data-table'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ThemeSwitch } from '@/components/theme-switch'
+import { useCurrentUser } from '@/features/auth/queries'
 import { USERS_AND_ROLES_TABS } from '@/features/users-and-roles/tabs'
 import { userColumns } from './columns'
 import { ResetPasswordDialog } from './reset-password-dialog'
@@ -66,6 +67,8 @@ type Props = {
 
 export function UsersPage({ search, onSearchChange }: Props) {
   const queryClient = useQueryClient()
+  // What this account may hand out (`RoleEnum.provisionableRoles()`, decision D14).
+  const { data: user } = useCurrentUser()
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<User | null>(null)
   const [viewing, setViewing] = useState<User | null>(null)
@@ -204,6 +207,7 @@ export function UsersPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='users:write'
           title='Users & roles'
           description='Staff accounts and the role each one signs in with.'
         >
@@ -309,6 +313,7 @@ export function UsersPage({ search, onSearchChange }: Props) {
         open={formOpen}
         user={editing}
         roles={rolesQuery.data ?? []}
+        provisionableRoles={user?.provisionableRoles ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>
           saveMutation.mutateAsync({ id: editing?.id ?? null, input })

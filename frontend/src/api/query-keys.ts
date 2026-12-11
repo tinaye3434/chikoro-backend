@@ -8,6 +8,11 @@ export const queryKeys = {
   studentOptions: ['students', 'options'] as const,
   schools: (params?: unknown) => ['schools', params] as const,
   schoolOptions: ['schools', 'options'] as const,
+  /**
+   * Under the `zones` prefix: the schools form's zone `Select` reads it, so a zone
+   * write refreshes every option list that names one.
+   */
+  zoneOptions: ['zones', 'options'] as const,
   userOptions: ['users', 'options'] as const,
   users: (params?: unknown) => ['users', params] as const,
   user: (id: number) => ['users', id] as const,
@@ -57,4 +62,9 @@ export const queryKeys = {
    */
   invoiceOptions: ['invoices', 'options'] as const,
   payments: (params?: unknown) => ['payments', params] as const,
+  /**
+   * The import catalog: which resources accept a file and which columns they take.
+   * Static, so it is a constant key.
+   */
+  importCatalog: ['imports', 'catalog'] as const,
 }

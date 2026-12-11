@@ -1,6 +1,7 @@
-import { Outlet, createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { LayoutProvider } from '@/context/layout-provider'
 import { SearchProvider } from '@/context/search-provider'
+import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { currentUserQueryOptions } from '@/features/auth/queries'
 
 /* eslint-disable react-refresh/only-export-components */
@@ -23,18 +24,19 @@ export const Route = createFileRoute('/_authenticated')({
       })
     }
   },
-  component: AuthenticatedProviders,
+  component: AuthenticatedShell,
 })
 
 /**
- * Providers only — the chrome belongs to the shells: `LauncherLayout` for `/`
- * (no sidebar) and `GroupLayout` for every `/<group>/*` route (sidebar).
+ * Providers plus the one shell (decision D18). Every screen — `/`, the four group dashboards, every
+ * module and the errors page — renders inside `DashboardLayout`, so there is one sidebar and one
+ * layout for all seven roles and no per-group shell to keep in step.
  */
-function AuthenticatedProviders() {
+function AuthenticatedShell() {
   return (
     <SearchProvider>
       <LayoutProvider>
-        <Outlet />
+        <DashboardLayout />
       </LayoutProvider>
     </SearchProvider>
   )

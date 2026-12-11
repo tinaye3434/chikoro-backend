@@ -17,6 +17,15 @@ public final class EntityMapper {
     }
 
     public static ResourceResponse map(BaseEntity value) {
+        if (value instanceof Zone zone) {
+            return response(
+                    zone.getId(), "zone", zone,
+                    "name", zone.getName(),
+                    "email", zone.getEmail(),
+                    "phoneNumber", zone.getPhoneNumber(),
+                    "address", zone.getAddress(),
+                    "status", zone.getStatus());
+        }
         if (value instanceof School school) {
             return response(
                     school.getId(), "school", school,
@@ -24,7 +33,9 @@ public final class EntityMapper {
                     "email", school.getEmail(),
                     "phoneNumber", school.getPhoneNumber(),
                     "address", school.getAddress(),
-                    "status", school.getStatus());
+                    "status", school.getStatus(),
+                    "zone", school.getZone() == null ? null
+                            : ref(school.getZone().getId(), school.getZone().getName()));
         }
         if (value instanceof Role role) {
             return response(role.getId(), "role", role, "name", role.getName());
@@ -33,15 +44,18 @@ public final class EntityMapper {
             return response(
                     user.getId(), "user", user,
                     "username", user.getUsername(),
-                    "role", ref(user.getRole().getId(), user.getRole().getName()));
+                    "role", ref(user.getRole().getId(), user.getRole().getName()),
+                    "zone", user.getZone() == null ? null
+                            : ref(user.getZone().getId(), user.getZone().getName()),
+                    "school", user.getSchool() == null ? null
+                            : ref(user.getSchool().getId(), user.getSchool().getName()));
         }
         if (value instanceof AcademicYear year) {
             return response(
                     year.getId(), "academicYear", year,
                     "name", year.getName(),
                     "startDate", year.getStartDate(),
-                    "endDate", year.getEndDate(),
-                    "school", ref(year.getSchool().getId(), year.getSchool().getName()));
+                    "endDate", year.getEndDate());
         }
         if (value instanceof Term term) {
             return response(
@@ -125,7 +139,8 @@ public final class EntityMapper {
                             enrollment.getClassAcademicYear().getId(),
                             enrollment.getClassAcademicYear().getSchoolClass().getName()),
                     "enrollmentDate", enrollment.getEnrollmentDate(),
-                    "status", enrollment.getStatus());
+                    "status", enrollment.getStatus(),
+                    "classRepresentative", enrollment.isClassRepresentative());
         }
         if (value instanceof ClassCourse classCourse) {
             String lecturerName = classCourse.getLecturer().getFirstName()
@@ -186,8 +201,6 @@ public final class EntityMapper {
         if (value instanceof FeeStructure feeStructure) {
             return response(
                     feeStructure.getId(), "feeStructure", feeStructure,
-                    "school", ref(
-                            feeStructure.getSchool().getId(), feeStructure.getSchool().getName()),
                     "feeType", ref(
                             feeStructure.getFeeType().getId(), feeStructure.getFeeType().getName()),
                     "amount", feeStructure.getAmount(),

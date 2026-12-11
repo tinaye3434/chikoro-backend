@@ -3,7 +3,6 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { AcademicYear, AcademicYearInput } from '@/api/academic-years'
 import { normalizeApiError } from '@/api/client'
-import type { Reference } from '@/api/types'
 import { fromIsoDate, toIsoDate } from '@/lib/dates'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,20 +22,12 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { DatePicker } from '@/components/date-picker'
 import { academicYearSchema, type AcademicYearFormValues } from './schema'
 
 type Props = {
   open: boolean
   academicYear: AcademicYear | null
-  schools: Reference[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: AcademicYearInput) => Promise<unknown>
 }
@@ -48,13 +39,11 @@ const emptyValues: AcademicYearFormValues = {
   name: '',
   startDate: '',
   endDate: '',
-  schoolId: 0,
 }
 
 export function AcademicYearFormDialog({
   open,
   academicYear,
-  schools,
   onOpenChange,
   onSubmit,
 }: Props) {
@@ -71,7 +60,6 @@ export function AcademicYearFormDialog({
             name: academicYear.fields.name,
             startDate: academicYear.fields.startDate,
             endDate: academicYear.fields.endDate,
-            schoolId: academicYear.fields.school.id,
           }
         : emptyValues
     )
@@ -82,8 +70,8 @@ export function AcademicYearFormDialog({
       await onSubmit(values)
       onOpenChange(false)
     } catch (error) {
-      // A duplicate name per school arrives as a 409 with a string message, so
-      // it lands in the root slot rather than on a field.
+      // A duplicate name arrives as a 409 with a string message (the calendar is
+      // national), so it lands in the root slot rather than on a field.
       const normalized = normalizeApiError(error)
       for (const [field, message] of Object.entries(normalized.fieldErrors)) {
         if (field in values)
@@ -122,33 +110,6 @@ export function AcademicYearFormDialog({
                   <FormControl>
                     <Input {...field} placeholder='2026-2027' />
                   </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='schoolId'
-              render={({ field }) => (
-                <FormItem className='sm:col-span-2'>
-                  <FormLabel>School</FormLabel>
-                  <Select
-                    value={field.value ? String(field.value) : ''}
-                    onValueChange={(value) => field.onChange(Number(value))}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder='Select a school' />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {schools.map((option) => (
-                        <SelectItem key={option.id} value={String(option.id)}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                   <FormMessage />
                 </FormItem>
               )}

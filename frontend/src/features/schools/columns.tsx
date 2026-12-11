@@ -3,7 +3,7 @@ import { Eye, Pencil, Trash2 } from 'lucide-react'
 import type { School } from '@/api/schools'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { SCHOOL_STATUS_LABELS } from './schema'
 
@@ -34,6 +34,13 @@ export function schoolColumns({
       cell: ({ row }) => (
         <span className='font-medium'>{row.original.fields.name}</span>
       ),
+    },
+    {
+      id: 'zone',
+      accessorFn: (school) => school.fields.zone?.label ?? '',
+      enableSorting: false,
+      header: () => <span>Zone</span>,
+      cell: ({ row }) => row.original.fields.zone?.label || '—',
     },
     {
       id: 'status',
@@ -101,7 +108,7 @@ export function schoolColumns({
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='schools:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -110,8 +117,8 @@ export function schoolColumns({
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='schools:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -120,7 +127,7 @@ export function schoolColumns({
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

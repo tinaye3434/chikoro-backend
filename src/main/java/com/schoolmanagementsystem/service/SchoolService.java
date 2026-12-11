@@ -4,20 +4,27 @@ import com.schoolmanagementsystem.dto.EntityMapper;
 import com.schoolmanagementsystem.dto.ResourceResponse;
 import com.schoolmanagementsystem.dto.SchoolRequest;
 import com.schoolmanagementsystem.entity.School;
+import com.schoolmanagementsystem.entity.Zone;
+import com.schoolmanagementsystem.enums.RoleEnum;
 import com.schoolmanagementsystem.repository.SchoolRepository;
+import com.schoolmanagementsystem.repository.ZoneRepository;
+import com.schoolmanagementsystem.security.CurrentUsers;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import static com.schoolmanagementsystem.service.DomainSupport.normalizedEmail;
 import static com.schoolmanagementsystem.service.DomainSupport.normalizedText;
+import static com.schoolmanagementsystem.service.DomainSupport.require;
 
 @Service
 public class SchoolService extends BaseCrudService<School, ResourceResponse> {
     private final SchoolRepository schoolRepository;
+    private final ZoneRepository zoneRepository;
 
-    public SchoolService(SchoolRepository schoolRepository) {
+    public SchoolService(SchoolRepository schoolRepository, ZoneRepository zoneRepository) {
         super(schoolRepository, "School");
         this.schoolRepository = schoolRepository;
+        this.zoneRepository = zoneRepository;
     }
 
     @Transactional
@@ -36,7 +43,23 @@ public class SchoolService extends BaseCrudService<School, ResourceResponse> {
         school.setPhoneNumber(request.phoneNumber());
         school.setAddress(request.address());
         school.setStatus(request.status());
+        school.setZone(resolveZone(request.zoneId(), school.getZone()));
         return toResponse(schoolRepository.save(school));
+    }
+
+    /**
+     * A zonal administrator cannot create a school outside its own zone, so the caller's zone wins over
+     * an omitted body field; only the national office names a zone explicitly. An edited school keeps
+     * whatever zone it had when the request says nothing (rows from before V2 have none yet).
+     */
+    private Zone resolveZone(Long requestedZoneId, Zone current) {
+        if (requestedZoneId != null) {
+            return require(zoneRepository, requestedZoneId, "Zone");
+        }
+        return CurrentUsers.principal()
+                .filter(caller -> caller.role() == RoleEnum.ZONAL_ADMIN && caller.zoneId() != null)
+                .map(caller -> require(zoneRepository, caller.zoneId(), "Zone"))
+                .orElse(current);
     }
 
     @Override

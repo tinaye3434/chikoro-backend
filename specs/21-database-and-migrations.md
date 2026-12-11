@@ -1,6 +1,6 @@
 # 21 — Database and migrations
 
-Last verified: 2026-12-07
+Last verified: 2026-12-09
 
 ## Runtime configuration
 
@@ -36,15 +36,61 @@ Consequences you must respect:
 | Audit columns | `created_at`/`updated_at` `TIMESTAMP(6) NOT NULL`, `active TINYINT(1) NOT NULL DEFAULT 1` — every table has them (inherited from `BaseEntity`) |
 | Money / marks | `DECIMAL(38,2)` mapped to `BigDecimal`; never `FLOAT`/`DOUBLE` |
 | Enums | MariaDB `ENUM('A','B')` whose values match the Java enum constants exactly. Values are listed **alphabetically** in the migration, so DB-level `ORDER BY status` does not follow the Java declaration order. |
-| Indexes | Unique constraints are `CONSTRAINT uk_<table>_<cols>` (22 today), foreign keys are `CONSTRAINT fk_<table>_<ref>` (36 today). No plain `idx_…` index exists yet — if you need one, name it `idx_<table>_<col>`. |
+| Indexes | Unique constraints are `CONSTRAINT uk_<table>_<cols>`, foreign keys `CONSTRAINT fk_<table>_<ref>`, search indexes `idx_<table>_<col>` (V2 added `idx_school_zone`, `idx_users_zone`, `idx_users_school`). |
 | FKs | Named explicitly and **without any `ON DELETE` clause**: nothing cascades, because rows are soft-deleted instead. |
 
-22 tables exist today: `schools`, `roles`, `users`, `academic_years`, `terms`, `programmes`,
+23 tables exist today: `zones`, `schools`, `roles`, `users`, `academic_years`, `terms`, `programmes`,
 `courses`, `classes`, `class_academic_years`, `lecturers`, `students`, `student_enrollments`,
 `class_courses`, `attendance_sessions`, `attendance_record`, `coursework_results`,
 `annual_exam_results`, `fee_types`, `fee_structure`, `invoices`, `invoice_items`, `payments`.
 Hibernate `validate` is the check that entities and the schema agree — no entity is added without a
 matching table.
+
+`V2__zones_and_user_scope.sql` (decision D12) added the `zones` table, the nullable
+`schools.zone_id`, `users.zone_id` and `users.school_id`, and renamed the old `ADMIN` role to
+`NATIONAL_ADMIN` (`UPDATE roles SET name = 'NATIONAL_ADMIN' WHERE name = 'ADMIN'`) — a rename rather
+than a new row, so the accounts that held it keep their id and their live sessions. It is otherwise
+additive, so it upgrades a database that already holds data; the two scope columns stay nullable
+because the rows that predate the model are scoped when an administrator next edits them.
+
+`V3__national_calendar_and_price_list.sql` (decision D13) makes the calendar and the price list
+national: `academic_years` and `fee_structure` lose `school_id`, `academic_years` gains
+`uk_academic_year_name` (the `(school_id, name)` key goes) and `fee_structure` gains
+`uk_fee_structure_type_currency`. It is the one migration that **merges rows** rather than only
+changing shape, because the new unique keys refuse the per-school duplicates it inherits. The rule is
+deterministic, and a fresh database (the H2 one included) skips straight to the DDL:
+
+1. Academic years merge **by name**, keeping the oldest row (lowest `id`).
+2. A term of a losing year whose `term_number` the survivor already has, and a `class_academic_years`
+   row whose `(class_id, academic_year)` the survivor already has, are **dropped with their children**
+   (attendance records, sessions, coursework and annual results, enrolments, class-courses) — there is
+   no way to keep both halves of a duplicate.
+3. Everything else is **repointed** to the surviving year (`terms`, `class_academic_years`,
+   `classes.start_academic_year_id`/`end_academic_year_id`), and an invoice on a dropped term moves to
+   the surviving term with the same number, so money is never lost.
+4. Fee structures merge by `(fee_type_id, currency)`, keeping the most recently updated row (highest
+   `id` on a tie).
+
+The merge runs over temporary `*_merge`/`*_target`/`*_collision` tables and uses only `INSERT … SELECT`
+and `DELETE … WHERE … IN (SELECT …)`, because MariaDB and H2 agree on those and disagree on
+multi-table `DELETE`/`UPDATE`. That data is demo data today (the local database is disposable), so
+dropping a losing branch is acceptable; a production merge would have to report conflicts instead.
+
+`V4__super_admin_and_class_rep.sql` (decisions D16 and D17) finishes the role model: it inserts the two
+new `roles` rows (`SUPER_ADMIN`, `CLASS_REP`), soft-deletes the `GUARDIAN` role and deactivates the
+accounts that held it, and adds `student_enrollments.class_representative` (`BOOLEAN NOT NULL DEFAULT
+FALSE`, so every existing enrolment is simply not a representative). The role row is never dropped: it
+is reference data that `users.role_id` points at, and a historical account must keep pointing at
+something. The inserts carry no guard because Flyway runs before `RolesBootstrap`: on a fresh database the
+table is empty here, and on an existing one only the six old names were ever seeded — a duplicate would
+fail loudly on `uk_roles_name`, which is the wanted answer. "one representative per class year" is a
+service rule (`StudentEnrollmentService`), not an index: neither MariaDB nor H2 can express "at most one
+`TRUE` per group" without a trigger.One MariaDB rule that H2 does not enforce, and that `V3` had to be written around: **a foreign key
+needs an index**. `uk_fee_structure_school_type_currency` was the only index `fk_fee_structure_type`
+could use, so dropping it first failed with `1553 Cannot drop index … needed in a foreign key
+constraint`. The migration therefore drops the `school_id` foreign key, creates
+`uk_fee_structure_type_currency`, and only then drops the old key and the column. Check that order
+whenever a migration replaces a key an FK leans on.
 
 ## Migration policy
 

@@ -251,6 +251,7 @@ export function AttendanceSessionsPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='attendance-sessions:write'
           title='Attendance sessions'
           description='Every date a class course was taught, ready to be marked.'
         >

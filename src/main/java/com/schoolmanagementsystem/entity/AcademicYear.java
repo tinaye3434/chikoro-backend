@@ -10,12 +10,16 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * The school year is national reference data (decision D13): every school follows the same calendar,
+ * so there is no school and the name is unique across the country.
+ */
 @Entity
 @Table(name = "academic_years",
         uniqueConstraints = {
         @UniqueConstraint(
-                name = "uk_academic_year_school_name",
-                columnNames = {"school_id", "name"}
+                name = "uk_academic_year_name",
+                columnNames = {"name"}
         )
         }
 )
@@ -36,10 +40,6 @@ public class AcademicYear extends  BaseEntity{
     private LocalDate startDate;
 
     private LocalDate endDate;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "school_id", nullable = false)
-    private School school;
 
     @OneToMany(mappedBy = "academicYear", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Term> terms = new ArrayList<>();

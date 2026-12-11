@@ -3,7 +3,7 @@ import { Eye, Pencil, Trash2 } from 'lucide-react'
 import type { CourseworkResult } from '@/api/coursework-results'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { RESULT_STATUS_LABELS, formatMark } from '@/features/results/schema'
 
@@ -120,7 +120,7 @@ export function courseworkResultColumns(
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='results:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -129,8 +129,8 @@ export function courseworkResultColumns(
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='results:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -139,7 +139,7 @@ export function courseworkResultColumns(
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

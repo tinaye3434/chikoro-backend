@@ -5,24 +5,26 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppSidebar } from '@/components/layout/app-sidebar'
 import { Footer } from '@/components/layout/footer'
 import { SkipToMain } from '@/components/skip-to-main'
-import { type ModuleGroup } from './data/sidebar-data'
 
-type GroupLayoutProps = {
-  /** The group whose modules this shell lists; it owns the sidebar. */
-  group: ModuleGroup
+type DashboardLayoutProps = {
   children?: React.ReactNode
 }
 
 /**
- * Shell for `/<group>/*`: sidebar scoped to one group plus the content inset.
- * The launcher at `/` uses `LauncherLayout`, which has no sidebar at all.
+ * The one shell every signed-in role sees (decision D18): a vertical sidebar holding the whole
+ * registry, the content inset and the footer. It knows no group and no role — a national
+ * administrator, a lecturer and a student differ only by the entries `visibleNavSections` keeps for
+ * their role, never by the layout around them.
+ *
+ * The top bar stays a page element (`layout/header.tsx`, which carries the sidebar trigger): a screen
+ * names its own area there (`PageHeading`) instead of the shell guessing it from the URL.
  */
-export function GroupLayout({ group, children }: GroupLayoutProps) {
+export function DashboardLayout({ children }: DashboardLayoutProps) {
   const defaultOpen = getCookie('sidebar_state') !== 'false'
   return (
     <SidebarProvider defaultOpen={defaultOpen}>
       <SkipToMain />
-      <AppSidebar group={group} />
+      <AppSidebar />
       <SidebarInset
         className={cn(
           // Set content container, so we can use container queries

@@ -1,3 +1,4 @@
+import { ROLE_LABELS } from '@/api/auth'
 import { useLayout } from '@/context/layout-provider'
 import {
   Sidebar,
@@ -9,31 +10,30 @@ import {
 import { useCurrentUser } from '@/features/auth/queries'
 import { UserMenu } from '@/features/auth/user-menu'
 import { AppTitle } from './app-title'
-import { type ModuleGroup, visibleNavGroups } from './data/sidebar-data'
-import { GroupSwitcher } from './group-switcher'
+import { visibleNavSections } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
 
 /**
- * The group shell's sidebar: only the modules of the active group the signed-in
- * role may reach, plus a switcher that jumps to another group dashboard or back
- * to the launcher, and the account menu (the group shells have no header).
+ * The shell's sidebar: every section of the registry the signed-in role may reach, in launcher
+ * order, plus the account menu. There is no group here (decision D18) — a national administrator, a
+ * lecturer and a student walk the same tree and see different entries.
  */
-export function AppSidebar({ group }: { group: ModuleGroup }) {
+export function AppSidebar() {
   const { collapsible, variant } = useLayout()
   const { data: user } = useCurrentUser()
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
       <SidebarHeader>
-        <AppTitle subtitle={group.title} />
+        {/* The second line names the role, so the shell never claims a group. */}
+        <AppTitle subtitle={user ? ROLE_LABELS[user.role] : undefined} />
       </SidebarHeader>
       <SidebarContent>
-        {visibleNavGroups(group.id, user?.role).map((props) => (
+        {visibleNavSections(user?.role).map((props) => (
           <NavGroup key={props.title} {...props} />
         ))}
       </SidebarContent>
       <SidebarFooter className='gap-2'>
         <UserMenu className='w-full justify-start' />
-        <GroupSwitcher group={group} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

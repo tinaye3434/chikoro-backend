@@ -16,14 +16,10 @@ import { Route as errors403RouteImport } from './routes/(errors)/403'
 import { Route as errors404RouteImport } from './routes/(errors)/404'
 import { Route as errors500RouteImport } from './routes/(errors)/500'
 import { Route as errors503RouteImport } from './routes/(errors)/503'
-import { Route as AuthenticatedLauncherRouteRouteImport } from './routes/_authenticated/_launcher/route'
-import { Route as AuthenticatedAcademicsRouteRouteImport } from './routes/_authenticated/academics/route'
-import { Route as AuthenticatedFinanceRouteRouteImport } from './routes/_authenticated/finance/route'
-import { Route as AuthenticatedPeopleRouteRouteImport } from './routes/_authenticated/people/route'
-import { Route as AuthenticatedSystemRouteRouteImport } from './routes/_authenticated/system/route'
-import { Route as AuthenticatedLauncherIndexRouteImport } from './routes/_authenticated/_launcher/index'
+import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedAcademicsIndexRouteImport } from './routes/_authenticated/academics/index'
 import { Route as AuthenticatedAcademicsModuleRouteImport } from './routes/_authenticated/academics/$module'
+import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
 import { Route as AuthenticatedFinanceIndexRouteImport } from './routes/_authenticated/finance/index'
 import { Route as AuthenticatedFinanceModuleRouteImport } from './routes/_authenticated/finance/$module'
 import { Route as AuthenticatedPeopleIndexRouteImport } from './routes/_authenticated/people/index'
@@ -31,7 +27,6 @@ import { Route as AuthenticatedPeopleModuleRouteImport } from './routes/_authent
 import { Route as AuthenticatedSystemIndexRouteImport } from './routes/_authenticated/system/index'
 import { Route as AuthenticatedSystemModuleRouteImport } from './routes/_authenticated/system/$module'
 import { Route as AuthenticatedSystemSettingsRouteRouteImport } from './routes/_authenticated/system/settings/route'
-import { Route as AuthenticatedLauncherErrorsErrorRouteImport } from './routes/_authenticated/_launcher/errors/$error'
 import { Route as AuthenticatedAcademicsAcademicYearsIndexRouteImport } from './routes/_authenticated/academics/academic-years/index'
 import { Route as AuthenticatedAcademicsAcademicYearsTermsRouteImport } from './routes/_authenticated/academics/academic-years/terms'
 import { Route as AuthenticatedAcademicsClassesIndexRouteImport } from './routes/_authenticated/academics/classes/index'
@@ -43,6 +38,7 @@ import { Route as AuthenticatedAcademicsSchoolsIndexRouteImport } from './routes
 import { Route as AuthenticatedFinanceFeesIndexRouteImport } from './routes/_authenticated/finance/fees/index'
 import { Route as AuthenticatedFinanceFeesStructuresRouteImport } from './routes/_authenticated/finance/fees/structures'
 import { Route as AuthenticatedFinanceInvoicesIndexRouteImport } from './routes/_authenticated/finance/invoices/index'
+import { Route as AuthenticatedFinanceInvoicesBillingRouteImport } from './routes/_authenticated/finance/invoices/billing'
 import { Route as AuthenticatedFinancePaymentsIndexRouteImport } from './routes/_authenticated/finance/payments/index'
 import { Route as AuthenticatedPeopleAttendanceIndexRouteImport } from './routes/_authenticated/people/attendance/index'
 import { Route as AuthenticatedPeopleAttendanceRecordsRouteImport } from './routes/_authenticated/people/attendance/records'
@@ -52,6 +48,7 @@ import { Route as AuthenticatedPeopleResultsIndexRouteImport } from './routes/_a
 import { Route as AuthenticatedPeopleResultsAnnualExamsRouteImport } from './routes/_authenticated/people/results/annual-exams'
 import { Route as AuthenticatedPeopleStudentsIndexRouteImport } from './routes/_authenticated/people/students/index'
 import { Route as AuthenticatedSystemHelpCenterIndexRouteImport } from './routes/_authenticated/system/help-center/index'
+import { Route as AuthenticatedSystemImportsIndexRouteImport } from './routes/_authenticated/system/imports/index'
 import { Route as AuthenticatedSystemSettingsIndexRouteImport } from './routes/_authenticated/system/settings/index'
 import { Route as AuthenticatedSystemSettingsAccountRouteImport } from './routes/_authenticated/system/settings/account'
 import { Route as AuthenticatedSystemSettingsAppearanceRouteImport } from './routes/_authenticated/system/settings/appearance'
@@ -94,220 +91,202 @@ const errors503Route = errors503RouteImport.update({
   path: '/503',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedLauncherRouteRoute =
-  AuthenticatedLauncherRouteRouteImport.update({
-    id: '/_launcher',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedAcademicsRouteRoute =
-  AuthenticatedAcademicsRouteRouteImport.update({
-    id: '/academics',
-    path: '/academics',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedFinanceRouteRoute =
-  AuthenticatedFinanceRouteRouteImport.update({
-    id: '/finance',
-    path: '/finance',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedPeopleRouteRoute =
-  AuthenticatedPeopleRouteRouteImport.update({
-    id: '/people',
-    path: '/people',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedSystemRouteRoute =
-  AuthenticatedSystemRouteRouteImport.update({
-    id: '/system',
-    path: '/system',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedLauncherIndexRoute =
-  AuthenticatedLauncherIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedLauncherRouteRoute,
-  } as any)
+const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAcademicsIndexRoute =
   AuthenticatedAcademicsIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedAcademicsRouteRoute,
+    id: '/academics/',
+    path: '/academics/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAcademicsModuleRoute =
   AuthenticatedAcademicsModuleRouteImport.update({
-    id: '/$module',
-    path: '/$module',
-    getParentRoute: () => AuthenticatedAcademicsRouteRoute,
+    id: '/academics/$module',
+    path: '/academics/$module',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedErrorsErrorRoute =
+  AuthenticatedErrorsErrorRouteImport.update({
+    id: '/errors/$error',
+    path: '/errors/$error',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedFinanceIndexRoute =
   AuthenticatedFinanceIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedFinanceRouteRoute,
+    id: '/finance/',
+    path: '/finance/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedFinanceModuleRoute =
   AuthenticatedFinanceModuleRouteImport.update({
-    id: '/$module',
-    path: '/$module',
-    getParentRoute: () => AuthenticatedFinanceRouteRoute,
+    id: '/finance/$module',
+    path: '/finance/$module',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPeopleIndexRoute =
   AuthenticatedPeopleIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedPeopleRouteRoute,
+    id: '/people/',
+    path: '/people/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPeopleModuleRoute =
   AuthenticatedPeopleModuleRouteImport.update({
-    id: '/$module',
-    path: '/$module',
-    getParentRoute: () => AuthenticatedPeopleRouteRoute,
+    id: '/people/$module',
+    path: '/people/$module',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedSystemIndexRoute =
   AuthenticatedSystemIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedSystemRouteRoute,
+    id: '/system/',
+    path: '/system/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedSystemModuleRoute =
   AuthenticatedSystemModuleRouteImport.update({
-    id: '/$module',
-    path: '/$module',
-    getParentRoute: () => AuthenticatedSystemRouteRoute,
+    id: '/system/$module',
+    path: '/system/$module',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedSystemSettingsRouteRoute =
   AuthenticatedSystemSettingsRouteRouteImport.update({
-    id: '/settings',
-    path: '/settings',
-    getParentRoute: () => AuthenticatedSystemRouteRoute,
-  } as any)
-const AuthenticatedLauncherErrorsErrorRoute =
-  AuthenticatedLauncherErrorsErrorRouteImport.update({
-    id: '/errors/$error',
-    path: '/errors/$error',
-    getParentRoute: () => AuthenticatedLauncherRouteRoute,
+    id: '/system/settings',
+    path: '/system/settings',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAcademicsAcademicYearsIndexRoute =
   AuthenticatedAcademicsAcademicYearsIndexRouteImport.update({
-    id: '/academic-years/',
-    path: '/academic-years/',
-    getParentRoute: () => AuthenticatedAcademicsRouteRoute,
+    id: '/academics/academic-years/',
+    path: '/academics/academic-years/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAcademicsAcademicYearsTermsRoute =
   AuthenticatedAcademicsAcademicYearsTermsRouteImport.update({
-    id: '/academic-years/terms',
-    path: '/academic-years/terms',
-    getParentRoute: () => AuthenticatedAcademicsRouteRoute,
+    id: '/academics/academic-years/terms',
+    path: '/academics/academic-years/terms',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAcademicsClassesIndexRoute =
   AuthenticatedAcademicsClassesIndexRouteImport.update({
-    id: '/classes/',
-    path: '/classes/',
-    getParentRoute: () => AuthenticatedAcademicsRouteRoute,
+    id: '/academics/classes/',
+    path: '/academics/classes/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAcademicsClassesClassYearsRoute =
   AuthenticatedAcademicsClassesClassYearsRouteImport.update({
-    id: '/classes/class-years',
-    path: '/classes/class-years',
-    getParentRoute: () => AuthenticatedAcademicsRouteRoute,
+    id: '/academics/classes/class-years',
+    path: '/academics/classes/class-years',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAcademicsCoursesIndexRoute =
   AuthenticatedAcademicsCoursesIndexRouteImport.update({
-    id: '/courses/',
-    path: '/courses/',
-    getParentRoute: () => AuthenticatedAcademicsRouteRoute,
+    id: '/academics/courses/',
+    path: '/academics/courses/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAcademicsCoursesOfferingsRoute =
   AuthenticatedAcademicsCoursesOfferingsRouteImport.update({
-    id: '/courses/offerings',
-    path: '/courses/offerings',
-    getParentRoute: () => AuthenticatedAcademicsRouteRoute,
+    id: '/academics/courses/offerings',
+    path: '/academics/courses/offerings',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAcademicsProgrammesIndexRoute =
   AuthenticatedAcademicsProgrammesIndexRouteImport.update({
-    id: '/programmes/',
-    path: '/programmes/',
-    getParentRoute: () => AuthenticatedAcademicsRouteRoute,
+    id: '/academics/programmes/',
+    path: '/academics/programmes/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAcademicsSchoolsIndexRoute =
   AuthenticatedAcademicsSchoolsIndexRouteImport.update({
-    id: '/schools/',
-    path: '/schools/',
-    getParentRoute: () => AuthenticatedAcademicsRouteRoute,
+    id: '/academics/schools/',
+    path: '/academics/schools/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedFinanceFeesIndexRoute =
   AuthenticatedFinanceFeesIndexRouteImport.update({
-    id: '/fees/',
-    path: '/fees/',
-    getParentRoute: () => AuthenticatedFinanceRouteRoute,
+    id: '/finance/fees/',
+    path: '/finance/fees/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedFinanceFeesStructuresRoute =
   AuthenticatedFinanceFeesStructuresRouteImport.update({
-    id: '/fees/structures',
-    path: '/fees/structures',
-    getParentRoute: () => AuthenticatedFinanceRouteRoute,
+    id: '/finance/fees/structures',
+    path: '/finance/fees/structures',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedFinanceInvoicesIndexRoute =
   AuthenticatedFinanceInvoicesIndexRouteImport.update({
-    id: '/invoices/',
-    path: '/invoices/',
-    getParentRoute: () => AuthenticatedFinanceRouteRoute,
+    id: '/finance/invoices/',
+    path: '/finance/invoices/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedFinanceInvoicesBillingRoute =
+  AuthenticatedFinanceInvoicesBillingRouteImport.update({
+    id: '/finance/invoices/billing',
+    path: '/finance/invoices/billing',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedFinancePaymentsIndexRoute =
   AuthenticatedFinancePaymentsIndexRouteImport.update({
-    id: '/payments/',
-    path: '/payments/',
-    getParentRoute: () => AuthenticatedFinanceRouteRoute,
+    id: '/finance/payments/',
+    path: '/finance/payments/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPeopleAttendanceIndexRoute =
   AuthenticatedPeopleAttendanceIndexRouteImport.update({
-    id: '/attendance/',
-    path: '/attendance/',
-    getParentRoute: () => AuthenticatedPeopleRouteRoute,
+    id: '/people/attendance/',
+    path: '/people/attendance/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPeopleAttendanceRecordsRoute =
   AuthenticatedPeopleAttendanceRecordsRouteImport.update({
-    id: '/attendance/records',
-    path: '/attendance/records',
-    getParentRoute: () => AuthenticatedPeopleRouteRoute,
+    id: '/people/attendance/records',
+    path: '/people/attendance/records',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPeopleEnrollmentsIndexRoute =
   AuthenticatedPeopleEnrollmentsIndexRouteImport.update({
-    id: '/enrollments/',
-    path: '/enrollments/',
-    getParentRoute: () => AuthenticatedPeopleRouteRoute,
+    id: '/people/enrollments/',
+    path: '/people/enrollments/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPeopleLecturersIndexRoute =
   AuthenticatedPeopleLecturersIndexRouteImport.update({
-    id: '/lecturers/',
-    path: '/lecturers/',
-    getParentRoute: () => AuthenticatedPeopleRouteRoute,
+    id: '/people/lecturers/',
+    path: '/people/lecturers/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPeopleResultsIndexRoute =
   AuthenticatedPeopleResultsIndexRouteImport.update({
-    id: '/results/',
-    path: '/results/',
-    getParentRoute: () => AuthenticatedPeopleRouteRoute,
+    id: '/people/results/',
+    path: '/people/results/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPeopleResultsAnnualExamsRoute =
   AuthenticatedPeopleResultsAnnualExamsRouteImport.update({
-    id: '/results/annual-exams',
-    path: '/results/annual-exams',
-    getParentRoute: () => AuthenticatedPeopleRouteRoute,
+    id: '/people/results/annual-exams',
+    path: '/people/results/annual-exams',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPeopleStudentsIndexRoute =
   AuthenticatedPeopleStudentsIndexRouteImport.update({
-    id: '/students/',
-    path: '/students/',
-    getParentRoute: () => AuthenticatedPeopleRouteRoute,
+    id: '/people/students/',
+    path: '/people/students/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedSystemHelpCenterIndexRoute =
   AuthenticatedSystemHelpCenterIndexRouteImport.update({
-    id: '/help-center/',
-    path: '/help-center/',
-    getParentRoute: () => AuthenticatedSystemRouteRoute,
+    id: '/system/help-center/',
+    path: '/system/help-center/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSystemImportsIndexRoute =
+  AuthenticatedSystemImportsIndexRouteImport.update({
+    id: '/system/imports/',
+    path: '/system/imports/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedSystemSettingsIndexRoute =
   AuthenticatedSystemSettingsIndexRouteImport.update({
@@ -341,23 +320,19 @@ const AuthenticatedSystemSettingsNotificationsRoute =
   } as any)
 const AuthenticatedSystemUsersAndRolesIndexRoute =
   AuthenticatedSystemUsersAndRolesIndexRouteImport.update({
-    id: '/users-and-roles/',
-    path: '/users-and-roles/',
-    getParentRoute: () => AuthenticatedSystemRouteRoute,
+    id: '/system/users-and-roles/',
+    path: '/system/users-and-roles/',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedSystemUsersAndRolesRolesRoute =
   AuthenticatedSystemUsersAndRolesRolesRouteImport.update({
-    id: '/users-and-roles/roles',
-    path: '/users-and-roles/roles',
-    getParentRoute: () => AuthenticatedSystemRouteRoute,
+    id: '/system/users-and-roles/roles',
+    path: '/system/users-and-roles/roles',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AuthenticatedLauncherIndexRoute
-  '/academics': typeof AuthenticatedAcademicsRouteRouteWithChildren
-  '/finance': typeof AuthenticatedFinanceRouteRouteWithChildren
-  '/people': typeof AuthenticatedPeopleRouteRouteWithChildren
-  '/system': typeof AuthenticatedSystemRouteRouteWithChildren
+  '/': typeof AuthenticatedIndexRoute
   '/sign-in': typeof authSignInRoute
   '/401': typeof errors401Route
   '/403': typeof errors403Route
@@ -366,6 +341,7 @@ export interface FileRoutesByFullPath {
   '/503': typeof errors503Route
   '/system/settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
   '/academics/$module': typeof AuthenticatedAcademicsModuleRoute
+  '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/finance/$module': typeof AuthenticatedFinanceModuleRoute
   '/people/$module': typeof AuthenticatedPeopleModuleRoute
   '/system/$module': typeof AuthenticatedSystemModuleRoute
@@ -373,11 +349,11 @@ export interface FileRoutesByFullPath {
   '/finance/': typeof AuthenticatedFinanceIndexRoute
   '/people/': typeof AuthenticatedPeopleIndexRoute
   '/system/': typeof AuthenticatedSystemIndexRoute
-  '/errors/$error': typeof AuthenticatedLauncherErrorsErrorRoute
   '/academics/academic-years/terms': typeof AuthenticatedAcademicsAcademicYearsTermsRoute
   '/academics/classes/class-years': typeof AuthenticatedAcademicsClassesClassYearsRoute
   '/academics/courses/offerings': typeof AuthenticatedAcademicsCoursesOfferingsRoute
   '/finance/fees/structures': typeof AuthenticatedFinanceFeesStructuresRoute
+  '/finance/invoices/billing': typeof AuthenticatedFinanceInvoicesBillingRoute
   '/people/attendance/records': typeof AuthenticatedPeopleAttendanceRecordsRoute
   '/people/results/annual-exams': typeof AuthenticatedPeopleResultsAnnualExamsRoute
   '/system/settings/account': typeof AuthenticatedSystemSettingsAccountRoute
@@ -399,18 +375,20 @@ export interface FileRoutesByFullPath {
   '/people/results/': typeof AuthenticatedPeopleResultsIndexRoute
   '/people/students/': typeof AuthenticatedPeopleStudentsIndexRoute
   '/system/help-center/': typeof AuthenticatedSystemHelpCenterIndexRoute
+  '/system/imports/': typeof AuthenticatedSystemImportsIndexRoute
   '/system/settings/': typeof AuthenticatedSystemSettingsIndexRoute
   '/system/users-and-roles/': typeof AuthenticatedSystemUsersAndRolesIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof AuthenticatedLauncherIndexRoute
   '/sign-in': typeof authSignInRoute
   '/401': typeof errors401Route
   '/403': typeof errors403Route
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/503': typeof errors503Route
+  '/': typeof AuthenticatedIndexRoute
   '/academics/$module': typeof AuthenticatedAcademicsModuleRoute
+  '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/finance/$module': typeof AuthenticatedFinanceModuleRoute
   '/people/$module': typeof AuthenticatedPeopleModuleRoute
   '/system/$module': typeof AuthenticatedSystemModuleRoute
@@ -418,11 +396,11 @@ export interface FileRoutesByTo {
   '/finance': typeof AuthenticatedFinanceIndexRoute
   '/people': typeof AuthenticatedPeopleIndexRoute
   '/system': typeof AuthenticatedSystemIndexRoute
-  '/errors/$error': typeof AuthenticatedLauncherErrorsErrorRoute
   '/academics/academic-years/terms': typeof AuthenticatedAcademicsAcademicYearsTermsRoute
   '/academics/classes/class-years': typeof AuthenticatedAcademicsClassesClassYearsRoute
   '/academics/courses/offerings': typeof AuthenticatedAcademicsCoursesOfferingsRoute
   '/finance/fees/structures': typeof AuthenticatedFinanceFeesStructuresRoute
+  '/finance/invoices/billing': typeof AuthenticatedFinanceInvoicesBillingRoute
   '/people/attendance/records': typeof AuthenticatedPeopleAttendanceRecordsRoute
   '/people/results/annual-exams': typeof AuthenticatedPeopleResultsAnnualExamsRoute
   '/system/settings/account': typeof AuthenticatedSystemSettingsAccountRoute
@@ -444,38 +422,35 @@ export interface FileRoutesByTo {
   '/people/results': typeof AuthenticatedPeopleResultsIndexRoute
   '/people/students': typeof AuthenticatedPeopleStudentsIndexRoute
   '/system/help-center': typeof AuthenticatedSystemHelpCenterIndexRoute
+  '/system/imports': typeof AuthenticatedSystemImportsIndexRoute
   '/system/settings': typeof AuthenticatedSystemSettingsIndexRoute
   '/system/users-and-roles': typeof AuthenticatedSystemUsersAndRolesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
-  '/_authenticated/_launcher': typeof AuthenticatedLauncherRouteRouteWithChildren
-  '/_authenticated/academics': typeof AuthenticatedAcademicsRouteRouteWithChildren
-  '/_authenticated/finance': typeof AuthenticatedFinanceRouteRouteWithChildren
-  '/_authenticated/people': typeof AuthenticatedPeopleRouteRouteWithChildren
-  '/_authenticated/system': typeof AuthenticatedSystemRouteRouteWithChildren
   '/(auth)/sign-in': typeof authSignInRoute
   '/(errors)/401': typeof errors401Route
   '/(errors)/403': typeof errors403Route
   '/(errors)/404': typeof errors404Route
   '/(errors)/500': typeof errors500Route
   '/(errors)/503': typeof errors503Route
+  '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/system/settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
   '/_authenticated/academics/$module': typeof AuthenticatedAcademicsModuleRoute
+  '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/finance/$module': typeof AuthenticatedFinanceModuleRoute
   '/_authenticated/people/$module': typeof AuthenticatedPeopleModuleRoute
   '/_authenticated/system/$module': typeof AuthenticatedSystemModuleRoute
-  '/_authenticated/_launcher/': typeof AuthenticatedLauncherIndexRoute
   '/_authenticated/academics/': typeof AuthenticatedAcademicsIndexRoute
   '/_authenticated/finance/': typeof AuthenticatedFinanceIndexRoute
   '/_authenticated/people/': typeof AuthenticatedPeopleIndexRoute
   '/_authenticated/system/': typeof AuthenticatedSystemIndexRoute
-  '/_authenticated/_launcher/errors/$error': typeof AuthenticatedLauncherErrorsErrorRoute
   '/_authenticated/academics/academic-years/terms': typeof AuthenticatedAcademicsAcademicYearsTermsRoute
   '/_authenticated/academics/classes/class-years': typeof AuthenticatedAcademicsClassesClassYearsRoute
   '/_authenticated/academics/courses/offerings': typeof AuthenticatedAcademicsCoursesOfferingsRoute
   '/_authenticated/finance/fees/structures': typeof AuthenticatedFinanceFeesStructuresRoute
+  '/_authenticated/finance/invoices/billing': typeof AuthenticatedFinanceInvoicesBillingRoute
   '/_authenticated/people/attendance/records': typeof AuthenticatedPeopleAttendanceRecordsRoute
   '/_authenticated/people/results/annual-exams': typeof AuthenticatedPeopleResultsAnnualExamsRoute
   '/_authenticated/system/settings/account': typeof AuthenticatedSystemSettingsAccountRoute
@@ -497,6 +472,7 @@ export interface FileRoutesById {
   '/_authenticated/people/results/': typeof AuthenticatedPeopleResultsIndexRoute
   '/_authenticated/people/students/': typeof AuthenticatedPeopleStudentsIndexRoute
   '/_authenticated/system/help-center/': typeof AuthenticatedSystemHelpCenterIndexRoute
+  '/_authenticated/system/imports/': typeof AuthenticatedSystemImportsIndexRoute
   '/_authenticated/system/settings/': typeof AuthenticatedSystemSettingsIndexRoute
   '/_authenticated/system/users-and-roles/': typeof AuthenticatedSystemUsersAndRolesIndexRoute
 }
@@ -504,10 +480,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/academics'
-    | '/finance'
-    | '/people'
-    | '/system'
     | '/sign-in'
     | '/401'
     | '/403'
@@ -516,6 +488,7 @@ export interface FileRouteTypes {
     | '/503'
     | '/system/settings'
     | '/academics/$module'
+    | '/errors/$error'
     | '/finance/$module'
     | '/people/$module'
     | '/system/$module'
@@ -523,11 +496,11 @@ export interface FileRouteTypes {
     | '/finance/'
     | '/people/'
     | '/system/'
-    | '/errors/$error'
     | '/academics/academic-years/terms'
     | '/academics/classes/class-years'
     | '/academics/courses/offerings'
     | '/finance/fees/structures'
+    | '/finance/invoices/billing'
     | '/people/attendance/records'
     | '/people/results/annual-exams'
     | '/system/settings/account'
@@ -549,18 +522,20 @@ export interface FileRouteTypes {
     | '/people/results/'
     | '/people/students/'
     | '/system/help-center/'
+    | '/system/imports/'
     | '/system/settings/'
     | '/system/users-and-roles/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/sign-in'
     | '/401'
     | '/403'
     | '/404'
     | '/500'
     | '/503'
+    | '/'
     | '/academics/$module'
+    | '/errors/$error'
     | '/finance/$module'
     | '/people/$module'
     | '/system/$module'
@@ -568,11 +543,11 @@ export interface FileRouteTypes {
     | '/finance'
     | '/people'
     | '/system'
-    | '/errors/$error'
     | '/academics/academic-years/terms'
     | '/academics/classes/class-years'
     | '/academics/courses/offerings'
     | '/finance/fees/structures'
+    | '/finance/invoices/billing'
     | '/people/attendance/records'
     | '/people/results/annual-exams'
     | '/system/settings/account'
@@ -594,37 +569,34 @@ export interface FileRouteTypes {
     | '/people/results'
     | '/people/students'
     | '/system/help-center'
+    | '/system/imports'
     | '/system/settings'
     | '/system/users-and-roles'
   id:
     | '__root__'
     | '/_authenticated'
-    | '/_authenticated/_launcher'
-    | '/_authenticated/academics'
-    | '/_authenticated/finance'
-    | '/_authenticated/people'
-    | '/_authenticated/system'
     | '/(auth)/sign-in'
     | '/(errors)/401'
     | '/(errors)/403'
     | '/(errors)/404'
     | '/(errors)/500'
     | '/(errors)/503'
+    | '/_authenticated/'
     | '/_authenticated/system/settings'
     | '/_authenticated/academics/$module'
+    | '/_authenticated/errors/$error'
     | '/_authenticated/finance/$module'
     | '/_authenticated/people/$module'
     | '/_authenticated/system/$module'
-    | '/_authenticated/_launcher/'
     | '/_authenticated/academics/'
     | '/_authenticated/finance/'
     | '/_authenticated/people/'
     | '/_authenticated/system/'
-    | '/_authenticated/_launcher/errors/$error'
     | '/_authenticated/academics/academic-years/terms'
     | '/_authenticated/academics/classes/class-years'
     | '/_authenticated/academics/courses/offerings'
     | '/_authenticated/finance/fees/structures'
+    | '/_authenticated/finance/invoices/billing'
     | '/_authenticated/people/attendance/records'
     | '/_authenticated/people/results/annual-exams'
     | '/_authenticated/system/settings/account'
@@ -646,6 +618,7 @@ export interface FileRouteTypes {
     | '/_authenticated/people/results/'
     | '/_authenticated/people/students/'
     | '/_authenticated/system/help-center/'
+    | '/_authenticated/system/imports/'
     | '/_authenticated/system/settings/'
     | '/_authenticated/system/users-and-roles/'
   fileRoutesById: FileRoutesById
@@ -711,257 +684,236 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof errors503RouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/_launcher': {
-      id: '/_authenticated/_launcher'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedLauncherRouteRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/academics': {
-      id: '/_authenticated/academics'
-      path: '/academics'
-      fullPath: '/academics'
-      preLoaderRoute: typeof AuthenticatedAcademicsRouteRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/finance': {
-      id: '/_authenticated/finance'
-      path: '/finance'
-      fullPath: '/finance'
-      preLoaderRoute: typeof AuthenticatedFinanceRouteRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/people': {
-      id: '/_authenticated/people'
-      path: '/people'
-      fullPath: '/people'
-      preLoaderRoute: typeof AuthenticatedPeopleRouteRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/system': {
-      id: '/_authenticated/system'
-      path: '/system'
-      fullPath: '/system'
-      preLoaderRoute: typeof AuthenticatedSystemRouteRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/_launcher/': {
-      id: '/_authenticated/_launcher/'
+    '/_authenticated/': {
+      id: '/_authenticated/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedLauncherIndexRouteImport
-      parentRoute: typeof AuthenticatedLauncherRouteRoute
+      preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/academics/': {
       id: '/_authenticated/academics/'
-      path: '/'
+      path: '/academics'
       fullPath: '/academics/'
       preLoaderRoute: typeof AuthenticatedAcademicsIndexRouteImport
-      parentRoute: typeof AuthenticatedAcademicsRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/academics/$module': {
       id: '/_authenticated/academics/$module'
-      path: '/$module'
+      path: '/academics/$module'
       fullPath: '/academics/$module'
       preLoaderRoute: typeof AuthenticatedAcademicsModuleRouteImport
-      parentRoute: typeof AuthenticatedAcademicsRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/errors/$error': {
+      id: '/_authenticated/errors/$error'
+      path: '/errors/$error'
+      fullPath: '/errors/$error'
+      preLoaderRoute: typeof AuthenticatedErrorsErrorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/finance/': {
       id: '/_authenticated/finance/'
-      path: '/'
+      path: '/finance'
       fullPath: '/finance/'
       preLoaderRoute: typeof AuthenticatedFinanceIndexRouteImport
-      parentRoute: typeof AuthenticatedFinanceRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/finance/$module': {
       id: '/_authenticated/finance/$module'
-      path: '/$module'
+      path: '/finance/$module'
       fullPath: '/finance/$module'
       preLoaderRoute: typeof AuthenticatedFinanceModuleRouteImport
-      parentRoute: typeof AuthenticatedFinanceRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/people/': {
       id: '/_authenticated/people/'
-      path: '/'
+      path: '/people'
       fullPath: '/people/'
       preLoaderRoute: typeof AuthenticatedPeopleIndexRouteImport
-      parentRoute: typeof AuthenticatedPeopleRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/people/$module': {
       id: '/_authenticated/people/$module'
-      path: '/$module'
+      path: '/people/$module'
       fullPath: '/people/$module'
       preLoaderRoute: typeof AuthenticatedPeopleModuleRouteImport
-      parentRoute: typeof AuthenticatedPeopleRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/system/': {
       id: '/_authenticated/system/'
-      path: '/'
+      path: '/system'
       fullPath: '/system/'
       preLoaderRoute: typeof AuthenticatedSystemIndexRouteImport
-      parentRoute: typeof AuthenticatedSystemRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/system/$module': {
       id: '/_authenticated/system/$module'
-      path: '/$module'
+      path: '/system/$module'
       fullPath: '/system/$module'
       preLoaderRoute: typeof AuthenticatedSystemModuleRouteImport
-      parentRoute: typeof AuthenticatedSystemRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/system/settings': {
       id: '/_authenticated/system/settings'
-      path: '/settings'
+      path: '/system/settings'
       fullPath: '/system/settings'
       preLoaderRoute: typeof AuthenticatedSystemSettingsRouteRouteImport
-      parentRoute: typeof AuthenticatedSystemRouteRoute
-    }
-    '/_authenticated/_launcher/errors/$error': {
-      id: '/_authenticated/_launcher/errors/$error'
-      path: '/errors/$error'
-      fullPath: '/errors/$error'
-      preLoaderRoute: typeof AuthenticatedLauncherErrorsErrorRouteImport
-      parentRoute: typeof AuthenticatedLauncherRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/academics/academic-years/': {
       id: '/_authenticated/academics/academic-years/'
-      path: '/academic-years'
+      path: '/academics/academic-years'
       fullPath: '/academics/academic-years/'
       preLoaderRoute: typeof AuthenticatedAcademicsAcademicYearsIndexRouteImport
-      parentRoute: typeof AuthenticatedAcademicsRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/academics/academic-years/terms': {
       id: '/_authenticated/academics/academic-years/terms'
-      path: '/academic-years/terms'
+      path: '/academics/academic-years/terms'
       fullPath: '/academics/academic-years/terms'
       preLoaderRoute: typeof AuthenticatedAcademicsAcademicYearsTermsRouteImport
-      parentRoute: typeof AuthenticatedAcademicsRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/academics/classes/': {
       id: '/_authenticated/academics/classes/'
-      path: '/classes'
+      path: '/academics/classes'
       fullPath: '/academics/classes/'
       preLoaderRoute: typeof AuthenticatedAcademicsClassesIndexRouteImport
-      parentRoute: typeof AuthenticatedAcademicsRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/academics/classes/class-years': {
       id: '/_authenticated/academics/classes/class-years'
-      path: '/classes/class-years'
+      path: '/academics/classes/class-years'
       fullPath: '/academics/classes/class-years'
       preLoaderRoute: typeof AuthenticatedAcademicsClassesClassYearsRouteImport
-      parentRoute: typeof AuthenticatedAcademicsRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/academics/courses/': {
       id: '/_authenticated/academics/courses/'
-      path: '/courses'
+      path: '/academics/courses'
       fullPath: '/academics/courses/'
       preLoaderRoute: typeof AuthenticatedAcademicsCoursesIndexRouteImport
-      parentRoute: typeof AuthenticatedAcademicsRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/academics/courses/offerings': {
       id: '/_authenticated/academics/courses/offerings'
-      path: '/courses/offerings'
+      path: '/academics/courses/offerings'
       fullPath: '/academics/courses/offerings'
       preLoaderRoute: typeof AuthenticatedAcademicsCoursesOfferingsRouteImport
-      parentRoute: typeof AuthenticatedAcademicsRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/academics/programmes/': {
       id: '/_authenticated/academics/programmes/'
-      path: '/programmes'
+      path: '/academics/programmes'
       fullPath: '/academics/programmes/'
       preLoaderRoute: typeof AuthenticatedAcademicsProgrammesIndexRouteImport
-      parentRoute: typeof AuthenticatedAcademicsRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/academics/schools/': {
       id: '/_authenticated/academics/schools/'
-      path: '/schools'
+      path: '/academics/schools'
       fullPath: '/academics/schools/'
       preLoaderRoute: typeof AuthenticatedAcademicsSchoolsIndexRouteImport
-      parentRoute: typeof AuthenticatedAcademicsRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/finance/fees/': {
       id: '/_authenticated/finance/fees/'
-      path: '/fees'
+      path: '/finance/fees'
       fullPath: '/finance/fees/'
       preLoaderRoute: typeof AuthenticatedFinanceFeesIndexRouteImport
-      parentRoute: typeof AuthenticatedFinanceRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/finance/fees/structures': {
       id: '/_authenticated/finance/fees/structures'
-      path: '/fees/structures'
+      path: '/finance/fees/structures'
       fullPath: '/finance/fees/structures'
       preLoaderRoute: typeof AuthenticatedFinanceFeesStructuresRouteImport
-      parentRoute: typeof AuthenticatedFinanceRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/finance/invoices/': {
       id: '/_authenticated/finance/invoices/'
-      path: '/invoices'
+      path: '/finance/invoices'
       fullPath: '/finance/invoices/'
       preLoaderRoute: typeof AuthenticatedFinanceInvoicesIndexRouteImport
-      parentRoute: typeof AuthenticatedFinanceRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/finance/invoices/billing': {
+      id: '/_authenticated/finance/invoices/billing'
+      path: '/finance/invoices/billing'
+      fullPath: '/finance/invoices/billing'
+      preLoaderRoute: typeof AuthenticatedFinanceInvoicesBillingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/finance/payments/': {
       id: '/_authenticated/finance/payments/'
-      path: '/payments'
+      path: '/finance/payments'
       fullPath: '/finance/payments/'
       preLoaderRoute: typeof AuthenticatedFinancePaymentsIndexRouteImport
-      parentRoute: typeof AuthenticatedFinanceRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/people/attendance/': {
       id: '/_authenticated/people/attendance/'
-      path: '/attendance'
+      path: '/people/attendance'
       fullPath: '/people/attendance/'
       preLoaderRoute: typeof AuthenticatedPeopleAttendanceIndexRouteImport
-      parentRoute: typeof AuthenticatedPeopleRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/people/attendance/records': {
       id: '/_authenticated/people/attendance/records'
-      path: '/attendance/records'
+      path: '/people/attendance/records'
       fullPath: '/people/attendance/records'
       preLoaderRoute: typeof AuthenticatedPeopleAttendanceRecordsRouteImport
-      parentRoute: typeof AuthenticatedPeopleRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/people/enrollments/': {
       id: '/_authenticated/people/enrollments/'
-      path: '/enrollments'
+      path: '/people/enrollments'
       fullPath: '/people/enrollments/'
       preLoaderRoute: typeof AuthenticatedPeopleEnrollmentsIndexRouteImport
-      parentRoute: typeof AuthenticatedPeopleRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/people/lecturers/': {
       id: '/_authenticated/people/lecturers/'
-      path: '/lecturers'
+      path: '/people/lecturers'
       fullPath: '/people/lecturers/'
       preLoaderRoute: typeof AuthenticatedPeopleLecturersIndexRouteImport
-      parentRoute: typeof AuthenticatedPeopleRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/people/results/': {
       id: '/_authenticated/people/results/'
-      path: '/results'
+      path: '/people/results'
       fullPath: '/people/results/'
       preLoaderRoute: typeof AuthenticatedPeopleResultsIndexRouteImport
-      parentRoute: typeof AuthenticatedPeopleRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/people/results/annual-exams': {
       id: '/_authenticated/people/results/annual-exams'
-      path: '/results/annual-exams'
+      path: '/people/results/annual-exams'
       fullPath: '/people/results/annual-exams'
       preLoaderRoute: typeof AuthenticatedPeopleResultsAnnualExamsRouteImport
-      parentRoute: typeof AuthenticatedPeopleRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/people/students/': {
       id: '/_authenticated/people/students/'
-      path: '/students'
+      path: '/people/students'
       fullPath: '/people/students/'
       preLoaderRoute: typeof AuthenticatedPeopleStudentsIndexRouteImport
-      parentRoute: typeof AuthenticatedPeopleRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/system/help-center/': {
       id: '/_authenticated/system/help-center/'
-      path: '/help-center'
+      path: '/system/help-center'
       fullPath: '/system/help-center/'
       preLoaderRoute: typeof AuthenticatedSystemHelpCenterIndexRouteImport
-      parentRoute: typeof AuthenticatedSystemRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/system/imports/': {
+      id: '/_authenticated/system/imports/'
+      path: '/system/imports'
+      fullPath: '/system/imports/'
+      preLoaderRoute: typeof AuthenticatedSystemImportsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/system/settings/': {
       id: '/_authenticated/system/settings/'
@@ -1000,140 +952,20 @@ declare module '@tanstack/react-router' {
     }
     '/_authenticated/system/users-and-roles/': {
       id: '/_authenticated/system/users-and-roles/'
-      path: '/users-and-roles'
+      path: '/system/users-and-roles'
       fullPath: '/system/users-and-roles/'
       preLoaderRoute: typeof AuthenticatedSystemUsersAndRolesIndexRouteImport
-      parentRoute: typeof AuthenticatedSystemRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/system/users-and-roles/roles': {
       id: '/_authenticated/system/users-and-roles/roles'
-      path: '/users-and-roles/roles'
+      path: '/system/users-and-roles/roles'
       fullPath: '/system/users-and-roles/roles'
       preLoaderRoute: typeof AuthenticatedSystemUsersAndRolesRolesRouteImport
-      parentRoute: typeof AuthenticatedSystemRouteRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
-
-interface AuthenticatedLauncherRouteRouteChildren {
-  AuthenticatedLauncherIndexRoute: typeof AuthenticatedLauncherIndexRoute
-  AuthenticatedLauncherErrorsErrorRoute: typeof AuthenticatedLauncherErrorsErrorRoute
-}
-
-const AuthenticatedLauncherRouteRouteChildren: AuthenticatedLauncherRouteRouteChildren =
-  {
-    AuthenticatedLauncherIndexRoute: AuthenticatedLauncherIndexRoute,
-    AuthenticatedLauncherErrorsErrorRoute:
-      AuthenticatedLauncherErrorsErrorRoute,
-  }
-
-const AuthenticatedLauncherRouteRouteWithChildren =
-  AuthenticatedLauncherRouteRoute._addFileChildren(
-    AuthenticatedLauncherRouteRouteChildren,
-  )
-
-interface AuthenticatedAcademicsRouteRouteChildren {
-  AuthenticatedAcademicsModuleRoute: typeof AuthenticatedAcademicsModuleRoute
-  AuthenticatedAcademicsIndexRoute: typeof AuthenticatedAcademicsIndexRoute
-  AuthenticatedAcademicsAcademicYearsTermsRoute: typeof AuthenticatedAcademicsAcademicYearsTermsRoute
-  AuthenticatedAcademicsClassesClassYearsRoute: typeof AuthenticatedAcademicsClassesClassYearsRoute
-  AuthenticatedAcademicsCoursesOfferingsRoute: typeof AuthenticatedAcademicsCoursesOfferingsRoute
-  AuthenticatedAcademicsAcademicYearsIndexRoute: typeof AuthenticatedAcademicsAcademicYearsIndexRoute
-  AuthenticatedAcademicsClassesIndexRoute: typeof AuthenticatedAcademicsClassesIndexRoute
-  AuthenticatedAcademicsCoursesIndexRoute: typeof AuthenticatedAcademicsCoursesIndexRoute
-  AuthenticatedAcademicsProgrammesIndexRoute: typeof AuthenticatedAcademicsProgrammesIndexRoute
-  AuthenticatedAcademicsSchoolsIndexRoute: typeof AuthenticatedAcademicsSchoolsIndexRoute
-}
-
-const AuthenticatedAcademicsRouteRouteChildren: AuthenticatedAcademicsRouteRouteChildren =
-  {
-    AuthenticatedAcademicsModuleRoute: AuthenticatedAcademicsModuleRoute,
-    AuthenticatedAcademicsIndexRoute: AuthenticatedAcademicsIndexRoute,
-    AuthenticatedAcademicsAcademicYearsTermsRoute:
-      AuthenticatedAcademicsAcademicYearsTermsRoute,
-    AuthenticatedAcademicsClassesClassYearsRoute:
-      AuthenticatedAcademicsClassesClassYearsRoute,
-    AuthenticatedAcademicsCoursesOfferingsRoute:
-      AuthenticatedAcademicsCoursesOfferingsRoute,
-    AuthenticatedAcademicsAcademicYearsIndexRoute:
-      AuthenticatedAcademicsAcademicYearsIndexRoute,
-    AuthenticatedAcademicsClassesIndexRoute:
-      AuthenticatedAcademicsClassesIndexRoute,
-    AuthenticatedAcademicsCoursesIndexRoute:
-      AuthenticatedAcademicsCoursesIndexRoute,
-    AuthenticatedAcademicsProgrammesIndexRoute:
-      AuthenticatedAcademicsProgrammesIndexRoute,
-    AuthenticatedAcademicsSchoolsIndexRoute:
-      AuthenticatedAcademicsSchoolsIndexRoute,
-  }
-
-const AuthenticatedAcademicsRouteRouteWithChildren =
-  AuthenticatedAcademicsRouteRoute._addFileChildren(
-    AuthenticatedAcademicsRouteRouteChildren,
-  )
-
-interface AuthenticatedFinanceRouteRouteChildren {
-  AuthenticatedFinanceModuleRoute: typeof AuthenticatedFinanceModuleRoute
-  AuthenticatedFinanceIndexRoute: typeof AuthenticatedFinanceIndexRoute
-  AuthenticatedFinanceFeesStructuresRoute: typeof AuthenticatedFinanceFeesStructuresRoute
-  AuthenticatedFinanceFeesIndexRoute: typeof AuthenticatedFinanceFeesIndexRoute
-  AuthenticatedFinanceInvoicesIndexRoute: typeof AuthenticatedFinanceInvoicesIndexRoute
-  AuthenticatedFinancePaymentsIndexRoute: typeof AuthenticatedFinancePaymentsIndexRoute
-}
-
-const AuthenticatedFinanceRouteRouteChildren: AuthenticatedFinanceRouteRouteChildren =
-  {
-    AuthenticatedFinanceModuleRoute: AuthenticatedFinanceModuleRoute,
-    AuthenticatedFinanceIndexRoute: AuthenticatedFinanceIndexRoute,
-    AuthenticatedFinanceFeesStructuresRoute:
-      AuthenticatedFinanceFeesStructuresRoute,
-    AuthenticatedFinanceFeesIndexRoute: AuthenticatedFinanceFeesIndexRoute,
-    AuthenticatedFinanceInvoicesIndexRoute:
-      AuthenticatedFinanceInvoicesIndexRoute,
-    AuthenticatedFinancePaymentsIndexRoute:
-      AuthenticatedFinancePaymentsIndexRoute,
-  }
-
-const AuthenticatedFinanceRouteRouteWithChildren =
-  AuthenticatedFinanceRouteRoute._addFileChildren(
-    AuthenticatedFinanceRouteRouteChildren,
-  )
-
-interface AuthenticatedPeopleRouteRouteChildren {
-  AuthenticatedPeopleModuleRoute: typeof AuthenticatedPeopleModuleRoute
-  AuthenticatedPeopleIndexRoute: typeof AuthenticatedPeopleIndexRoute
-  AuthenticatedPeopleAttendanceRecordsRoute: typeof AuthenticatedPeopleAttendanceRecordsRoute
-  AuthenticatedPeopleResultsAnnualExamsRoute: typeof AuthenticatedPeopleResultsAnnualExamsRoute
-  AuthenticatedPeopleAttendanceIndexRoute: typeof AuthenticatedPeopleAttendanceIndexRoute
-  AuthenticatedPeopleEnrollmentsIndexRoute: typeof AuthenticatedPeopleEnrollmentsIndexRoute
-  AuthenticatedPeopleLecturersIndexRoute: typeof AuthenticatedPeopleLecturersIndexRoute
-  AuthenticatedPeopleResultsIndexRoute: typeof AuthenticatedPeopleResultsIndexRoute
-  AuthenticatedPeopleStudentsIndexRoute: typeof AuthenticatedPeopleStudentsIndexRoute
-}
-
-const AuthenticatedPeopleRouteRouteChildren: AuthenticatedPeopleRouteRouteChildren =
-  {
-    AuthenticatedPeopleModuleRoute: AuthenticatedPeopleModuleRoute,
-    AuthenticatedPeopleIndexRoute: AuthenticatedPeopleIndexRoute,
-    AuthenticatedPeopleAttendanceRecordsRoute:
-      AuthenticatedPeopleAttendanceRecordsRoute,
-    AuthenticatedPeopleResultsAnnualExamsRoute:
-      AuthenticatedPeopleResultsAnnualExamsRoute,
-    AuthenticatedPeopleAttendanceIndexRoute:
-      AuthenticatedPeopleAttendanceIndexRoute,
-    AuthenticatedPeopleEnrollmentsIndexRoute:
-      AuthenticatedPeopleEnrollmentsIndexRoute,
-    AuthenticatedPeopleLecturersIndexRoute:
-      AuthenticatedPeopleLecturersIndexRoute,
-    AuthenticatedPeopleResultsIndexRoute: AuthenticatedPeopleResultsIndexRoute,
-    AuthenticatedPeopleStudentsIndexRoute:
-      AuthenticatedPeopleStudentsIndexRoute,
-  }
-
-const AuthenticatedPeopleRouteRouteWithChildren =
-  AuthenticatedPeopleRouteRoute._addFileChildren(
-    AuthenticatedPeopleRouteRouteChildren,
-  )
 
 interface AuthenticatedSystemSettingsRouteRouteChildren {
   AuthenticatedSystemSettingsAccountRoute: typeof AuthenticatedSystemSettingsAccountRoute
@@ -1162,49 +994,101 @@ const AuthenticatedSystemSettingsRouteRouteWithChildren =
     AuthenticatedSystemSettingsRouteRouteChildren,
   )
 
-interface AuthenticatedSystemRouteRouteChildren {
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedSystemSettingsRouteRoute: typeof AuthenticatedSystemSettingsRouteRouteWithChildren
+  AuthenticatedAcademicsModuleRoute: typeof AuthenticatedAcademicsModuleRoute
+  AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
+  AuthenticatedFinanceModuleRoute: typeof AuthenticatedFinanceModuleRoute
+  AuthenticatedPeopleModuleRoute: typeof AuthenticatedPeopleModuleRoute
   AuthenticatedSystemModuleRoute: typeof AuthenticatedSystemModuleRoute
+  AuthenticatedAcademicsIndexRoute: typeof AuthenticatedAcademicsIndexRoute
+  AuthenticatedFinanceIndexRoute: typeof AuthenticatedFinanceIndexRoute
+  AuthenticatedPeopleIndexRoute: typeof AuthenticatedPeopleIndexRoute
   AuthenticatedSystemIndexRoute: typeof AuthenticatedSystemIndexRoute
+  AuthenticatedAcademicsAcademicYearsTermsRoute: typeof AuthenticatedAcademicsAcademicYearsTermsRoute
+  AuthenticatedAcademicsClassesClassYearsRoute: typeof AuthenticatedAcademicsClassesClassYearsRoute
+  AuthenticatedAcademicsCoursesOfferingsRoute: typeof AuthenticatedAcademicsCoursesOfferingsRoute
+  AuthenticatedFinanceFeesStructuresRoute: typeof AuthenticatedFinanceFeesStructuresRoute
+  AuthenticatedFinanceInvoicesBillingRoute: typeof AuthenticatedFinanceInvoicesBillingRoute
+  AuthenticatedPeopleAttendanceRecordsRoute: typeof AuthenticatedPeopleAttendanceRecordsRoute
+  AuthenticatedPeopleResultsAnnualExamsRoute: typeof AuthenticatedPeopleResultsAnnualExamsRoute
   AuthenticatedSystemUsersAndRolesRolesRoute: typeof AuthenticatedSystemUsersAndRolesRolesRoute
+  AuthenticatedAcademicsAcademicYearsIndexRoute: typeof AuthenticatedAcademicsAcademicYearsIndexRoute
+  AuthenticatedAcademicsClassesIndexRoute: typeof AuthenticatedAcademicsClassesIndexRoute
+  AuthenticatedAcademicsCoursesIndexRoute: typeof AuthenticatedAcademicsCoursesIndexRoute
+  AuthenticatedAcademicsProgrammesIndexRoute: typeof AuthenticatedAcademicsProgrammesIndexRoute
+  AuthenticatedAcademicsSchoolsIndexRoute: typeof AuthenticatedAcademicsSchoolsIndexRoute
+  AuthenticatedFinanceFeesIndexRoute: typeof AuthenticatedFinanceFeesIndexRoute
+  AuthenticatedFinanceInvoicesIndexRoute: typeof AuthenticatedFinanceInvoicesIndexRoute
+  AuthenticatedFinancePaymentsIndexRoute: typeof AuthenticatedFinancePaymentsIndexRoute
+  AuthenticatedPeopleAttendanceIndexRoute: typeof AuthenticatedPeopleAttendanceIndexRoute
+  AuthenticatedPeopleEnrollmentsIndexRoute: typeof AuthenticatedPeopleEnrollmentsIndexRoute
+  AuthenticatedPeopleLecturersIndexRoute: typeof AuthenticatedPeopleLecturersIndexRoute
+  AuthenticatedPeopleResultsIndexRoute: typeof AuthenticatedPeopleResultsIndexRoute
+  AuthenticatedPeopleStudentsIndexRoute: typeof AuthenticatedPeopleStudentsIndexRoute
   AuthenticatedSystemHelpCenterIndexRoute: typeof AuthenticatedSystemHelpCenterIndexRoute
+  AuthenticatedSystemImportsIndexRoute: typeof AuthenticatedSystemImportsIndexRoute
   AuthenticatedSystemUsersAndRolesIndexRoute: typeof AuthenticatedSystemUsersAndRolesIndexRoute
 }
 
-const AuthenticatedSystemRouteRouteChildren: AuthenticatedSystemRouteRouteChildren =
-  {
-    AuthenticatedSystemSettingsRouteRoute:
-      AuthenticatedSystemSettingsRouteRouteWithChildren,
-    AuthenticatedSystemModuleRoute: AuthenticatedSystemModuleRoute,
-    AuthenticatedSystemIndexRoute: AuthenticatedSystemIndexRoute,
-    AuthenticatedSystemUsersAndRolesRolesRoute:
-      AuthenticatedSystemUsersAndRolesRolesRoute,
-    AuthenticatedSystemHelpCenterIndexRoute:
-      AuthenticatedSystemHelpCenterIndexRoute,
-    AuthenticatedSystemUsersAndRolesIndexRoute:
-      AuthenticatedSystemUsersAndRolesIndexRoute,
-  }
-
-const AuthenticatedSystemRouteRouteWithChildren =
-  AuthenticatedSystemRouteRoute._addFileChildren(
-    AuthenticatedSystemRouteRouteChildren,
-  )
-
-interface AuthenticatedRouteRouteChildren {
-  AuthenticatedLauncherRouteRoute: typeof AuthenticatedLauncherRouteRouteWithChildren
-  AuthenticatedAcademicsRouteRoute: typeof AuthenticatedAcademicsRouteRouteWithChildren
-  AuthenticatedFinanceRouteRoute: typeof AuthenticatedFinanceRouteRouteWithChildren
-  AuthenticatedPeopleRouteRoute: typeof AuthenticatedPeopleRouteRouteWithChildren
-  AuthenticatedSystemRouteRoute: typeof AuthenticatedSystemRouteRouteWithChildren
-}
-
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedLauncherRouteRoute: AuthenticatedLauncherRouteRouteWithChildren,
-  AuthenticatedAcademicsRouteRoute:
-    AuthenticatedAcademicsRouteRouteWithChildren,
-  AuthenticatedFinanceRouteRoute: AuthenticatedFinanceRouteRouteWithChildren,
-  AuthenticatedPeopleRouteRoute: AuthenticatedPeopleRouteRouteWithChildren,
-  AuthenticatedSystemRouteRoute: AuthenticatedSystemRouteRouteWithChildren,
+  AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedSystemSettingsRouteRoute:
+    AuthenticatedSystemSettingsRouteRouteWithChildren,
+  AuthenticatedAcademicsModuleRoute: AuthenticatedAcademicsModuleRoute,
+  AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
+  AuthenticatedFinanceModuleRoute: AuthenticatedFinanceModuleRoute,
+  AuthenticatedPeopleModuleRoute: AuthenticatedPeopleModuleRoute,
+  AuthenticatedSystemModuleRoute: AuthenticatedSystemModuleRoute,
+  AuthenticatedAcademicsIndexRoute: AuthenticatedAcademicsIndexRoute,
+  AuthenticatedFinanceIndexRoute: AuthenticatedFinanceIndexRoute,
+  AuthenticatedPeopleIndexRoute: AuthenticatedPeopleIndexRoute,
+  AuthenticatedSystemIndexRoute: AuthenticatedSystemIndexRoute,
+  AuthenticatedAcademicsAcademicYearsTermsRoute:
+    AuthenticatedAcademicsAcademicYearsTermsRoute,
+  AuthenticatedAcademicsClassesClassYearsRoute:
+    AuthenticatedAcademicsClassesClassYearsRoute,
+  AuthenticatedAcademicsCoursesOfferingsRoute:
+    AuthenticatedAcademicsCoursesOfferingsRoute,
+  AuthenticatedFinanceFeesStructuresRoute:
+    AuthenticatedFinanceFeesStructuresRoute,
+  AuthenticatedFinanceInvoicesBillingRoute:
+    AuthenticatedFinanceInvoicesBillingRoute,
+  AuthenticatedPeopleAttendanceRecordsRoute:
+    AuthenticatedPeopleAttendanceRecordsRoute,
+  AuthenticatedPeopleResultsAnnualExamsRoute:
+    AuthenticatedPeopleResultsAnnualExamsRoute,
+  AuthenticatedSystemUsersAndRolesRolesRoute:
+    AuthenticatedSystemUsersAndRolesRolesRoute,
+  AuthenticatedAcademicsAcademicYearsIndexRoute:
+    AuthenticatedAcademicsAcademicYearsIndexRoute,
+  AuthenticatedAcademicsClassesIndexRoute:
+    AuthenticatedAcademicsClassesIndexRoute,
+  AuthenticatedAcademicsCoursesIndexRoute:
+    AuthenticatedAcademicsCoursesIndexRoute,
+  AuthenticatedAcademicsProgrammesIndexRoute:
+    AuthenticatedAcademicsProgrammesIndexRoute,
+  AuthenticatedAcademicsSchoolsIndexRoute:
+    AuthenticatedAcademicsSchoolsIndexRoute,
+  AuthenticatedFinanceFeesIndexRoute: AuthenticatedFinanceFeesIndexRoute,
+  AuthenticatedFinanceInvoicesIndexRoute:
+    AuthenticatedFinanceInvoicesIndexRoute,
+  AuthenticatedFinancePaymentsIndexRoute:
+    AuthenticatedFinancePaymentsIndexRoute,
+  AuthenticatedPeopleAttendanceIndexRoute:
+    AuthenticatedPeopleAttendanceIndexRoute,
+  AuthenticatedPeopleEnrollmentsIndexRoute:
+    AuthenticatedPeopleEnrollmentsIndexRoute,
+  AuthenticatedPeopleLecturersIndexRoute:
+    AuthenticatedPeopleLecturersIndexRoute,
+  AuthenticatedPeopleResultsIndexRoute: AuthenticatedPeopleResultsIndexRoute,
+  AuthenticatedPeopleStudentsIndexRoute: AuthenticatedPeopleStudentsIndexRoute,
+  AuthenticatedSystemHelpCenterIndexRoute:
+    AuthenticatedSystemHelpCenterIndexRoute,
+  AuthenticatedSystemImportsIndexRoute: AuthenticatedSystemImportsIndexRoute,
+  AuthenticatedSystemUsersAndRolesIndexRoute:
+    AuthenticatedSystemUsersAndRolesIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

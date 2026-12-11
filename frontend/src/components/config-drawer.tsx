@@ -27,17 +27,12 @@ import {
 } from '@/components/ui/sheet'
 import { useSidebar } from './ui/sidebar'
 
-type ConfigDrawerProps = {
-  /**
-   * The Layout section (and the reset button) drive the sidebar, so they need a
-   * `SidebarProvider` above the drawer. Shells without a sidebar — the `/`
-   * launcher — render `<ConfigDrawer withSidebar={false} />` and get the
-   * theme, sidebar *style* and direction controls only.
-   */
-  withSidebar?: boolean
-}
-
-export function ConfigDrawer({ withSidebar = true }: ConfigDrawerProps = {}) {
+/**
+ * The theme drawer in the page header. Every screen renders inside
+ * `DashboardLayout`, which provides the `SidebarProvider` this reads, so the
+ * Layout section and the reset button that reopens the sidebar are always live.
+ */
+export function ConfigDrawer() {
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -60,11 +55,11 @@ export function ConfigDrawer({ withSidebar = true }: ConfigDrawerProps = {}) {
         <div className='space-y-6 overflow-y-auto px-4'>
           <ThemeConfig />
           <SidebarConfig />
-          {withSidebar && <LayoutConfig />}
+          <LayoutConfig />
           <DirConfig />
         </div>
         <SheetFooter className='gap-2'>
-          {withSidebar ? <SidebarResetButton /> : <ResetButton />}
+          <SidebarResetButton />
         </SheetFooter>
       </SheetContent>
     </Sheet>
@@ -72,10 +67,10 @@ export function ConfigDrawer({ withSidebar = true }: ConfigDrawerProps = {}) {
 }
 
 /**
- * Resets every preference. `onReset` is how the sidebar shell reopens the
- * sidebar without this component reading the sidebar context itself.
+ * Resets every preference, and reopens the sidebar so the reset restores the
+ * layout of the shell this drawer sits in.
  */
-function ResetButton({ onReset }: { onReset?: () => void }) {
+function ResetButton({ onReset }: { onReset: () => void }) {
   const { resetDir } = useDirection()
   const { resetTheme } = useTheme()
   const { resetLayout } = useLayout()
@@ -84,7 +79,7 @@ function ResetButton({ onReset }: { onReset?: () => void }) {
     <Button
       variant='destructive'
       onClick={() => {
-        onReset?.()
+        onReset()
         resetDir()
         resetTheme()
         resetLayout()
@@ -96,7 +91,7 @@ function ResetButton({ onReset }: { onReset?: () => void }) {
   )
 }
 
-/** Reset for group shells: also reopens the sidebar (needs `SidebarProvider`). */
+/** Reset for the shell: also reopens the sidebar (needs `SidebarProvider`). */
 function SidebarResetButton() {
   const { setOpen } = useSidebar()
   return <ResetButton onReset={() => setOpen(true)} />

@@ -1,21 +1,15 @@
-import {
-  normalizeSort,
-  parsePage,
-  parsePageSize,
-  parsePositiveInt,
-} from '@/lib/list-search'
+import { normalizeSort, parsePage, parsePageSize } from '@/lib/list-search'
 
+/** The calendar is national: `/api/academic-years` has no filters, only paging and sorting. */
 export type AcademicYearSearch = {
   page: number
   size: number
   sort: string
-  schoolId?: number
 }
 
 /**
- * The frontend half of `AcademicYearController.sortableFields()`: the base
- * allow-list (`id`, `createdAt`, `updatedAt`) plus `name`, `startDate` and
- * `endDate`.
+ * The frontend half of `AcademicYearController.sortableFields()`: the base allow-list (`id`,
+ * `createdAt`, `updatedAt`) plus `name`, `startDate` and `endDate`.
  */
 export const ACADEMIC_YEAR_SORT_FIELDS = [
   'id',
@@ -44,6 +38,5 @@ export function parseAcademicYearSearch(
       ACADEMIC_YEAR_SORT_FIELDS,
       ACADEMIC_YEAR_DEFAULT_SORT
     ),
-    schoolId: parsePositiveInt(search.schoolId),
   }
 }

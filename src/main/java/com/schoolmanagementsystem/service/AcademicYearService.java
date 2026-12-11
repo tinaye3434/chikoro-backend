@@ -6,31 +6,25 @@ import com.schoolmanagementsystem.dto.ResourceResponse;
 import com.schoolmanagementsystem.entity.AcademicYear;
 import com.schoolmanagementsystem.exception.ConflictException;
 import com.schoolmanagementsystem.repository.AcademicYearRepository;
-import com.schoolmanagementsystem.repository.SchoolRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import static com.schoolmanagementsystem.service.DomainSupport.normalizedText;
 import static com.schoolmanagementsystem.service.DomainSupport.ordered;
-import static com.schoolmanagementsystem.service.DomainSupport.require;
 
 @Service
 public class AcademicYearService extends BaseCrudService<AcademicYear, ResourceResponse> {
     private final AcademicYearRepository academicYearRepository;
-    private final SchoolRepository schoolRepository;
 
-    public AcademicYearService(
-            AcademicYearRepository academicYearRepository,
-            SchoolRepository schoolRepository) {
+    public AcademicYearService(AcademicYearRepository academicYearRepository) {
         super(academicYearRepository, "Academic year");
         this.academicYearRepository = academicYearRepository;
-        this.schoolRepository = schoolRepository;
     }
 
     @Transactional
     public ResourceResponse create(AcademicYearRequest request) {
         String name = normalizedText(request.name());
-        ensureNameAvailable(request.schoolId(), name, null);
+        ensureNameAvailable(name, null);
         return save(new AcademicYear(), request, name);
     }
 
@@ -38,16 +32,19 @@ public class AcademicYearService extends BaseCrudService<AcademicYear, ResourceR
     public ResourceResponse update(Long id, AcademicYearRequest request) {
         AcademicYear academicYear = requireActive(id);
         String name = normalizedText(request.name());
-        ensureNameAvailable(request.schoolId(), name, academicYear);
+        ensureNameAvailable(name, academicYear);
         return save(academicYear, request, name);
     }
 
-    private void ensureNameAvailable(Long schoolId, String name, AcademicYear current) {
-        boolean changed = current == null
-                || !current.getSchool().getId().equals(schoolId)
-                || !current.getName().equalsIgnoreCase(name);
-        if (changed && academicYearRepository.existsBySchoolIdAndNameIgnoreCase(schoolId, name)) {
-            throw new ConflictException("Academic year name already exists for school");
+    /**
+     * The calendar is national (D13): one year per name for the whole country, so the check is not
+     * narrowed to a school any more. Deleted years keep their row, so a name stays taken and the
+     * message is a clean 409 instead of a unique-key violation.
+     */
+    private void ensureNameAvailable(String name, AcademicYear current) {
+        boolean changed = current == null || !current.getName().equalsIgnoreCase(name);
+        if (changed && academicYearRepository.existsByNameIgnoreCase(name)) {
+            throw new ConflictException("Academic year name already exists");
         }
     }
 
@@ -57,7 +54,6 @@ public class AcademicYearService extends BaseCrudService<AcademicYear, ResourceR
         academicYear.setName(name);
         academicYear.setStartDate(request.startDate());
         academicYear.setEndDate(request.endDate());
-        academicYear.setSchool(require(schoolRepository, request.schoolId(), "School"));
         return toResponse(academicYearRepository.save(academicYear));
     }
 

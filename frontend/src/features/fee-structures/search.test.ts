@@ -11,7 +11,6 @@ describe('parseFeeStructureSearch', () => {
       page: 0,
       size: FEE_STRUCTURE_DEFAULT_PAGE_SIZE,
       sort: FEE_STRUCTURE_DEFAULT_SORT,
-      schoolId: undefined,
     })
   })
 
@@ -21,9 +20,8 @@ describe('parseFeeStructureSearch', () => {
         page: '2',
         size: '50',
         sort: 'currency,asc',
-        schoolId: '4',
       })
-    ).toEqual({ page: 2, size: 50, sort: 'currency,asc', schoolId: 4 })
+    ).toEqual({ page: 2, size: 50, sort: 'currency,asc' })
   })
 
   it('rejects a sort the backend would refuse', () => {
@@ -34,12 +32,11 @@ describe('parseFeeStructureSearch', () => {
     }
   })
 
-  it('drops a schoolId that is not a positive integer', () => {
-    expect(parseFeeStructureSearch({ schoolId: 'x' })).toMatchObject({
-      schoolId: undefined,
-    })
-    expect(parseFeeStructureSearch({ schoolId: 0 })).toMatchObject({
-      schoolId: undefined,
+  it('drops a school filter, which the national price list does not have', () => {
+    expect(parseFeeStructureSearch({ schoolId: '4' })).toEqual({
+      page: 0,
+      size: FEE_STRUCTURE_DEFAULT_PAGE_SIZE,
+      sort: FEE_STRUCTURE_DEFAULT_SORT,
     })
   })
 
@@ -48,7 +45,6 @@ describe('parseFeeStructureSearch', () => {
       page: 0,
       size: FEE_STRUCTURE_DEFAULT_PAGE_SIZE,
       sort: FEE_STRUCTURE_DEFAULT_SORT,
-      schoolId: undefined,
     })
   })
 })

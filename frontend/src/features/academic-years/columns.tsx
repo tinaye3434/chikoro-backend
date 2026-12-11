@@ -3,7 +3,7 @@ import { Eye, Pencil, Trash2 } from 'lucide-react'
 import type { AcademicYear } from '@/api/academic-years'
 import { formatIsoDate } from '@/lib/dates'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
 type AcademicYearColumnActions = {
@@ -16,7 +16,8 @@ type AcademicYearColumnActions = {
  * Column definitions for the academic years table. Column ids **are** the
  * backend sort field names: `useServerSort` writes them straight into `?sort=`.
  * Only `name`, `startDate` and `endDate` are sortable (see
- * `ACADEMIC_YEAR_SORT_FIELDS`).
+ * `ACADEMIC_YEAR_SORT_FIELDS`); the calendar is national (decision D13), so
+ * there is no school column.
  */
 export function academicYearColumns({
   onView,
@@ -52,13 +53,6 @@ export function academicYearColumns({
       cell: ({ row }) => formatIsoDate(row.original.fields.endDate),
     },
     {
-      id: 'school',
-      accessorFn: (academicYear) => academicYear.fields.school.label,
-      enableSorting: false,
-      enableHiding: false,
-      header: () => <span>School</span>,
-    },
-    {
       id: 'updatedAt',
       accessorFn: (academicYear) => academicYear.audit.updatedAt,
       enableSorting: false,
@@ -84,7 +78,7 @@ export function academicYearColumns({
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='catalogue:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -93,8 +87,8 @@ export function academicYearColumns({
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='catalogue:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -103,7 +97,7 @@ export function academicYearColumns({
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

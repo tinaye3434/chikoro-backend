@@ -5,11 +5,9 @@ import { MaintenanceError } from '@/features/errors/maintenance-error'
 import { NotFoundError } from '@/features/errors/not-found-error'
 import { UnauthorisedError } from '@/features/errors/unauthorized-error'
 
-export const Route = createFileRoute('/_authenticated/_launcher/errors/$error')(
-  {
-    component: RouteComponent,
-  }
-)
+export const Route = createFileRoute('/_authenticated/errors/$error')({
+  component: RouteComponent,
+})
 
 // eslint-disable-next-line react-refresh/only-export-components
 function RouteComponent() {
@@ -24,8 +22,8 @@ function RouteComponent() {
   }
   const ErrorComponent = errorMap[error] || NotFoundError
 
-  // The launcher shell already renders the top bar, so the error page only
-  // fills the content area here.
+  // The shell already renders the sidebar, so the error page only fills the
+  // content area here.
   return (
     <div className='flex-1 [&>div]:h-full'>
       <ErrorComponent />

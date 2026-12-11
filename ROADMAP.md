@@ -6,7 +6,7 @@ Sequence and progress for the remaining build. This file owns **order and status
 - what landed when → [`CHANGELOG.md`](CHANGELOG.md)
 - how to build a phase → [`specs/playbooks/add-frontend-module.md`](specs/playbooks/add-frontend-module.md) and [`specs/playbooks/add-backend-resource.md`](specs/playbooks/add-backend-resource.md)
 
-Last updated: 2026-12-08
+Last updated: 2026-12-10
 
 ## How to use this file
 
@@ -42,11 +42,14 @@ Last updated: 2026-12-08
 | 11 | `/finance/invoices`: invoices and line items | `[x]` |
 | 12 | `/finance/payments` | `[x]` |
 | 13 | `/system/users-and-roles` | `[x]` |
+| 14 | `/system/imports`: CSV bulk import (dry run → commit) | `[x]` |
+| 17 | National calendar and national price list (D13): `academic_years` and `fee_structure` drop `school_id` | `[x]` |
+| 19 | Invoice billing run (D19): `POST /api/invoices/bulk` and `/finance/invoices/billing` | `[x]` |
 | T1 | Authentication and role enforcement | `[~]` |
 | T2 | Dashboard aggregates beyond per-resource counts | `[ ]` |
 | T3 | Invoice envelope decision | `[x]` |
 | T4 | Reporting: transcripts, statements, PDFs | `[ ]` |
-| T5 | Restore, bulk and cursor paging | `[ ]` |
+| T5 | Restore, bulk and cursor paging | `[~]` |
 | T6 | Grouped navigation shell: `/` launcher, per-group sidebars and dashboards | `[x]` |
 | O1 | Flyway baseline for the local MariaDB | `[ ]` |
 
@@ -201,7 +204,8 @@ flat URLs are gone. Decision D6 records the group map. Commit `5e6844e`.
 
 None: phase 13 was the last `ComingSoonPage` behind a sidebar entry. The catch-all
 `frontend/src/routes/_authenticated/system/$module.tsx` stays for `/system/help-center`, which is a
-template page by design.
+template page by design. Phase 14's `/system/imports` is a real route of its own
+(`routes/_authenticated/system/imports/index.tsx`) because it is not a paged list.
 
 ### Phase 13 — `/system/users-and-roles` ✅
 
@@ -216,17 +220,156 @@ because it ends that account's sessions. `features/roles/` offers the four canon
 system dashboard counts users and roles, and both cards now drill into their lists; `PlannedCard` and
 `KpiCard`'s `moduleLink` were deleted because nothing is planned any more. Commits `…`.
 
+### Phase 14 — `/system/imports` ✅
+
+The end of the module pattern: one screen that is not a paged list. Backend first —
+`GET /api/imports` returns an `ImportCatalog` (per resource: columns, type, required, allowed values,
+blank-cell default) and `POST /api/imports/{resource}` takes rows of **text** cells plus `dryRun` and
+answers an `ImportReport` with one verdict per row (`VALID` / `CREATED` / `FAILED` + `message` +
+`fieldErrors`). Each row runs in its own transaction through the real CRUD service, so a dry run rolls
+every row back and a commit keeps the passing ones; references are names (`schoolName` resolved
+case-insensitively, ambiguity refused) and a person row creates its account with the role fixed per
+resource, so no import can grant another role. `ImportWorkflowTests` (11 tests) pins all of it, and
+`specs/10` §8 is the contract.
+
+Frontend: `features/imports/` parses the CSV **in the browser** (`csv.ts`, dependency-free RFC 4180,
+BOM/CRLF, case- and order-insensitive headers, ignored columns reported), so the server never takes a
+file. `use-import-mutation.ts` is one mutation for both halves because the report has the same shape:
+"Check file" posts `dryRun: true`, and "Import N valid rows" stays disabled until that dry run answers
+and then posts the identical rows with `dryRun: false`. Blank cells are omitted so backend defaults
+apply; `rowNumber` is the file line, so the preview, the badges and the downloaded report
+(`reportRows()`) all point at the line to fix; `MAX_IMPORT_ROWS` (500) mirrors the server's limit. A
+commit invalidates `[report.resource]`, so a list opened next is fresh. The nav entry
+(`/system/imports`, `Upload`, the three office roles) is in the one registry, and `useCan('imports:write')` hides the file input
+and both buttons from every other role while the server still answers `403`.
+
+Open sub-decisions, deliberately not built and written up as [D10](#d10--import-screen-route-guard-and-manual-column-mapping):
+an explicit `<Can permission='imports:write'>` route wrapper (the sidebar hides the entry and the `POST` is office-only, so
+a hand-typed URL shows a disabled screen rather than a block) and manual header→column mapping (the
+catalog's names are matched automatically and an unknown header is reported as ignored). Commits `…`.
+
+### Phase 17 — national calendar and national price list ✅
+
+Decision D13, built last because it changes the shape of two frozen tables. `V3__national_calendar_and_price_list.sql`
+does the whole thing: it first **merges** the per-school rows it inherits (academic years by name keeping
+the oldest, fee structures by `(fee_type, currency)` keeping the newest, colliding terms/class-years
+dropped with their children, invoices moved to the surviving term so money is never lost), then drops
+`school_id` from both tables and adds `uk_academic_year_name` / `uk_fee_structure_type_currency`. The
+merge only has work to do on a pre-V3 database, and its rule is written up in `specs/21`.
+
+Backend: `AcademicYear` and `FeeStructure` lose their `school` (and `EntityMapper` its `school` field), the
+two requests lose `schoolId`, the two services key their uniqueness on `name` / `(feeTypeId, currency)`
+with a clean `409`, and the two controllers lose the `schoolId` filter. Because a term no longer reaches a
+school, `TermController` drops that filter too and the cross-school guards in `ClassAcademicYearService`,
+`SchoolClassService` and `InvoiceService` disappear rather than always passing. Both resources were
+already in `SecurityConfig`'s national catalogue, so no writer rule changed. Frontend: the two api
+modules, schemas, form dialogs, columns, pages and search parsers lose the school dimension, and
+`/academics/academic-years` and `/finance/fees/structures` now render the toolbar with column visibility
+only (the `/academics/programmes` shape). `BackendWorkflowTests` gained
+`keepsTheCalendarAndPriceListNational` and `MigrationMergeTests` migrates a seeded pre-V3 database to
+prove the merge rule (45 tests green); `specs/00`, `10`, `11`, `20`, `21`, `30`, `40` and `README.md`
+§1/§2/§8.4 follow.
+
+### Phase 18 - seven roles, one dashboard shell 🚧
+
+Decisions D16, D17 and D18. **18a is done**: `RoleEnum` is seven roles in four offices;
+`V4__super_admin_and_class_rep.sql` inserts `SUPER_ADMIN`/`CLASS_REP`, retires `GUARDIAN` with the
+accounts that held it and adds `student_enrollments.class_representative`; `SecurityConfig` re-cuts the
+writer matrix (roles super only, the national catalogue super + national, schools super + zonal, the
+people and the money super + school, sessions super + school + lecturer, records those three +
+`CLASS_REP`, and marks super + lecturer); `RolesBootstrap` keeps a dropped role row retired and promotes
+the configured bootstrap account to `SUPER_ADMIN`; `CurrentUser`/`AuthUserResponse` carry `studentId`,
+`lecturerId`, `classRepOf` and `provisionableRoles`; `StudentEnrollmentService` allows one representative
+per class year; `DevSeedRunner` seeds `classrep1` instead of `guardian1`; and the frontend declares the
+seven roles, the four offices, the three new permissions and the new payload, with the sidebar registry
+open to the super administrator.
+
+`mvn -B test` is 49 tests green, including the matrix proved column by column in
+`SecurityWorkflowTests` (an empty body reaches bean validation as `400` for an allowed role and is a
+`403` for a refused one, so no fixture is needed) and the representative rule in
+`BackendWorkflowTests`.
+
+**18b is done too — one vertical shell for every role** (decision D18). `routes/_authenticated/route.tsx`
+now mounts `components/layout/dashboard-layout.tsx` around every screen, `/` included; `GroupLayout`,
+`LauncherLayout`, `TopNav`, `GroupSwitcher` and the four `routes/_authenticated/<group>/route.tsx` files
+are gone, `_launcher/` became `routes/_authenticated/index.tsx` (`features/dashboard/home.tsx`, one card
+per group the role can reach) and the errors page moved to `routes/_authenticated/errors/$error.tsx`.
+`sidebar-data.ts` gained `visibleNavSections(role)` (the four groups flattened into the one sidebar, in
+launcher order) and **every** entry now carries a `roles` array built from four constants: the four
+administrators see everything, the lecturer the coursework it teaches, the class representative the
+register plus the student-like set, and the student only its own records. `CommandMenu` lists the same
+sections and opens with Home. Write affordances were re-areaed: `PageHeading` takes the `permission` of
+its own "Add …" (the coarse `useCanWrite()` is gone), the marks pages ask for `results:write`, the
+register for `attendance-records:write` and the sessions for `attendance-sessions:write`, so the lecturer
+keeps its three buttons and the school office stops seeing the marks; `UserFormDialog` offers only
+`AuthUserResponse.provisionableRoles` (labelled through `ROLE_LABELS`); `ConfigDrawer` lost its
+launcher-only `withSidebar` escape. Frontend gates: `npm run lint` 0 errors (25 pre-existing
+React-Compiler warnings), `npm run format:check`, `npm run test` 305 tests in 43 files, `npm run build`
+and `npm run knip` clean.
+
+**18c (row-level scoping, T1c) is open** — except the one slice phase 19 enforced: the billing run takes
+its campus from the session.
+
+### Phase 19 — Invoice billing run ✅
+
+Decision D19. A clerk no longer creates one invoice per student: `/finance/invoices` gained a third tab
+(`features/invoice-billing/`) that posts a **selection** to `POST /api/invoices/bulk` —
+`controller/InvoiceController#bulk` + `service/InvoiceBillingService`, contract in `specs/10` §9 — and
+renders the per-student report. No Flyway migration and no `SecurityConfig` change: `/api/invoices/**`
+already belonged to the school office, and nothing in the schema forbids two invoices for one
+`(student, term)`, so "already billed" is a per-request rule (`onExisting: SKIP | FAIL`) rather than a
+unique index.
+
+The roster comes from the enrollments of the term's academic year — whole school, a few class years, or
+an explicit `studentIds` list that narrows (never widens) that set — because a page holds 100 rows and a
+school is bigger. Every student is billed through `InvoiceService.create`, the same write path as a typed
+invoice (the argument `ImportService` makes for rows), inside one `REQUIRES_NEW` transaction behind
+`StudentRepository.findByIdForUpdate`, so two clerks running the same batch serialise. Fee amounts come
+from the national price list (D13) when a line leaves `amount` blank, resolved **once** before the first
+row: a missing price is one batch `400`, not five hundred identical row failures. `dryRun` runs the same
+statements and rolls each row back. The importer's limits apply: `MAX_STUDENTS = 500`, and per row
+`VALID`/`CREATED`/`SKIPPED`/`FAILED`, with `SKIPPED` meaning "an invoice already exists" so a re-run
+bills exactly the missing students.
+
+Frontend: `api/invoices.ts` wears the report types (`BulkInvoiceReport` is the second documented
+exception to the envelope), `features/invoice-billing/` holds the page (selection in the URL via
+`parseBillingSearch`, fee lines and the report on the page, "Check" then "Bill N students" over one
+mutation like `/system/imports`), and `features/invoices/tabs.ts` adds the tab beside the list.
+`npm run test` gained `features/invoice-billing/search.test.ts`, `mvn -B test` gained
+`BulkBillingWorkflowTests`, and `specs/00`, `10`, `11`, `30`, `40` and `README.md`
+§2/§8.10 follow in the same change.
+
+**The campus comes from the session (T1c, slice 1).** A run was the one place where the request named a
+campus a clerk might not own, so it is where row-level scoping starts: `BulkInvoiceRequest.Selector.schoolId`
+became optional, and `InvoiceBillingService.campus(Selector)` reads `CurrentUsers` first — a school office
+bills its own school without naming it, naming another campus is a `403` (`"A school office bills its own
+school"`), an office with no school of its own (the system administrator) must name one (`400`), and a
+request with no selector at all resolves to `null`, as before. `bill(...)` keeps the guard the roster cannot
+give: a `studentIds` id of another campus is a `FAILED` row (`"Student belongs to another school"`), so the
+narrow list cannot be used to bill a neighbour's children by id. The screen follows without a `search.ts`
+change: the campus is `ownSchool?.id ?? search.schoolId` from `GET /api/auth/me`, a school office sees a
+read-only campus line instead of the picker (`schoolsQuery` is `enabled: !ownSchool`), and the class years
+offered are the ones of the chosen term's academic year (`TermOption.academicYearId` via the new
+`LookupParams.detail`, `listClassYearOptionsForSchool(schoolId, academicYearId)`).
+`BulkBillingWorkflowTests` gained the four cases (`aSchoolOfficeBillsItsOwnCampusWithoutNamingIt`,
+`aSchoolOfficeMayNotBillAnotherCampus`, `aRunWithNoCampusAnywhereIsRejected`,
+`aStudentOfAnotherCampusIsNeverBilled`) and logs a real `SCHOOL_ADMIN` in instead of mocking a principal:
+64 tests green. `specs/10` §9, `specs/11`, `specs/30` *Billing run*, `specs/40` and `AGENTS.md` rule 10
+follow.
+
 ## Cross-cutting tracks
 
 ### T1 — Authentication and role enforcement
 
 **Backend: done.** Session-cookie auth (decision D8) in `security/`: `POST /api/auth/login`,
-`GET /api/auth/me`, `POST /api/auth/logout`, `GET /api/auth/csrf`; reads need any session, every write
-and `/api/users/**` / `/api/roles/**` need `ADMIN`; unsafe methods need the `X-XSRF-TOKEN` header; a
-soft delete, password reset or role change ends the account's live sessions. `User` and `Role` are
-load-bearing now (roles are seeded from `RoleEnum`, the first admin from
-`APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD`, or from the local `dev` profile's
-`superadmin` seed). `SecurityWorkflowTests` and `BootstrapAdminWorkflowTests` cover the contract;
+`GET /api/auth/me`, `POST /api/auth/logout`, `GET /api/auth/csrf`; reads need any session and each
+resource has exactly one writer office (decision D12) — national writes the zones, the roles and the
+national catalogue, zonal writes the schools, the school office writes its own data, `/api/users` is
+delegated (D14) — and unsafe methods need the `X-XSRF-TOKEN` header; a soft delete, password reset or
+role change ends the account's live sessions. `User`, `Role` and `Zone` are load-bearing now (roles are
+seeded from `RoleEnum`, the first national administrator from
+`APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD`, and the local `dev` profile seeds one
+login per role, D15). `SecurityWorkflowTests` and `BootstrapAdminWorkflowTests` cover the contract;
 `specs/10-api-contract.md` §7 is the reference.
 
 **SPA: done** — `/sign-in` (CSRF token, then login), the `GET /api/auth/me` probe in
@@ -234,16 +377,21 @@ load-bearing now (roles are seeded from `RoleEnum`, the first admin from
 anonymous visitor to `/sign-in?redirect=<url>`, and logout in the account menu. Contract and file map:
 `specs/30` §Authentication in the SPA.
 
-**Role-aware UI: done** — `useCanWrite()` is `ADMIN`-only, `PageHeading` hides its "Add …" button and
-`<AdminOnly>` wraps every row Edit/Delete/Reset button, while `visibleNavGroups(groupId, role)` drops the
-sidebar/palette entries a role may not reach (only `/system/users-and-roles` carries `roles` so far).
+**Role-aware UI: done** — the seven roles of `RoleEnum` (`api/auth.ts`), `useCan('<area>:write')` /
+`<Can permission='…'>` (`components/crud/can.tsx`) around every row Edit/Delete/Reset button, the
+`permission` of its own area on every `PageHeading` "Add …" (no coarse "can write anything" gate), and
+`roles` arrays the one shell filters: `visibleNavSections(role)` shows the administrators
+`/system/users-and-roles` and `/system/imports`, the lecturer its coursework, the representative the
+register and the student its own records. The account menu shows the role, its office and the
+zone/school it writes in.
 File map and rules: `specs/30` §Role-aware UI.
 
 **Still to do:**
 
-- Row-level scoping (a lecturer sees only their own class courses and results, a guardian only their
-  invoices) — the design and the open choices are [decision D9](#d9--row-level-scoping-t1b). Until then
-  `specs/00` calls the actor model coarse.
+- Row-level scoping (a zonal office only its own zone, a school office only its own school, a lecturer
+  only their own class courses) — the design and the open choices are
+  [decision D9](#d9--row-level-scoping-t1c). Until then `specs/00` calls the actor model coarse.
+- A zone screen in the SPA: `/api/zones` exists (national writes it) but no sidebar entry renders it.
 
 ### T2 — Dashboard aggregates
 
@@ -263,7 +411,13 @@ Transcripts, statements of account, receipt and invoice PDFs. Results and invoic
 
 ### T5 — Restore, bulk and cursor paging
 
-Out of scope per `specs/00`; implementing it would touch `BaseCrudController`. Revisit only if the product asks.
+Half done in phase 14: **row import** exists (`/api/imports` + `/system/imports`, `specs/10` §8) — an
+administrator fills schools, programmes, courses, students and lecturers from a CSV, with a dry run
+that rolls back and a per-row report. Phase 19 added the one other batch the product asked for — the
+invoice billing run (`specs/10` §9) — which is deliberately not a general batch endpoint: it writes one
+resource, per student, through the CRUD service, and reports per student. Still out of scope per `specs/00`: soft-delete restore endpoints,
+other bulk operations and cursor pagination; those would touch `BaseCrudController`. Revisit only if
+the product asks.
 
 ## Operational
 
@@ -286,14 +440,15 @@ needs. Add a row here when a screen must filter on something the API cannot expr
 
 ## Open decisions
 
-### D9 — Row-level scoping (T1b)
+### D9 — Row-level scoping (T1c)
 
 **Open.** Today any session reads every row (`specs/00` calls the actor model coarse). The intended
-semantics are already in `README.md` §1: the registrar/administrator sees everything, lectures see
+semantics are already in `README.md` §1: the national office sees everything, a zonal office its zone and
+a school office its own school, while lecturers see
 attendance and results **for their own courses**, students and guardians read **their own** invoices.
 The decision to take before writing code:
 
-- **Scope by what, exactly?** The proposal is: `ADMIN` unscoped; `LECTURER` scoped to the
+- **Scope by what, exactly?** The proposal is: `NATIONAL_ADMIN` unscoped; `ZONAL_ADMIN` scoped to the
   `class_courses` they teach (`lecturer.user` → `user`), which filters `attendance-sessions`,
   `attendance-records`, `coursework-results`, `annual-exam-results` and `class-courses`;
   `STUDENT`/`GUARDIAN` scoped to their own `student` row (`student.user`), which filters
@@ -311,6 +466,32 @@ The decision to take before writing code:
 Not started: it changes the read contract for 9 of 21 resources and needs a `SecurityWorkflowTests`
 case per role per resource. Documented here so it is a decision, not an accident.
 
+**First slice landed (phase 19).** The billing run already refuses a campus that is not the caller's:
+`InvoiceBillingService.campus(Selector)` reads `CurrentUsers` instead of the payload, answers `403` for
+another school and holds `studentIds` to the same campus. It is not the general `AccessScope` resolver the
+bullets above propose — it is one service asking "whose school is this?" before it resolves a roster — but
+it proves the rule that resolver will apply: the session says who you are, the body only says what you want
+from what is yours.
+
+### D10 — Import screen: route guard and manual column mapping
+
+**Open, deliberately deferred.** Phase 14 shipped the narrowest correct behaviour for both, and either
+can be widened without touching the backend:
+
+- **Route guard.** `/system/imports` is hidden from the sidebar and the command palette
+  (`roles: [the three office roles]` in the nav registry) and `useCan('imports:write')` disables the file input and both buttons,
+  so a lecturer who types the URL sees a read-only screen instead of a block. The alternative is a
+  role-aware guard in `routes/_authenticated/route.tsx` (`beforeLoad` → `redirect`) or a `<Can permission='imports:write'>`
+  page wrapper, which would also have to cover `/system/users-and-roles` — today that screen has no
+  route-level guard either, only the nav filter, `PageHeading` and `<Can>`. Stricter, but one more
+  place to keep in sync with `sidebar-data.ts`.
+  Neither is a security boundary: the `POST` is office-only and answers `403`.
+- **Manual header mapping.** `toImportRows()` matches headers to the catalog's column names
+  case-insensitively and in any order, and reports a header the resource does not declare under
+  "ignored columns". A file whose headers are in another language (or renamed) then imports nothing;
+  the alternative is a per-column `Select` that maps an arbitrary header onto a catalog column, which is
+  a new UI state (and its own tests) for a case no user has hit yet.
+
 ### Decided
 
 | # | Decision | Choice | Landed |
@@ -322,7 +503,16 @@ case per role per resource. Documented here so it is a decision, not an accident
 | D5 | Dashboard numbers | Frontend-only `countResource` over the existing list endpoints (`page=0&size=1` → `totalElements`, 60 s stale time); a real aggregate endpoint stays in T2. | T6 (`5e6844e`) |
 | D6 | Group map | Four groups — Academics, People, Finance and **System** (users and roles, `/system/settings/*`, help center); `/settings/*` disappears. | T6 (`5e6844e`) |
 | D7 | Cross-resource cache invalidation | A mutation takes `alsoInvalidate` key prefixes (`[['invoices']]` on both payment mutations) instead of a hand-written `invalidateQueries` in a component, so the recalculated parent row refreshes with the write. Documented in `specs/30` §Data fetching. | phase 12 (`cd64c9d`) |
-| D8 | Auth mechanism | Server-side session + `SCHOOLSESSION` cookie (`HttpOnly`, `SameSite=Lax`) with CSRF double-submit (`XSRF-TOKEN` cookie echoed as `X-XSRF-TOKEN`) instead of JWTs: no token to store in JS, logout is a server-side `invalidate()`, and a soft delete / password reset / role change can end sessions immediately through `SessionRevoker`. Writes are `ADMIN`-only, reads need any session, row-level scoping stays in T1. Documented in `specs/10` §7 and `specs/20` §Security. | T1, backend half |
+| D8 | Auth mechanism | Server-side session + `SCHOOLSESSION` cookie (`HttpOnly`, `SameSite=Lax`) with CSRF double-submit (`XSRF-TOKEN` cookie echoed as `X-XSRF-TOKEN`) instead of JWTs: no token to store in JS, logout is a server-side `invalidate()`, and a soft delete / password reset / role change can end sessions immediately through `SessionRevoker`. Reads need any session; writes follow the writer matrix of D12, and row-level scoping stays in T1c. Documented in `specs/10` §7 and `specs/20` §Security. | T1, backend half |
+| D11 | Bulk import shape | The server takes **text rows**, never a file: one generic `POST /api/imports/{resource}` over a catalog of importable resources, rows coerced and validated by the same `*Request` + service a typed create uses, each row in its own transaction, and `dryRun` runs the identical path then rolls each row back. Rejected alternatives: a multipart CSV endpoint (duplicates the parser and the file formats), one endpoint per resource (nothing to reuse), and a batch "all or nothing" transaction (one bad row would hide the good ones). Contract in `specs/10` §8, screen rules in `specs/30` §Bulk import. | phase 14 |
+| D12 | Three-office role model | Six roles in three offices: `NATIONAL_ADMIN` (`ZONE`/role/national-catalogue writer), `ZONAL_ADMIN` (writes the schools of its zone), `SCHOOL_ADMIN` (writes its own school's data), plus the read-only `LECTURER`, `STUDENT`, `GUARDIAN`. Every resource has **exactly one** writer office — no cross-level override, reads stay hierarchical — and the matrix lives in `SecurityConfig` (`NATIONAL_CATALOGUE`, the `/api/schools/**` block, `SCHOOL_DATA`), with any unlisted write refused. `roles` gains `office()`, `permissions()` and `canProvision()`, `/api/auth/me` returns `office` + `zone`/`school` + `permissions`, and `zones` becomes a resource (`V2`). Rejected: a single `ADMIN` that outranks everyone (the school office could never be trusted with money), and per-resource permission tables in the database (a second source of truth next to `RoleEnum`). Documented in `specs/10` §7, `specs/11`, `specs/20` §Security, `specs/21`. | this change |
+| D13 | National calendar and price list | `academic_years` and `fee_structure` are **national** reference data: the calendar and the price list are the same for every school, so both dropped `school_id` in `V3` (`academic_years` keeps a unique `name`; `fee_structure` a unique `(fee_type_id, currency)`) and both stayed `NATIONAL_ADMIN` writes like the rest of the catalogue. `V3` merges the per-school rows it inherits — academic years by name (oldest wins), fee structures by `(fee_type, currency)` (newest wins), colliding terms/class-years dropped with their children and invoices repointed to the surviving term — then drops the column; the rule is written up in `specs/21`. The `schoolId` filter disappeared from `academic-years`, `terms` and `fee-structures`, and the cross-school guards that only existed because a year had a school (`ClassAcademicYearService`, `SchoolClassService`, `InvoiceService`) went with it. | phase 17 |
+| D14 | Delegated provisioning | `/api/users` is the one write every office may call, because a school office has to create the lecturer/student/guardian accounts its own records point at (`LecturerRequest.userId` and `StudentRequest.userId` are required). `RoleEnum.canProvision()` caps it: national → any role, zonal → the school-level roles, school → lecturer/student/guardian, and anyone else → `403` (`ForbiddenException`). The *membership* half (this school, this zone) is row-level scoping, T1c. Documented in `specs/10` §7 and `specs/20` §Security. | this change |
+| D15 | One dev login per role | The `dev` profile seeds one working account per role — `zonaladmin`, `schooladmin`, `lecturer1`, `student1`, `guardian1` beside `superadmin` — so every column of the writer matrix can be tried in the SPA, hanging off a seeded `Demo Zone` / `Demo Campus`. Configured as `username:password` under `app.seed.*`, blank seeds nothing, idempotent per username, and `dev`-only (a packaged jar never sees it). Documented in `specs/10` §7 and `README.md` §6.3. | this change |
+| D16 | Seven roles, two narrow columns | The model grows to seven - `SUPER_ADMIN`, `NATIONAL_ADMIN`, `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT` - and `GUARDIAN` is retired (`V4__super_admin_and_class_rep.sql` soft-deletes the role row and deactivates its accounts; `RolesBootstrap.retireObsoleteRoles()` keeps a stale row gone on every boot). `SUPER_ADMIN` is the break-glass administrator: only it writes `/api/roles/**`, and only it may act in every writer column of `SecurityConfig`. Two columns were narrowed rather than widened: marks (`/api/coursework-results`, `/api/annual-exam-results`) belong to the lecturer - the school office **lost** its override - and `/api/attendance-sessions` to the office or the lecturer. `RoleEnum` gains `Office.SYSTEM`, `isStudentLike()` and `provisionableRoles()`, `/api/auth/me` returns `provisionableRoles`, and `CurrentUser` bumps `serialVersionUID` to `3L` so a session from the previous build re-logs in instead of deserialising a principal with missing components. Documented in `specs/10` §7, `specs/11`, `specs/20`, `specs/21`, `specs/30`. | phase 18a |
+| D17 | Class representative | `CLASS_REP` is a student with one extra duty: filling the attendance register of the class year it represents. *Which* year is data, not role - `student_enrollments.class_representative` (new in `V4`, `NOT NULL DEFAULT FALSE`) marks it, at most one active enrolment per class year may carry it (`StudentEnrollmentService` answers `409`), and the login flattens the represented years into `CurrentUser.classRepOf` / `AuthUserResponse.classRepOf`. A representative writes `/api/attendance-records/**` and nothing else; opening a session stays with the office or the lecturer, so no register exists for a class nobody opened. Rejected: a second role for the duty, or a user-to-year table (the enrolment already knows the year). | phase 18a |
+| D18 | One dashboard shell for every role | The four group shells collapse into one vertical shell that every role sees, built from the same registry (`sidebar-data.ts`) filtered by `roles` and `permissions`: a national administrator, a lecturer and a student differ by what their sidebar and command palette show, not by the layout around them. `visibleNavSections(role)` flattens the groups for the one `AppSidebar`, `PageHeading` names the write area of its own "Add …", and the shell mounts once in `routes/_authenticated/route.tsx`. Row-level scoping (T1c) stays open. | phase 18b |
+| D19 | Invoice billing run | One term's invoices for a **selection**, not a page: `POST /api/invoices/bulk` takes `termId` + `currency` + the fee lines + a `selector` (the campus — taken from the session for a school office, which cannot name another — optionally a few of its class years) and an optional `studentIds` that narrows it, because a page holds 100 rows and a school is bigger — so the server resolves the roster from the enrollments of the term's academic year. Every student goes through `InvoiceService.create` in its own `REQUIRES_NEW` transaction behind a `SELECT … FOR UPDATE` on the student row (the `ImportService`/D11 argument: a batch may not be a second, laxer write path), a line without `amount` is priced from the national price list (D13) once up front so a missing price is one `400`, and `dryRun` runs the same statements then rolls each row back. No Flyway migration and no `SecurityConfig` change (`/api/invoices/**` was already the school office's column), and no unique `(student, term)` index: "already billed" is `onExisting: SKIP \| FAIL`, which makes a re-run idempotent. Rejected: a client-side loop over `POST /api/invoices` (the browser cannot enumerate a school), one endpoint per cohort (nothing to resolve), and silently dropping a student the caller named. Contract in `specs/10` §9, screen in `specs/30` §Billing run. | phase 19 |
 
 ## Per-phase exit criteria
 

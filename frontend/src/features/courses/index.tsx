@@ -180,6 +180,7 @@ export function CoursesPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='catalogue:write'
           title='Courses'
           description='Manage the course catalogue. Class offerings and lecturer assignments reference these.'
         >

@@ -82,10 +82,14 @@ public class StudentEnrollmentService
                 request.enrollmentDate() == null ? LocalDate.now() : request.enrollmentDate();
         verifyEnrollmentDate(enrollmentDate, classYear);
 
+        boolean classRepresentative = Boolean.TRUE.equals(request.classRepresentative());
+        verifySingleRepresentative(enrollment, classYear, classRepresentative, creating);
+
         enrollment.setStudent(student);
         enrollment.setClassAcademicYear(classYear);
         enrollment.setEnrollmentDate(enrollmentDate);
         enrollment.setStatus(status);
+        enrollment.setClassRepresentative(classRepresentative);
         return toResponse(enrollmentRepository.save(enrollment));
     }
 
@@ -112,6 +116,31 @@ public class StudentEnrollmentService
         if (anotherEnrollment) {
             throw new ConflictException(
                     "Student already has an active enrollment for this academic year");
+        }
+    }
+
+    /**
+     * One active class representative per class year (D17). The role only grants the ability to fill a
+     * register; this flag says whose register, so two representatives for one class year would leave the
+     * service unable to answer which of them a record belongs to.
+     */
+    private void verifySingleRepresentative(
+            StudentEnrollment enrollment,
+            ClassAcademicYear classYear,
+            boolean classRepresentative,
+            boolean creating) {
+        if (!classRepresentative) {
+            return;
+        }
+        boolean taken = creating
+                ? enrollmentRepository
+                        .existsByClassAcademicYearIdAndClassRepresentativeTrueAndActiveTrue(
+                                classYear.getId())
+                : enrollmentRepository
+                        .existsByClassAcademicYearIdAndClassRepresentativeTrueAndActiveTrueAndIdNot(
+                                classYear.getId(), enrollment.getId());
+        if (taken) {
+            throw new ConflictException("This class year already has a class representative");
         }
     }
 

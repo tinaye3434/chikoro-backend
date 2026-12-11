@@ -7,9 +7,10 @@ type BaseNavItem = {
   icon?: React.ElementType
   /**
    * Roles that may see this entry. Omitted means every signed-in role; the
-   * filter runs in `visibleNavGroups`, so an entry is never restated per shell.
+   * filter runs in `visibleNavGroups`, so an entry is never restated per shell
+   * and a role never gets a second navigation of its own.
    */
-  roles?: RoleName[]
+  roles?: readonly RoleName[]
 }
 
 type NavLink = BaseNavItem & {

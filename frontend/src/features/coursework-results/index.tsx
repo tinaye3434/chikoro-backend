@@ -307,6 +307,7 @@ export function CourseworkResultsPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='results:write'
           title='Coursework results'
           description='One mark per student, offering and term, folded into the pass or fail it carries.'
         >

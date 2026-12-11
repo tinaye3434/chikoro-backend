@@ -1,6 +1,6 @@
 # 40 — Testing and quality gates
 
-Last verified: 2026-12-09
+Last verified: 2026-12-10
 
 A change is done when the gates for **both** sides it touches pass, and the specs are updated.
 
@@ -8,13 +8,16 @@ A change is done when the gates for **both** sides it touches pass, and the spec
 
 | Item | Detail |
 | --- | --- |
-| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios), `SecurityWorkflowTests.java` (the session/CSRF/role contract of `10-api-contract.md` §7), `BootstrapAdminWorkflowTests.java` (the `dev` profile seed), `SchoolManagementSystemApplicationTests.java` (context load) and `exception/ApiExceptionHandlerTests.java` (`MockMvc` standalone, catch-all advice). 29 tests today. |
+| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios, including a school's zone round-trip: bare `zoneId` in, `Reference` out, an omitted id keeps the stored zone), `SecurityWorkflowTests.java` (the session/CSRF/role contract and every column of the writer matrix in `10-api-contract.md` §7, proved with an empty body: `400` for an allowed role, `403` for a refused one), `ImportWorkflowTests.java` (the bulk import of §8: dry run writes nothing, a commit keeps the good rows, references resolve by name), `BulkBillingWorkflowTests.java` (the billing run of §9: a dry run writes nothing, a commit bills the roster at the price-list amount, a withdrawn student stays off it, `studentIds` narrow and report the ids they exclude, a re-run is `SKIPPED` so nothing is billed twice, `onExisting: FAIL` refuses the same collision, a missing price is one batch `400`, 501 students is a `400`, the campus comes from the session of a school office — it bills its own without naming it, another campus is a `403`, an id of another campus is a `FAILED` row, a selector that names no campus for an unscoped office is a `400` — and the school-office/CSRF matrix), `BootstrapAdminWorkflowTests.java` (the `dev` profile seed, one login per role), `SchoolManagementSystemApplicationTests.java` (context load) and `exception/ApiExceptionHandlerTests.java` (`MockMvc` standalone, catch-all advice) and `MigrationMergeTests.java` (a scratch H2 database migrated to `V2`, seeded with per-school calendars/prices, then migrated to `V3` to prove the merge rule). 64 tests today. |
 | Command | `mvn -B test` |
 | Database | In-memory H2 in `MODE=MariaDB`, migrations replayed by Flyway, `ddl-auto=validate`, `open-in-view=false`. No external DB required. |
 | Style | `@SpringBootTest` + `MockMvc`-style workflow tests against real HTTP paths; assert status codes and the `fields`/`audit` envelope, not internal classes. `SecurityWorkflowTests` also signs in for real (`POST /api/auth/login` → `MockHttpSession`) and asserts **at most one** `XSRF-TOKEN` `Set-Cookie` on `GET /api/auth/csrf`, sent through the real chain (`MockMvcBuilders.webAppContextSetup(webContext).addFilters(springSecurityFilterChain)`). |
 
 `security` notes for test authors: unsafe requests need `.with(csrf())`, a signed-in caller is
-`.with(user("x").roles("ADMIN"))` unless the test really logs in, and `spring-security-test` swaps
+`.with(user("x").roles("NATIONAL_ADMIN"))` — or every administrator role at once,
+`.roles("SUPER_ADMIN", "NATIONAL_ADMIN", "ZONAL_ADMIN", "SCHOOL_ADMIN")`, when the test is about an
+endpoint and not
+about the writer matrix — unless the test really logs in, and `spring-security-test` swaps
 the chain's CSRF repository for a test double, so the auto-configured `MockMvc` sees **no**
 `XSRF-TOKEN` cookie at all — assert *at most one* header (a duplicate is the bug worth catching) or
 check a running server, and never assert cookie *values*.
@@ -24,9 +27,17 @@ go through `POST /api/auth/login` and keep the returned `MockHttpSession`.
 
 `BootstrapAdminWorkflowTests` proves the `dev` seed without weakening anything: `@ActiveProfiles("dev")`
 plus `@SpringBootTest(properties = "spring.datasource.url=…")` gives it its own in-memory database (the
-seed is skipped as soon as *any* active admin exists, so it must not share the default one), the
-credentials are read from the profile rather than hard-coded, and the assertion is a real
-`POST /api/auth/login`.
+national seed is skipped as soon as *any* active national administrator exists, so it must not share the
+default one), the credentials are read from the profile rather than hard-coded, and the assertions are
+real `POST /api/auth/login` calls — one per role, checking `$.role`, `$.office`, the `zone`/`school`
+scope and the permissions each school role carries (the lecturer's three write areas, the
+representative's register, the student's none). A second run of `RolesBootstrap` and
+`DevSeedRunner` must add no account.
+
+`SecurityWorkflowTests` is the writer matrix: every writer column of `SecurityConfig` is tried with an
+empty body by each role — the allowed one reaches bean validation (`400`), a refused one is `403` —
+plus the delegated provisioning rules of `UserService` (`SCHOOL_ADMIN` may create a lecturer, not a
+national administrator).
 
 Every backend change must:
 
@@ -70,8 +81,10 @@ line-item schema, the non-empty `items` rule, the status labels and `invoiceTota
 `ROLE_NAMES` value and rejects an unknown name, `ROLE_LABELS` words exactly those names),
 `src/features/auth/search.test.ts` (the sign-in `redirect` parser: in-app paths kept, absolute and
 protocol-relative URLs dropped), `src/components/*.test.tsx`, and
-`src/components/layout/data/sidebar-data.test.ts` (nav registry: unique ids and URLs, every URL
-inside its group prefix).
+`src/components/layout/data/sidebar-data.test.ts` (nav registry: unique ids, URLs and section
+titles, every URL inside its group prefix, what each role sees, and that no role is left with an empty
+sidebar) and `src/features/imports/csv.test.ts` (the bulk-import codec: RFC 4180
+parsing, header mapping and row numbers, the template, the report and the CSV round-trip).
 
 Every frontend change must:
 

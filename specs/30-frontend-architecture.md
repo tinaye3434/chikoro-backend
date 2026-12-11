@@ -1,6 +1,6 @@
 # 30 — Frontend architecture
 
-Last verified: 2026-12-09
+Last verified: 2026-12-10
 
 `frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with sixteen real
 feature modules under `src/features/` — `schools`, `programmes`, `courses`, `class-courses`,
@@ -8,8 +8,13 @@ feature modules under `src/features/` — `schools`, `programmes`, `courses`, `c
 `enrollments`, `attendance-sessions`, `attendance-records`, `coursework-results`,
 `annual-exam-results`, `fee-types` and `fee-structures` — all on the shared table stack.
 `features/students/` is the richer reference
-(faceted filter + option lists); `/academics/schools` is the plain one (no filters, no option
-lists). Assume the template parts are "vendor code you may delete but not restyle by hand".
+(faceted filter + option lists); `/academics/schools` and `/academics/programmes` are the plain ones (no
+filters) — schools carries exactly one relational field, its zone, so its dialog is the reference for a
+`Select` fed by a shared option loader (`listZoneOptions()`) while the table stays unfiltered.
+`/academics/academic-years` and `/finance/fees/structures` are the
+*de-specified* ones: the calendar and the price list are national (decision D13), so they have no school
+column and no filter at all. Assume the template parts are "vendor code you may delete but not restyle by
+hand".
 
 ## Stack
 
@@ -33,13 +38,14 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 | Folder | Purpose | Notes |
 | --- | --- | --- |
-| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`, `attendance-sessions.ts`, `attendance-records.ts`, `coursework-results.ts`, `annual-exam-results.ts`, `fee-types.ts`, `fee-structures.ts`, `invoices.ts`, `payments.ts`, shared `result-status.ts`, `invoice-status.ts`, `payment-status.ts` and `currency.ts`) plus `auth.ts` for `/api/auth/**`, and shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths. `invoices.ts` declares its type by hand because `InvoiceResponse` has no `fields`, and it carries the one option loader outside `lookups.ts` (`listInvoiceOptions()`) because a payment stores a bare `invoiceId` |
+| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`, `attendance-sessions.ts`, `attendance-records.ts`, `coursework-results.ts`, `annual-exam-results.ts`, `fee-types.ts`, `fee-structures.ts`, `invoices.ts`, `payments.ts`, shared `result-status.ts`, `invoice-status.ts`, `payment-status.ts` and `currency.ts`) plus `auth.ts` for `/api/auth/**` and `imports.ts` for `/api/imports/**`, and shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths. `invoices.ts` declares its type by hand because `InvoiceResponse` has no `fields`, and it carries the one option loader outside `lookups.ts` (`listInvoiceOptions()`) because a payment stores a bare `invoiceId` |
 | `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
-| `src/features/dashboard/` | `launcher.tsx` (`/`), `groups/<group>.tsx` (one dashboard per group), `use-counts.ts`, and the `kpi-card` / `count-bar-chart` / `planned-card` pieces | Counts come from `api/dashboard.ts#countResource`; a planned module renders `planned-card`, never demo data |
+| `src/features/imports/` | The bulk-import screen: `index.tsx`, the dependency-free CSV codec `csv.ts` (+ `csv.test.ts`) and the one mutation behind both halves `use-import-mutation.ts` | The only feature with no resource table — see [Bulk import](#bulk-import) |
+| `src/features/dashboard/` | `home.tsx` (`/`), `groups/<group>.tsx` (one dashboard per group), `use-counts.ts`, and the `kpi-card` / `count-bar-chart` / `planned-card` pieces | Counts come from `api/dashboard.ts#countResource`; a planned module renders `planned-card`, never demo data. `home.tsx` shows one card per group the role can reach, so it never offers a group with nothing in it |
 | `src/features/auth/` | `sign-in.tsx` (the form), `queries.ts` (the session probe), `user-menu.tsx` (account menu + logout), `search.ts` (the `redirect` parser) and `schema.ts` | The one feature that is not a module — see [Authentication in the SPA](#authentication-in-the-spa) |
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
-| `src/components/layout/` | Shells (`launcher-layout` without a sidebar, `group-layout` with one), `app-sidebar` + `group-switcher`, `header`, `main`, and the nav registry `data/sidebar-data.ts` | The registry is the single navigation truth — see [The nav registry](#the-nav-registry) |
+| `src/components/layout/` | The one shell (`dashboard-layout`), `app-sidebar`, `header`, `main`, `footer`, `app-title` and the nav registry `data/sidebar-data.ts` | The registry is the single navigation truth — see [The nav registry](#the-nav-registry) |
 | `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` (+ records), `/people/results` (+ annual exams), `/finance/fees` (+ structures), `/finance/invoices` and `/finance/payments` |
 | `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module. `RecordDetailsDialog` takes an optional `children` slot for a nested collection |
 | `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-mobile` | URL-state helpers live here |
@@ -54,9 +60,8 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 - Every page sits under one of four group prefixes — see [Grouped module URLs](#grouped-module-urls).
   Any other top-level URL falls through to `(errors)/404`.
 - Error routes live in the pathless `(errors)` group: `401`, `403`, `404`, `500`, `503`. The
-  navigable error *page* is `/errors/$error`
-  (`routes/_authenticated/_launcher/errors/$error.tsx`), which renders inside the launcher shell and
-  therefore adds no `Header` of its own.
+  navigable error *page* is `/errors/$error` (`routes/_authenticated/errors/$error.tsx`), which renders
+  inside the one shell and therefore adds no `Header` of its own.
 - `/sign-in` is the one page in the pathless `(auth)` group: no shell, no providers, no guard. It is
   where `_authenticated` sends an anonymous visitor — see
   [Authentication in the SPA](#authentication-in-the-spa).
@@ -69,27 +74,30 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 ### Grouped module URLs
 
 Four groups own the URL space (decision D4 in `ROADMAP.md`): **Academics** `/academics/*`,
-**People** `/people/*`, **Finance** `/finance/*` and **System** `/system/*`. `/` is the launcher;
+**People** `/people/*`, **Finance** `/finance/*` and **System** `/system/*`. `/` is the home dashboard;
 there are no flat module URLs and no redirects.
 
-- `routes/_authenticated/_launcher/` (`route.tsx` + `index.tsx`) renders `LauncherLayout`
-  (`components/layout/launcher-layout.tsx`): sticky top bar, **no sidebar**, and the group cards from
-  `features/dashboard/launcher.tsx`. Since nothing here wraps the tree in a `SidebarProvider`, the
-  launcher renders `<ConfigDrawer withSidebar={false} />`: the drawer's Layout section and its reset
-  read the sidebar context and throw without a provider. Group shells use the default
-  `<ConfigDrawer />` because `GroupLayout` provides one — keep that split if you move the drawer.
-- `routes/_authenticated/route.tsx` is providers only — `SearchProvider` + `LayoutProvider` and an
-  `<Outlet />`. The chrome belongs to the shells, which is what lets `/` be sidebar-free.
-- `routes/_authenticated/<group>/route.tsx` renders `GroupLayout` with that group's `ModuleGroup`
-  (`components/layout/group-layout.tsx`) and is the only place `AppSidebar` is mounted. It renders
-  the sidebar scoped to that group plus a `GroupSwitcher` footer (other groups + "All groups").
+- `routes/_authenticated/route.tsx` is the guard **and** the shell (decision D18): `beforeLoad` runs
+  the `/api/auth/me` probe, then the component renders `SearchProvider` → `LayoutProvider` →
+  `components/layout/dashboard-layout.tsx`. That one layout owns the vertical sidebar (`AppSidebar`),
+  the content inset and the footer for **every** screen — `/`, the four group dashboards, every module
+  and `/errors/$error`. There is no `GroupLayout`, no `LauncherLayout`, no group switcher and no
+  per-group `route.tsx`; a lecturer and a national administrator walk the same tree and see different
+  entries (see [Role-aware UI](#role-aware-ui)).
+- `routes/_authenticated/index.tsx` is `/` (`features/dashboard/home.tsx`): one card per group the
+  signed-in role can reach, counted from the registry — a student sees three cards, an administrator
+  four.
 - `routes/_authenticated/<group>/index.tsx` is the group dashboard
   (`features/dashboard/groups/<group>.tsx`), and `routes/_authenticated/<group>/$module.tsx` is the
   group's catch-all: any unmapped single segment (`/system/help-center`) renders `ComingSoonPage`
-  **inside that group's shell**. Adding a real module means creating
+  **inside the shell**. Adding a real module means creating
   `routes/_authenticated/<group>/<module>/index.tsx`, which then takes precedence — you do not edit the
   catch-all and you do not add a top-level route. Every sidebar entry is a real screen now;
   `/system/help-center` is the only URL that still falls through.
+- The top bar is a **page** element (`components/layout/header.tsx`, which carries the sidebar
+  trigger), not part of the shell: each dashboard and module page renders its own `<Header>` with
+  `Search`, `ThemeSwitch` and `ConfigDrawer`. Because the shell always provides the
+  `SidebarProvider`, `ConfigDrawer` has no sidebar-less mode any more.
 - Settings moved with the group: `/system/settings`, `/system/settings/account`, `.../appearance`,
   `.../notifications`, `.../display`. `/settings/*` no longer exists.
 
@@ -99,41 +107,63 @@ there are no flat module URLs and no redirects.
 
 | Export | Shape | Used by |
 | --- | --- | --- |
-| `moduleGroups` | `ModuleGroup[]` — `{ id, title, description, icon, to }` | launcher cards, group switcher, `CommandMenu`, `LauncherLayout` top nav |
-| `moduleGroupById` | `Record<ModuleGroupId, ModuleGroup>` | `routes/_authenticated/<group>/route.tsx` |
-| `navByGroup` | `Record<ModuleGroupId, NavGroup[]>` | `AppSidebar` (through `visibleNavGroups`), `CommandMenu`, group dashboards |
+| `moduleGroups` | `ModuleGroup[]` — `{ id, title, description, icon, to }` | `HomeDashboard` cards, the group dashboards, `$module` pages |
+| `moduleGroupById` | `Record<ModuleGroupId, ModuleGroup>` | `routes/_authenticated/<group>/$module.tsx` |
+| `navByGroup` | `Record<ModuleGroupId, NavGroup[]>` | `visibleNavGroups` / `visibleNavSections`, the group dashboards |
 | `moduleTitle` | `(groupId, slug) => string \| undefined` | `ComingSoonPage` heading |
-| `visibleNavGroups` | `(groupId, role) => NavGroup[]` | `AppSidebar`, `CommandMenu` — the registry as one role sees it |
+| `visibleNavGroups` | `(groupId, role) => NavGroup[]` | `HomeDashboard` — one group as one role sees it |
+| `visibleNavSections` | `(role) => NavGroup[]` | `AppSidebar`, `CommandMenu` — the four groups flattened into the one shell |
 
 Register a module **once**, in `navByGroup[groupId]`, with a `url` prefixed by `/${groupId}/`.
-`sidebar-data.test.ts` enforces unique ids and URLs, one dashboard per group and every URL inside its
-own group prefix; never restate a module list in a component.
+`sidebar-data.test.ts` enforces unique ids, URLs **and section titles** (the shell keys on the title),
+one dashboard per group, every URL inside its own group prefix, that no role is left with an empty
+sidebar, and that no screen is unreachable for all seven roles at once; never restate a module list in
+a component.
 
 ### Role-aware UI
 
-The server is the enforcement (`specs/10-api-contract.md` §7: reads need any session, writes need
-`ADMIN`), so the SPA only avoids offering what would `403`:
+The server is the enforcement (`specs/10-api-contract.md` §7: reads need any session, each resource has
+one writer column), so the SPA only avoids offering what would `403`:
 
-- **Navigation.** A nav entry may carry `roles: RoleName[]` (`ADMIN` | `LECTURER` | `STUDENT` |
-  `GUARDIAN`, from `api/auth.ts`). Today only `/system/users-and-roles` does. `visibleNavGroups(groupId,
-  role)` drops the entries the role may not reach, a collapsible that loses all its children, and a
-  section that loses all its items. `AppSidebar` and `CommandMenu` both call it with
-  `useCurrentUser().data?.role`; **no component keeps its own module list**.
+- **Navigation is one registry, filtered by role.** Every entry may carry `roles: readonly RoleName[]`
+  (`SUPER_ADMIN` | `NATIONAL_ADMIN` | `ZONAL_ADMIN` | `SCHOOL_ADMIN` | `LECTURER` | `CLASS_REP` |
+  `STUDENT`, from `api/auth.ts`). The arrays are built from four constants in the registry, so they are
+  not restated per entry: `ADMINISTRATORS` (the four offices, `OFFICE_ROLES`), then
+  `ADMINISTRATORS_AND_LECTURERS` (courses, classes, students, enrollments),
+  `REGISTER_KEEPERS` (students, attendance — the office, the lecturer and the representative) and
+  `ADMINISTRATORS_AND_STUDENTS` (invoices, payments). Marks (`/people/results`) and the workspace
+  screens (help center, settings) carry no `roles` at all: every role may read them.
+  `visibleNavGroups(groupId, role)` drops the entries the role may not reach, a collapsible that loses
+  all its children, and a section that loses all its items; `visibleNavSections(role)` flattens the
+  four groups for the one shell. `AppSidebar`, `CommandMenu` and `HomeDashboard` all call one of them
+  with `useCurrentUser().data?.role`; **no component keeps its own module list**.
 - **An unknown role (`undefined`) sees everything**, because the probe has not answered yet and the
-  `_authenticated` guard owns that case — flickering the admin's own entries would be worse than a
+  `_authenticated` guard owns that case — flickering an office's own entries would be worse than a
   moment of extra nav.
-- **Write affordances.** `features/auth/queries.ts#useCanWrite()` is `true` only for `ADMIN`.
-  `PageHeading` hides its `children` when it is false (every page passes only its "Add …" button), and
-  `<AdminOnly>` (`components/crud/admin-only.tsx`) wraps the per-row Edit/Delete/Reset buttons in each
-  `columns.tsx`. Delete/reset dialogs stay wired but unreachable.
-- **Adding a rule** means one `roles` array on the registry entry, or one `<AdminOnly>` around the
-  control — never a second copy of the nav, and never a per-endpoint check in the client.
+- **Write affordances come from the server's permission list.** `AuthUserResponse.permissions`
+  (`RoleEnum.permissions()`: `zones:write`, `roles:write`, `users:write`, `catalogue:write`,
+  `schools:write`, `school-data:write`, `attendance-sessions:write`, `attendance-records:write`,
+  `results:write`, `imports:write`) is the whole gate. `features/auth/queries.ts#useCan(permission)`
+  answers for one area and `<Can permission='…'>` (`components/crud/can.tsx`) wraps the per-row
+  Edit/Delete/Reset buttons of every `columns.tsx`, with the permission of that resource's writer
+  column — a national administrator reads the schools table without an Edit button, a zonal one gets
+  one. Delete/reset dialogs stay wired but unreachable.
+- **`PageHeading` takes the permission of its own "Add …"** (`permission` is a required prop), so the
+  button is right on every screen: the marks pages ask for `results:write`, the register for
+  `attendance-records:write`, the sessions for `attendance-sessions:write`, the rest for its office's
+  area. A lecturer therefore keeps "Add result" and gets none on `/finance/invoices`, and the school
+  office sees the marks table without the button. There is no coarse "can write anything" gate.
+- **Adding a rule** means one `roles` array on the registry entry, or one `<Can permission>` around the
+  control — never a second copy of the nav, never a role→button table in a component, and never a
+  per-endpoint check in the client.
 
 ### Two-resource modules
 
 Eight sidebar entries are backed by two endpoints each — academic years (+ terms), classes (+ class
 years), courses (+ offerings), attendance (+ records), results (+ coursework and annual exams), fee
-types (+ structures) and users (+ roles). The convention (decision D1 in `ROADMAP.md`)
+types (+ structures) and users (+ roles) — and `/finance/invoices` carries a third route (the billing
+run) beside its list, because the tab strip is about one sidebar entry, not about a resource count. The
+convention (decision D1 in `ROADMAP.md`)
 is **one route per resource plus a shared tab strip** — not tabs inside a single route, because each
 resource needs its own `page`/`size`/`sort` and therefore its own `validateSearch`.
 
@@ -163,14 +193,14 @@ resource needs its own `page`/`size`/`sort` and therefore its own `validateSearc
   `maxMarkField` both schemas reuse), while `api/result-status.ts` holds the enum both api modules
   import.
 - `/finance/fees` pairs two resources that depend one way: the fee-type catalogue on
-  `/finance/fees` and the per-school amounts on `/finance/fees/structures`. A structure stores
-  `feeTypeId` and `schoolId` in the request, and its response carries both as `Ref`s, so the table
-  needs no lookup map — only the form and the relationship itself use `listFeeTypeOptions()`
-  (`CODE · Name`). The toolbar has one facet, keyed on the `school` column id and written to
-  `?schoolId=` (the only filter `/api/fee-structures` has); fee types declare no filters at all.
-  `features/fees/` holds what the two pages share: `tabs.ts` and `schema.ts` (`amountField`,
-  `currencyField`), while `api/currency.ts` holds `CurrencyEnum` and `lib/money.ts` formats amounts
-  (`1,250.00 USD` — a code, never a symbol, because `ZWG` has none).
+  `/finance/fees` and the national amounts on `/finance/fees/structures`. A structure stores
+  `feeTypeId` in the request, and its response carries `feeType` as a `Ref`, so the table needs no
+  lookup map — only the form and the relationship itself use `listFeeTypeOptions()` (`CODE · Name`).
+  The price list is national (decision D13), so `/api/fee-structures` has **no filters** and the
+  toolbar only carries column visibility; fee types are the same. `features/fees/` holds what the two
+  pages share: `tabs.ts` and `schema.ts` (`amountField`, `currencyField`), while `api/currency.ts`
+  holds `CurrencyEnum` and `lib/money.ts` formats amounts (`1,250.00 USD` — a code, never a symbol,
+  because `ZWG` has none).
 
 ### Nested collections
 
@@ -263,11 +293,11 @@ each:
 
 | Piece | File | Does |
 | --- | --- | --- |
-| API module | `src/api/auth.ts` | `signIn` (CSRF token first, then `POST /api/auth/login`), `fetchCurrentUser` (`GET /api/auth/me`, `401` → `null`), `signOut` (a `401` is tolerated), `isUnauthorized`, and the one `RoleEnum` list the shell and the roles form read: `ROLE_NAMES` (array), `RoleName` (derived union) and `ROLE_LABELS` |
-| Session probe | `features/auth/queries.ts` | `currentUserQueryOptions` on `queryKeys.currentUser` — `retry: false`, `staleTime` of five minutes so a navigation is not a round trip; `useCurrentUser()` for the chrome and `useCanWrite()` (`role === 'ADMIN'`) for the write affordances |
+| API module | `src/api/auth.ts` | `signIn` (CSRF token first, then `POST /api/auth/login`), `fetchCurrentUser` (`GET /api/auth/me`, `401` → `null`), `signOut` (a `401` is tolerated), `isUnauthorized`, and the one role list the shell and the roles form read: `ROLE_NAMES` (seven names), `RoleName`, `ROLE_LABELS`, `OFFICE_ROLES`, `OFFICE_LABELS`, plus the `Permission` union the write gates use |
+| Session probe | `features/auth/queries.ts` | `currentUserQueryOptions` on `queryKeys.currentUser` — `retry: false`, `staleTime` of five minutes so a navigation is not a round trip; `useCurrentUser()` for the chrome, `useCan('<area>:write')` / `<Can>` for a resource's write affordances — the same gate a `PageHeading`'s `permission` uses |
 | Guard | `routes/_authenticated/route.tsx` | `beforeLoad` → `queryClient.ensureQueryData(currentUserQueryOptions)`; `null` throws `redirect({ to: '/sign-in', search: { redirect: location.href } })` |
 
-- **Every screen is guarded, `/` included**, because `/` is `routes/_authenticated/_launcher/`. An
+- **Every screen is guarded, `/` included**, because `/` is `routes/_authenticated/index.tsx`. An
   anonymous visitor gets `/sign-in?redirect=<the url it asked for>` and is returned there after
   signing in. `parseSignInSearch` (`features/auth/search.ts`) keeps the param only as a rooted
   single-slash path, so `?redirect=https://evil.example`, `//evil.example` and `/\evil.example` are
@@ -276,15 +306,14 @@ each:
 - `GET /api/auth/csrf` runs before the login POST, because login is CSRF-protected; axios then echoes the
   `XSRF-TOKEN` cookie by itself (`withCredentials` in `api/client.ts`). A successful login seeds the probe
   with `setQueryData`, so the guard does not re-ask `/api/auth/me` on the way in.
-- **Logout** is `features/auth/user-menu.tsx`, mounted by both shells (the launcher header and
-  `AppSidebar`'s footer — group shells have no header of their own). It posts `/api/auth/logout`, clears
-  the query cache and pushes `/sign-in`.
+- **Logout** is `features/auth/user-menu.tsx`, mounted once in the shell (`AppSidebar`'s footer). It
+  posts `/api/auth/logout`, clears the query cache and pushes `/sign-in`.
 - **An expired session is not an error toast.** `main.tsx` checks `isUnauthorized` in the query and
   mutation cache `onError`; a `401` sets `currentUser` to `null` and re-runs the router, so the guard
   bounces to `/sign-in` instead of every table rendering an error row.
-- **Not built yet**: hiding or read-only-ing write affordances for roles other than `ADMIN` (the API
-  already answers `403`), and row-level scoping. The `user` from the probe is what those gates will read.
-
+- **Not built yet**: row-level scoping (which school, which zone a caller may touch — T1c), and a zone
+  screen in the SPA (`/api/zones` exists and is covered by the shell's permission model, but no sidebar
+  entry renders it yet). The `zone`/`school` refs from the probe are what those screens will read.
 ## Data fetching
 
 - One module per resource in `src/api/`, e.g. `students.ts`:
@@ -352,6 +381,97 @@ fields — `/programmes` and `/courses` are the reference for that path, because
 - Deletes use an `AlertDialog` with `event.preventDefault()` before `onConfirm` so the dialog stays
   open while the mutation runs.
 
+## Bulk import
+
+`/system/imports` (`routes/_authenticated/system/imports/index.tsx` → `features/imports/`) loads records
+from a spreadsheet through `GET`/`POST /api/imports` (`10-api-contract.md` §8). It is the one screen
+with no resource table, and every difference is deliberate:
+
+- **The browser parses the file.** `csv.ts` is a dependency-free RFC 4180 reader (quoted commas,
+  doubled quotes, a stray quote mid-cell treated as text, newlines inside a cell, BOM, CRLF, blank
+  lines dropped) plus the same writer for the template and the report; `readCsvFile()` uses
+  `File.text()`. Only text cells are posted, so the server keeps its own coercion and no multipart
+  endpoint is needed.
+- **The catalog decides the columns.** `fetchImportCatalog()` (`api/imports.ts`, key
+  `queryKeys.importCatalog`) drives the resource `Select`, the column summary, `templateRows()` and
+  `toImportRows()`. Header matching is case- and order-insensitive; a header the resource does not
+  declare is dropped and named in the "ignored columns" line instead of failing the file.
+- **A blank cell is omitted**, never sent as `''`, so the server applies the column default (`status`
+  → `ACTIVE`) or reports the missing required value — exactly as for a hand-written request.
+- **Check, then commit.** `useImportMutation` is one mutation for both halves because the report has
+  the same shape: "Check file" posts `dryRun: true`, and "Import N valid rows" stays disabled until
+  that dry run answered and then posts the identical rows with `dryRun: false`. Nothing is written by
+  the first half, so the preview cannot disagree with the commit.
+- **`rowNumber` is the file line.** `toImportRows()` numbers the first data row 2 (the header is line
+  1), which is what the server echoes, so the preview table, the badges and the downloadable report
+  (`reportRows()` behind "Download report") all point at the line to fix.
+- **`MAX_IMPORT_ROWS` mirrors `ImportService.MAX_ROWS`** (500): the page refuses a bigger file instead
+  of letting the server `400` after the upload.
+- **No URL state.** The page holds a `File` and its parse result, which no URL can carry, so the
+  resource, the parsed table and the report are local state. The rules in
+  [URL as state](#url-as-state-mandatory) are about paged lists, and there is no list here.
+- **Office, four times over.** The nav entry carries the four administrator roles,
+  `useCan('imports:write')` disables the file input and both buttons (and shows "Only administrators
+  can import files"), and the server still answers `403` — the SPA only stops offering what would fail.
+- **After a commit** the mutation invalidates `[report.resource]` (a list key prefix such as
+  `['schools']`) when rows were created, so a dashboard or list opened next is fresh without a reload;
+  a dry run invalidates nothing.
+- **Covered by `csv.test.ts`** — parsing (quotes, newlines, BOM/CRLF, blank lines, header trimming),
+  row mapping and numbering, ignored headers, the template, the CSV round-trip, report rows and the
+  file-reading errors. The page stays a thin layer over those pure helpers.
+
+## Billing run
+
+`/finance/invoices/billing` (`routes/_authenticated/finance/invoices/billing.tsx` →
+`features/invoice-billing/`) creates one term invoice per enrolled student through
+`POST /api/invoices/bulk` (`10-api-contract.md` §9, decision D19). It is the second screen that is not a
+paged list, and it is reached through the third tab of `/finance/invoices` (`features/invoices/tabs.ts`),
+not through a sidebar entry of its own:
+
+- **The server resolves the roster and knows the campus.** A page holds 100 rows, so the browser cannot
+  tick a whole school; the page posts a `selector` (the class years that are ticked, empty meaning every
+  class of the campus) together with the term, the currency and the fee lines. `studentIds` is unused for
+  now: with no row multi-select in the SPA, "bill these five" is said by ticking their class year. A
+  student the selector does not resolve still comes back as a `FAILED` row, never as a silent omission.
+- **The campus is not a choice.** A school office bills its own school, so the page reads
+  `useCurrentUser().data.school` and never asks: `campusId = ownSchool?.id ?? search.schoolId`, the school
+  field shows the campus name as a read-only line ("Your office bills its own campus"), and
+  `schoolsQuery` is `enabled: !ownSchool` — only an office without a school (the system administrator)
+  gets the `Select`, and only that office's `search.schoolId` is ever read. The server holds the same line
+  (`10-api-contract.md` §9): another campus is a `403`, not a silently ignored field.
+- **Class years follow the term's year.** A run bills one academic year, so `listTermOptions()` returns
+  `TermOption` — a reference plus the `academicYearId` it belongs to (through `LookupParams.detail` in
+  `api/lookups.ts`, added for this) — and the page asks
+  `listClassYearOptionsForSchool(campusId, academicYearId)`, whose query key is
+  `classAcademicYears({ schoolId, academicYearId, options: true })` under the `class-academic-years`
+  prefix. The query stays disabled until both are known, and the hint says which one is missing
+  ("Choose a school to see its class years.", "Choose a term to see the classes of its academic year.",
+  "This school has no classes in the term's academic year yet.").
+- **Selection in the URL, payload on the page.** `parseBillingSearch` (`search.ts`) keeps `termId`,
+  `schoolId`, `currency` and `classYearIds` in the URL, so "bill Form 2A for Term 1" is bookmarkable and
+  the tab survives a reload — the rules of [URL as state](#url-as-state-mandatory) applied to a form.
+  `schoolId` is the one field a school office never sets: it is there for the office that has to pick a
+  campus, and the page ignores it whenever the session carries one. The fee lines, `onExisting` and the
+  report are local state: they are what the run *does*, not what it is about. A new term or school clears
+  the ticked class years, because a class year belongs to one of each.
+- **Check, then bill.** `useBulkInvoiceMutation` is one mutation for both halves, exactly like
+  `useImportMutation`: "Check" posts `dryRun: true`, "Bill N students" stays disabled until that dry run
+  answered and then posts the identical body with `dryRun: false`. Any edit clears the report, so a
+  committed run is always the one that was previewed.
+- **The price list fills the blanks.** `listFeeStructures()` is read once and keyed `feeTypeId:currency`;
+  an empty amount input shows the national price (D13) as its placeholder and is omitted from the
+  request, so the server snapshots that price onto the invoice. A fee type with no price for the chosen
+  currency says so under the input instead of failing the run.
+- **`MAX_BULK_INVOICES` mirrors `InvoiceBillingService.MAX_STUDENTS`** (500) in the class-year hint, so a
+  bigger school is billed one class year at a time instead of by a `400`.
+- **After a commit** the mutation invalidates `['invoices']` when anything was created — the list and the
+  payment form's invoice picker both refresh.
+- **Office only**, three times over: `useCan('school-data:write')` gates the page's buttons (and says
+  "Only the school office can run billing"), the nav entry carries the four administrator roles, and the
+  server answers `403` for anyone else, because `/api/invoices/**` is the school office's column.
+- **Covered by `search.test.ts`** — the URL contract: defaults, a valid selection, the list read from
+  both a comma-joined string and an array, dropped non-ids, and the currency fallback.
+
 ## Styling conventions
 
 - Tailwind v4 utilities + `cn()` from `@/lib/utils`; no CSS modules, no styled-components,
@@ -386,12 +506,13 @@ browser provider `playwright`, coverage excludes `components/ui`, `assets`,
 module (`students`, `schools`, `programmes`, `courses`, `academic-years`, `terms`, `classes`,
 `class-academic-years`, `lecturers`, `class-courses`, `enrollments`, `attendance-sessions`,
 `attendance-records`, `coursework-results`, `annual-exam-results`, `fee-types`, `fee-structures`,
-`invoices`, `payments`) — put new parsers there rather than in a route
+`invoices`, `payments`, `invoice-billing`) — put new parsers there rather than in a route
 file. `features/invoices/schema.test.ts` covers the line-item schema, the non-empty `items` rule, the
 status labels and the `invoiceTotal()` preview, and `features/payments/schema.test.ts` covers the
 payment schema, the blank-receipt rule and `PAYMENT_STATUS_LABELS`; `payments/search.test.ts` also
 proves `invoicePaymentsSearch()` survives `parsePaymentSearch` (a drill-down URL round-trips).
 `src/components/layout/data/sidebar-data.test.ts` guards the nav registry (unique ids and URLs,
 every URL inside its group prefix) and `src/context/search-provider.test.tsx` covers the palette over
-that registry.
+that registry. `features/imports/csv.test.ts` holds the bulk-import codec (no `search.test.ts` — the
+screen has no URL state), so its parsing and row-mapping rules are tested without a route.
 

@@ -286,6 +286,7 @@ export function AttendanceRecordsPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='attendance-records:write'
           title='Attendance records'
           description='Who was present in which session — one row per student and session.'
         >

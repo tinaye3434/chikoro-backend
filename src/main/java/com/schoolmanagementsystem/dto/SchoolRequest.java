@@ -10,4 +10,12 @@ public record SchoolRequest(
         @Email String email,
         String phoneNumber,
         String address,
-        @NotNull StatusEnum status) {}
+        @NotNull StatusEnum status,
+        Long zoneId) {
+
+    /** A school without a zone; the service fills in the caller's zone for a zonal administrator. */
+    public SchoolRequest(String name, String email, String phoneNumber, String address,
+            StatusEnum status) {
+        this(name, email, phoneNumber, address, status, null);
+    }
+}

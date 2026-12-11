@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
-import { fetchCurrentUser } from '@/api/auth'
+import { fetchCurrentUser, type Permission } from '@/api/auth'
 import { queryKeys } from '@/api/query-keys'
 
 /**
@@ -21,11 +21,15 @@ export function useCurrentUser() {
 }
 
 /**
- * Whether this session may write. Every write on a resource path is `ADMIN`-only
- * server-side (`specs/10-api-contract.md` §7), so the UI hides the affordances
- * instead of letting a click fail with `403`; reads stay open to any session.
+ * Whether this session may write in one area — `users:write`, `schools:write`,
+ * `catalogue:write`, … (`specs/10-api-contract.md` §7). The list comes from the
+ * server (`RoleEnum.permissions()`), so the SPA never rebuilds the writer matrix
+ * of `SecurityConfig`; the server still refuses anything the UI forgot to hide.
+ *
+ * It is the only write gate there is: `PageHeading` asks it for its "Add …" area
+ * and `<Can>` for a row button, so no screen re-derives "who may write here".
  */
-export function useCanWrite() {
+export function useCan(permission: Permission) {
   const { data } = useCurrentUser()
-  return data?.role === 'ADMIN'
+  return data?.permissions.includes(permission) ?? false
 }

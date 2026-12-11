@@ -11,7 +11,6 @@ describe('parseAcademicYearSearch', () => {
       page: 0,
       size: ACADEMIC_YEAR_DEFAULT_PAGE_SIZE,
       sort: ACADEMIC_YEAR_DEFAULT_SORT,
-      schoolId: undefined,
     })
   })
 
@@ -21,9 +20,8 @@ describe('parseAcademicYearSearch', () => {
         page: '1',
         size: '50',
         sort: 'name,asc',
-        schoolId: '4',
       })
-    ).toEqual({ page: 1, size: 50, sort: 'name,asc', schoolId: 4 })
+    ).toEqual({ page: 1, size: 50, sort: 'name,asc' })
   })
 
   it('clamps an invalid page and size', () => {
@@ -54,10 +52,11 @@ describe('parseAcademicYearSearch', () => {
     ).toMatchObject({ sort: ACADEMIC_YEAR_DEFAULT_SORT })
   })
 
-  it('drops a non-positive school filter', () => {
-    expect(parseAcademicYearSearch({ schoolId: 0 }).schoolId).toBeUndefined()
-    expect(
-      parseAcademicYearSearch({ schoolId: 'abc' }).schoolId
-    ).toBeUndefined()
+  it('drops a school filter, which the national calendar does not have', () => {
+    expect(parseAcademicYearSearch({ schoolId: '4' })).toEqual({
+      page: 0,
+      size: ACADEMIC_YEAR_DEFAULT_PAGE_SIZE,
+      sort: ACADEMIC_YEAR_DEFAULT_SORT,
+    })
   })
 })

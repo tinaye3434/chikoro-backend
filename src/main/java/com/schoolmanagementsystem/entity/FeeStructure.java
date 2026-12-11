@@ -9,8 +9,12 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 
+/**
+ * The national price list (decision D13): one amount per fee type and currency for the whole country,
+ * so there is no school and the pair is unique.
+ */
 @Entity
-@Table(name = "fee_structure", uniqueConstraints = @UniqueConstraint(name = "uk_fee_structure_school_type_currency", columnNames = {"school_id", "fee_type_id", "currency"}))
+@Table(name = "fee_structure", uniqueConstraints = @UniqueConstraint(name = "uk_fee_structure_type_currency", columnNames = {"fee_type_id", "currency"}))
 @Getter
 @Setter
 @AllArgsConstructor
@@ -25,10 +29,6 @@ public class FeeStructure extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "fee_type_id", nullable = false)
     private FeeType feeType;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "school_id", nullable = false)
-    private School school;
 
     @Column(nullable = false)
     private BigDecimal amount;

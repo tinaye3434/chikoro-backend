@@ -5,7 +5,7 @@ import type { Payment } from '@/api/payments'
 import { formatAmount } from '@/lib/money'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { PAYMENT_STATUS_LABELS } from './schema'
 
@@ -139,7 +139,7 @@ export function paymentColumns({
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='school-data:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -148,8 +148,8 @@ export function paymentColumns({
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='school-data:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -158,7 +158,7 @@ export function paymentColumns({
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

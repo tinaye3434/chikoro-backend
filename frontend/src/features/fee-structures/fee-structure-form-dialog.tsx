@@ -37,14 +37,12 @@ import { feeStructureSchema, type FeeStructureFormValues } from './schema'
 type Props = {
   open: boolean
   structure: FeeStructure | null
-  schools: Reference[]
   feeTypes: Reference[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: FeeStructureInput) => Promise<unknown>
 }
 
 const emptyValues: FeeStructureFormValues = {
-  schoolId: 0,
   feeTypeId: 0,
   amount: 0,
   currency: 'USD',
@@ -53,7 +51,6 @@ const emptyValues: FeeStructureFormValues = {
 export function FeeStructureFormDialog({
   open,
   structure,
-  schools,
   feeTypes,
   onOpenChange,
   onSubmit,
@@ -68,7 +65,6 @@ export function FeeStructureFormDialog({
     form.reset(
       structure
         ? {
-            schoolId: structure.fields.school.id,
             feeTypeId: structure.fields.feeType.id,
             amount: structure.fields.amount,
             currency: structure.fields.currency,
@@ -82,9 +78,8 @@ export function FeeStructureFormDialog({
       await onSubmit(values)
       onOpenChange(false)
     } catch (error) {
-      // The duplicate `(school, feeType, currency)` (409) and an unknown school
-      // or fee type (404) are messages, not field errors, so they land in the
-      // root slot.
+      // The duplicate `(feeType, currency)` (409) and an unknown fee type (404)
+      // are messages, not field errors, so they land in the root slot.
       const normalized = normalizeApiError(error)
       for (const [field, message] of Object.entries(normalized.fieldErrors)) {
         if (field in values)
@@ -105,8 +100,8 @@ export function FeeStructureFormDialog({
           </DialogTitle>
           <DialogDescription>
             {structure
-              ? 'Update what this school is charged for the fee type.'
-              : 'A school is charged one amount per fee type and currency.'}
+              ? 'Update the national charge for the fee type.'
+              : 'The national price list holds one amount per fee type and currency.'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -114,33 +109,6 @@ export function FeeStructureFormDialog({
             className='grid gap-4 sm:grid-cols-2'
             onSubmit={form.handleSubmit(submit)}
           >
-            <FormField
-              control={form.control}
-              name='schoolId'
-              render={({ field }) => (
-                <FormItem className='sm:col-span-2'>
-                  <FormLabel>School</FormLabel>
-                  <Select
-                    value={field.value ? String(field.value) : ''}
-                    onValueChange={(value) => field.onChange(Number(value))}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder='Select a school' />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {schools.map((option) => (
-                        <SelectItem key={option.id} value={String(option.id)}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
             <FormField
               control={form.control}
               name='feeTypeId'
@@ -165,7 +133,7 @@ export function FeeStructureFormDialog({
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    One structure per school, fee type and currency.
+                    One structure per fee type and currency.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

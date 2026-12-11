@@ -4,8 +4,6 @@ import {
   flexRender,
   getCoreRowModel,
   useReactTable,
-  type ColumnFiltersState,
-  type OnChangeFn,
 } from '@tanstack/react-table'
 import { Plus } from 'lucide-react'
 import { normalizeApiError } from '@/api/client'
@@ -17,7 +15,7 @@ import {
   type FeeStructure,
   type FeeStructureInput,
 } from '@/api/fee-structures'
-import { listFeeTypeOptions, listSchoolOptions } from '@/api/lookups'
+import { listFeeTypeOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import { CURRENCY_LABELS, formatMoney } from '@/lib/money'
 import { useServerSort } from '@/hooks/use-server-sort'
@@ -64,14 +62,6 @@ type Props = {
   onSearchChange: (next: Partial<FeeStructureSearch>) => void
 }
 
-/**
- * The facet is keyed on the **column id**, so this constant is the single place
- * that ties the `?schoolId=` param to the column the toolbar filters on.
- */
-const FILTER_IDS = {
-  school: 'school',
-} as const
-
 export function FeeStructuresPage({ search, onSearchChange }: Props) {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<FeeStructure | null>(null)
@@ -81,10 +71,6 @@ export function FeeStructuresPage({ search, onSearchChange }: Props) {
   const structuresQuery = useQuery({
     queryKey: queryKeys.feeStructures(search),
     queryFn: () => listFeeStructures(search),
-  })
-  const schoolsQuery = useQuery({
-    queryKey: queryKeys.schoolOptions,
-    queryFn: listSchoolOptions,
   })
   const feeTypesQuery = useQuery({
     queryKey: queryKeys.feeTypeOptions,
@@ -137,32 +123,6 @@ export function FeeStructuresPage({ search, onSearchChange }: Props) {
     onSortChange: (sort) => onSearchChange({ sort, page: 0 }),
   })
 
-  // The URL is the only filter state: back/forward and deep links stay honest.
-  const columnFilters = useMemo<ColumnFiltersState>(
-    () =>
-      search.schoolId
-        ? [{ id: FILTER_IDS.school, value: [String(search.schoolId)] }]
-        : [],
-    [search.schoolId]
-  )
-
-  const onColumnFiltersChange: OnChangeFn<ColumnFiltersState> = (updater) => {
-    const next =
-      typeof updater === 'function' ? updater(columnFilters) : updater
-    const selected = next.find(
-      (filter) => filter.id === FILTER_IDS.school
-    )?.value
-    const raw = Array.isArray(selected) && selected.length ? selected[0] : ''
-    const schoolId = Number(raw)
-    onSearchChange({
-      schoolId:
-        raw !== '' && Number.isInteger(schoolId) && schoolId > 0
-          ? schoolId
-          : undefined,
-      page: 0,
-    })
-  }
-
   // Column ids are the backend sort keys, so a header click maps 1:1.
   const columns = useMemo(
     () =>
@@ -183,14 +143,12 @@ export function FeeStructuresPage({ search, onSearchChange }: Props) {
   const table = useReactTable({
     data: structures,
     columns,
-    state: { pagination, sorting, columnFilters },
+    state: { pagination, sorting },
     pageCount: page?.totalPages ?? 0,
     manualPagination: true,
     manualSorting: true,
-    manualFiltering: true,
     onPaginationChange,
     onSortingChange,
-    onColumnFiltersChange,
     getCoreRowModel: getCoreRowModel(),
   })
 
@@ -202,14 +160,8 @@ export function FeeStructuresPage({ search, onSearchChange }: Props) {
     }
   }, [ensurePageInRange, totalPages])
 
-  const schoolFilterOptions = (schoolsQuery.data ?? []).map((school) => ({
-    label: school.label,
-    value: String(school.id),
-  }))
-
   const detailRows: DetailRow[] = viewing
     ? [
-        { label: 'School', value: viewing.fields.school.label },
         { label: 'Fee type', value: viewing.fields.feeType.label },
         {
           label: 'Amount',
@@ -230,7 +182,7 @@ export function FeeStructuresPage({ search, onSearchChange }: Props) {
       ]
     : []
 
-  const optionsReady = !schoolsQuery.isPending && !feeTypesQuery.isPending
+  const optionsReady = !feeTypesQuery.isPending
 
   return (
     <>
@@ -243,8 +195,9 @@ export function FeeStructuresPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='catalogue:write'
           title='Fee structures'
-          description='What each school is charged for a fee type, in its own currency.'
+          description='The national price list: one amount per fee type and currency.'
         >
           <Button
             onClick={() => {
@@ -272,17 +225,8 @@ export function FeeStructuresPage({ search, onSearchChange }: Props) {
               <ListSkeleton rows={5} />
             ) : (
               <>
-                <DataTableToolbar
-                  table={table}
-                  showSearch={false}
-                  filters={[
-                    {
-                      columnId: FILTER_IDS.school,
-                      title: 'School',
-                      options: schoolFilterOptions,
-                    },
-                  ]}
-                />
+                {/* `/api/fee-structures` has no filters: the price list is national. */}
+                <DataTableToolbar table={table} showSearch={false} />
 
                 <div className='overflow-x-auto rounded-md border'>
                   <Table>
@@ -353,7 +297,6 @@ export function FeeStructuresPage({ search, onSearchChange }: Props) {
       <FeeStructureFormDialog
         open={formOpen}
         structure={editing}
-        schools={schoolsQuery.data ?? []}
         feeTypes={feeTypesQuery.data ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>
@@ -376,8 +319,8 @@ export function FeeStructuresPage({ search, onSearchChange }: Props) {
             {deleting
               ? formatMoney(deleting.fields.amount, deleting.fields.currency)
               : ''}{' '}
-            charge for {deleting?.fields.feeType.label} at{' '}
-            {deleting?.fields.school.label}. It can be recreated afterwards.
+            charge for {deleting?.fields.feeType.label} from the national price
+            list. It can be recreated afterwards.
           </>
         }
         confirmLabel='Delete fee structure'

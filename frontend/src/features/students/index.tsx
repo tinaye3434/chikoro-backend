@@ -227,6 +227,7 @@ export function StudentsPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='school-data:write'
           title='Students'
           description='Manage student profiles and their linked school accounts.'
         >

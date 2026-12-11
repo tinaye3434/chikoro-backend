@@ -24,19 +24,70 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 /**
- * Session-cookie authentication for the SPA (decision D8):
+ * Session-cookie authentication for the SPA (decision D8) and the writer matrix of the seven-role model
+ * (decisions D16 and D17):
  * <ul>
  *   <li>{@code POST /api/auth/login} authenticates against {@link AppUserDetailsService} and stores the
- *       principal in the {@code SCHOOLSESSION} session — the browser never sees a password or a token.</li>
+ *       principal in the {@code SCHOOLSESSION} session - the browser never sees a password or a token.</li>
  *   <li>Unsafe methods need the {@code X-XSRF-TOKEN} header echoing the {@code XSRF-TOKEN} cookie.</li>
- *   <li>Reads are open to any signed-in user, writes and the user/role resources are {@code ADMIN}
- *       only. Row-level scoping (a lecturer sees their own classes) is T1c.</li>
+ *   <li>Reads are open to every signed-in role: a school office reads the national calendar, it just
+ *       cannot change it.</li>
+ *   <li>The national office keeps the national reference data, the zonal office the schools, the school
+ *       office the people and the money. The super administrator may act in every column.</li>
+ *   <li>Two columns are narrower than the office that sits over them (D16): marks belong to the lecturer
+ *       who teaches the course, and the register to the lecturer or the class representative of that
+ *       class year - the school office can no longer override a mark.</li>
+ *   <li>{@code /api/users} is the delegated exception: every office may call it and {@code UserService}
+ *       caps whom each may provision (D14); {@code /api/roles} is the security perimeter itself, so only
+ *       the super administrator writes it.</li>
+ *   <li>Anything else that writes is refused rather than falling through to "signed in".</li>
+ *   <li><em>Which rows</em> of a resource a caller may touch (this school, this zone, this student) is
+ *       row-level scoping, T1c; today every office of a level sees the whole level.</li>
  * </ul>
  */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-    private static final String ADMIN = RoleEnum.ADMIN.name();
+    private static final String SUPER = RoleEnum.SUPER_ADMIN.name();
+    private static final String NATIONAL = RoleEnum.NATIONAL_ADMIN.name();
+    private static final String ZONAL = RoleEnum.ZONAL_ADMIN.name();
+    private static final String SCHOOL = RoleEnum.SCHOOL_ADMIN.name();
+    private static final String LECTURER = RoleEnum.LECTURER.name();
+    private static final String CLASS_REP = RoleEnum.CLASS_REP.name();
+    /** Every administrator login: never a lecturer, a class representative or a student. */
+    private static final String[] OFFICES = {SUPER, NATIONAL, ZONAL, SCHOOL};
+    /** A role row <em>is</em> the security perimeter (D16): only the break-glass account defines one. */
+    private static final String[] ROLE_ADMINISTRATION = {"/api/roles/**"};
+    /** Reference data of the whole country, written by the national office. */
+    private static final String[] NATIONAL_CATALOGUE = {
+        "/api/zones/**",
+        "/api/academic-years/**",
+        "/api/terms/**",
+        "/api/programmes/**",
+        "/api/courses/**",
+        "/api/fee-types/**",
+        "/api/fee-structures/**"
+    };
+    /** The people, the classes and the money of one school: written by its school office. */
+    private static final String[] SCHOOL_DATA = {
+        "/api/school-classes/**",
+        "/api/class-academic-years/**",
+        "/api/class-courses/**",
+        "/api/students/**",
+        "/api/lecturers/**",
+        "/api/student-enrollments/**",
+        "/api/invoices/**",
+        "/api/payments/**"
+    };
+    /** A register is opened by the school office or by the lecturer teaching the course. */
+    private static final String[] ATTENDANCE_SESSIONS = {"/api/attendance-sessions/**"};
+    /** ... and filled by those two or by the class representative of that class year (D17). */
+    private static final String[] ATTENDANCE_RECORDS = {"/api/attendance-records/**"};
+    /** Marks are the lecturer's own (D16): the school office lost the override. */
+    private static final String[] RESULTS = {
+        "/api/coursework-results/**",
+        "/api/annual-exam-results/**"
+    };
     private static final String[] PUBLIC = {
         "/api/auth/login",
         "/api/auth/csrf",
@@ -63,12 +114,52 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(PUBLIC).permitAll()
                         // Signing out and "who am I" belong to the session, not to a resource: any
-                        // signed-in role may call them (the POST rule below would demand ADMIN).
+                        // signed-in role may call them (the write rules below would demand an office).
                         .requestMatchers("/api/auth/me", "/api/auth/logout").authenticated()
-                        .requestMatchers("/api/users/**", "/api/roles/**").hasRole(ADMIN)
-                        .requestMatchers(HttpMethod.POST, "/api/**").hasRole(ADMIN)
-                        .requestMatchers(HttpMethod.PUT, "/api/**").hasRole(ADMIN)
-                        .requestMatchers(HttpMethod.DELETE, "/api/**").hasRole(ADMIN)
+                        // Account and role administration is readable by every office (the user form
+                        // needs the role list); only the write rules below narrow it.
+                        .requestMatchers(HttpMethod.GET, "/api/users/**", "/api/roles/**")
+                        .hasAnyRole(OFFICES)
+                        // Delegated provisioning (D14): every office reaches the endpoint, UserService
+                        // decides which roles it may hand out.
+                        .requestMatchers("/api/users/**").hasAnyRole(OFFICES)
+                        // The importer writes several resources at once: gated by office here, by
+                        // ownership in the service. Reading its catalogue stays open to every role.
+                        .requestMatchers(HttpMethod.GET, "/api/imports/**").authenticated()
+                        .requestMatchers("/api/imports/**").hasAnyRole(OFFICES)
+                        .requestMatchers(HttpMethod.POST, ROLE_ADMINISTRATION).hasRole(SUPER)
+                        .requestMatchers(HttpMethod.PUT, ROLE_ADMINISTRATION).hasRole(SUPER)
+                        .requestMatchers(HttpMethod.DELETE, ROLE_ADMINISTRATION).hasRole(SUPER)
+                        .requestMatchers(HttpMethod.POST, NATIONAL_CATALOGUE).hasAnyRole(SUPER, NATIONAL)
+                        .requestMatchers(HttpMethod.PUT, NATIONAL_CATALOGUE).hasAnyRole(SUPER, NATIONAL)
+                        .requestMatchers(HttpMethod.DELETE, NATIONAL_CATALOGUE).hasAnyRole(SUPER, NATIONAL)
+                        .requestMatchers(HttpMethod.POST, "/api/schools/**").hasAnyRole(SUPER, ZONAL)
+                        .requestMatchers(HttpMethod.PUT, "/api/schools/**").hasAnyRole(SUPER, ZONAL)
+                        .requestMatchers(HttpMethod.DELETE, "/api/schools/**").hasAnyRole(SUPER, ZONAL)
+                        .requestMatchers(HttpMethod.POST, SCHOOL_DATA).hasAnyRole(SUPER, SCHOOL)
+                        .requestMatchers(HttpMethod.PUT, SCHOOL_DATA).hasAnyRole(SUPER, SCHOOL)
+                        .requestMatchers(HttpMethod.DELETE, SCHOOL_DATA).hasAnyRole(SUPER, SCHOOL)
+                        .requestMatchers(HttpMethod.POST, ATTENDANCE_SESSIONS)
+                        .hasAnyRole(SUPER, SCHOOL, LECTURER)
+                        .requestMatchers(HttpMethod.PUT, ATTENDANCE_SESSIONS)
+                        .hasAnyRole(SUPER, SCHOOL, LECTURER)
+                        .requestMatchers(HttpMethod.DELETE, ATTENDANCE_SESSIONS)
+                        .hasAnyRole(SUPER, SCHOOL, LECTURER)
+                        .requestMatchers(HttpMethod.POST, ATTENDANCE_RECORDS)
+                        .hasAnyRole(SUPER, SCHOOL, LECTURER, CLASS_REP)
+                        .requestMatchers(HttpMethod.PUT, ATTENDANCE_RECORDS)
+                        .hasAnyRole(SUPER, SCHOOL, LECTURER, CLASS_REP)
+                        .requestMatchers(HttpMethod.DELETE, ATTENDANCE_RECORDS)
+                        .hasAnyRole(SUPER, SCHOOL, LECTURER, CLASS_REP)
+                        .requestMatchers(HttpMethod.POST, RESULTS).hasAnyRole(SUPER, LECTURER)
+                        .requestMatchers(HttpMethod.PUT, RESULTS).hasAnyRole(SUPER, LECTURER)
+                        .requestMatchers(HttpMethod.DELETE, RESULTS).hasAnyRole(SUPER, LECTURER)
+                        // No catch-all "signed in may write": a new resource must be placed in a column
+                        // of this matrix, and until it is, its writes are refused.
+                        .requestMatchers(HttpMethod.POST, "/api/**").denyAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/**").denyAll()
+                        .requestMatchers(HttpMethod.PATCH, "/api/**").denyAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/**").denyAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(authenticationEntryPoint)

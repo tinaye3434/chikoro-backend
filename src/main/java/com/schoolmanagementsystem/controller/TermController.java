@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/terms")
 public class TermController extends BaseCrudController<Term, TermRequest, ResourceResponse> {
     private final TermService termService;
-    private record Filter(Long schoolId, Long termId, Long academicYearId) {}
+    private record Filter(Long termId, Long academicYearId) {}
 
     public TermController(TermService termService) {
         super(termService);
@@ -23,10 +23,8 @@ public class TermController extends BaseCrudController<Term, TermRequest, Resour
     @Override protected ResourceResponse createResource(TermRequest request) { return termService.create(request); }
     @Override protected ResourceResponse updateResource(Long id, TermRequest request) { return termService.update(id, request); }
     @Override protected Specification<Term> specification(QueryParameters parameters) {
-        Filter filter = new Filter(
-                parameters.schoolId(), parameters.termId(), parameters.academicYearId());
+        Filter filter = new Filter(parameters.termId(), parameters.academicYearId());
         return Specifications.all(
-                Specifications.equal("academicYear.school.id", filter.schoolId()),
                 Specifications.equal("academicYear.id", filter.academicYearId()),
                 Specifications.equal("id", filter.termId()));
     }

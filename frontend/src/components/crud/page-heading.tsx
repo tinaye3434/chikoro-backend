@@ -1,14 +1,18 @@
 import type { ReactNode } from 'react'
-import { useCanWrite } from '@/features/auth/queries'
+import type { Permission } from '@/api/auth'
+import { useCan } from '@/features/auth/queries'
 
 type PageHeadingProps = {
   title: string
   description?: string
   /**
-   * The page's write affordances — in practice the "Add …" button. It is hidden
-   * for every role but `ADMIN`, because the API refuses those writes anyway
-   * (`specs/10-api-contract.md` §7).
+   * The write area this page's "Add …" belongs to (`RoleEnum.permissions()`,
+   * `specs/10-api-contract.md` §7). Every page names its own area, so the seven
+   * roles get exactly the buttons of the columns they write: a lecturer sees
+   * "Add result" on `/people/results` and none on `/finance/invoices`, and the
+   * school office sees neither (it lost the marks).
    */
+  permission: Permission
   children?: ReactNode
 }
 
@@ -16,9 +20,10 @@ type PageHeadingProps = {
 export function PageHeading({
   title,
   description,
+  permission,
   children,
 }: PageHeadingProps) {
-  const canWrite = useCanWrite()
+  const canWrite = useCan(permission)
   return (
     <div className='mb-6 flex flex-wrap items-start justify-between gap-4'>
       <div>

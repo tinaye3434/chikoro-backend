@@ -156,6 +156,7 @@ export function SchoolsPage({ search, onSearchChange }: Props) {
   const detailRows: DetailRow[] = viewing
     ? [
         { label: 'Name', value: viewing.fields.name },
+        { label: 'Zone', value: viewing.fields.zone?.label ?? '—' },
         { label: 'Status', value: SCHOOL_STATUS_LABELS[viewing.fields.status] },
         { label: 'Email', value: viewing.fields.email || '—' },
         { label: 'Phone', value: viewing.fields.phoneNumber || '—' },
@@ -182,6 +183,7 @@ export function SchoolsPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='schools:write'
           title='Schools'
           description='Manage the schools every other module references.'
         >

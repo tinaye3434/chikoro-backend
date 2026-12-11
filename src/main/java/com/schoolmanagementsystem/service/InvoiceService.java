@@ -22,7 +22,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import static com.schoolmanagementsystem.service.DomainSupport.require;
-import static com.schoolmanagementsystem.service.DomainSupport.sameSchool;
 
 @Service
 public class InvoiceService extends BaseCrudService<Invoice, InvoiceResponse> {
@@ -69,7 +68,6 @@ public class InvoiceService extends BaseCrudService<Invoice, InvoiceResponse> {
             Invoice invoice, InvoiceRequest request, BigDecimal completedPayments) {
         Student student = require(studentRepository, request.studentId(), "Student");
         Term term = require(termRepository, request.termId(), "Term");
-        sameSchool(student.getSchool().getId(), term.getAcademicYear().getSchool().getId(), "Term");
 
         BigDecimal total = request.items().stream()
                 .map(InvoiceItemRequest::amount)

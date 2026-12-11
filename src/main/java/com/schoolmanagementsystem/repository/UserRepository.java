@@ -8,7 +8,8 @@ public interface UserRepository extends ActiveRepository<User> {
 
     boolean existsByRoleNameIgnoreCaseAndActiveTrue(String roleName);
 
-    /** Role is {@code LAZY} and {@code open-in-view} is off, so authentication must join-fetch it. */
-    @EntityGraph(attributePaths = "role")
+    /** Role, zone and school are all {@code LAZY} and {@code open-in-view} is off, so authentication
+     * must join-fetch the whole scope of the principal in one query. */
+    @EntityGraph(attributePaths = {"role", "zone", "school"})
     Optional<User> findByUsernameIgnoreCase(String username);
 }

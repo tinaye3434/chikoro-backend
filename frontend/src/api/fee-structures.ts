@@ -3,12 +3,11 @@ import type { Currency } from './currency'
 import type { Reference, ResourceResponse, SpringPage } from './types'
 
 /**
- * Internal shape; `FeeStructure` is the public type consumers import. A fee
- * structure is fee type plus school plus amount plus currency — there is no
- * term, and `EntityMapper` labels both references by their `name`.
+ * Internal shape; `FeeStructure` is the public type consumers import. The price list is national
+ * (decision D13): a fee type has one amount per currency for the whole country, so there is no
+ * `school` reference and `EntityMapper` labels the one reference it has by its `name`.
  */
 type FeeStructureFields = {
-  school: Reference
   feeType: Reference
   amount: number
   currency: Currency
@@ -17,23 +16,21 @@ type FeeStructureFields = {
 export type FeeStructure = ResourceResponse<FeeStructureFields>
 
 /**
- * `amount` is `@NotNull @DecimalMin(value = "0", inclusive = false)`, so it must
- * be strictly positive. The triple `(schoolId, feeTypeId, currency)` is unique —
- * a repeat is a `409` with a message and no `fieldErrors`.
+ * `amount` is `@NotNull @DecimalMin(value = "0", inclusive = false)`, so it must be strictly positive.
+ * The pair `(feeTypeId, currency)` is unique — a repeat is a `409` with a message and no
+ * `fieldErrors`.
  */
 export type FeeStructureInput = {
-  schoolId: number
   feeTypeId: number
   amount: number
   currency: Currency
 }
 
-/** `/api/fee-structures` filters on `schoolId` only. */
+/** `/api/fee-structures` has no filters: the price list is national. */
 export type FeeStructureListParams = {
   page: number
   size: number
   sort: string
-  schoolId?: number
 }
 
 export async function listFeeStructures(params: FeeStructureListParams) {

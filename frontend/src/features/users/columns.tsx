@@ -2,7 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { Eye, KeyRound, Pencil, Trash2 } from 'lucide-react'
 import type { User } from '@/api/users'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
 type UserColumnActions = {
@@ -68,7 +68,7 @@ export function userColumns({
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='users:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -77,8 +77,8 @@ export function userColumns({
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='users:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -87,8 +87,8 @@ export function userColumns({
               >
                 <KeyRound />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='users:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -97,7 +97,7 @@ export function userColumns({
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

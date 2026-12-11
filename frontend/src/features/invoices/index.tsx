@@ -45,6 +45,7 @@ import {
   ListEmpty,
   ListError,
   ListSkeleton,
+  ModuleTabs,
   PageHeading,
   RecordDetailsDialog,
   useDeleteMutation,
@@ -64,6 +65,7 @@ import {
   INVOICE_SORT_FIELDS,
   type InvoiceSearch,
 } from './search'
+import { INVOICE_TABS } from './tabs'
 
 type Props = {
   search: InvoiceSearch
@@ -310,6 +312,7 @@ export function InvoicesPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='school-data:write'
           title='Invoices'
           description='What a student is billed per term; totals, payments and status are derived by the server.'
         >
@@ -324,6 +327,8 @@ export function InvoicesPage({ search, onSearchChange }: Props) {
             Add invoice
           </Button>
         </PageHeading>
+
+        <ModuleTabs value='/finance/invoices' tabs={INVOICE_TABS} />
 
         <Card>
           <CardContent className='space-y-4 pt-6'>

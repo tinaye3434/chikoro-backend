@@ -287,6 +287,7 @@ export function AnnualExamResultsPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='results:write'
           title='Annual exam results'
           description='The exam mark each student carries out of a course for the whole academic year.'
         >

@@ -3,7 +3,7 @@ import { ClipboardList, Eye, Pencil, Trash2 } from 'lucide-react'
 import type { AttendanceSession } from '@/api/attendance-sessions'
 import { formatIsoDate } from '@/lib/dates'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
 type AttendanceSessionColumnActions = {
@@ -85,7 +85,7 @@ export function attendanceSessionColumns({
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='attendance-sessions:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -94,8 +94,8 @@ export function attendanceSessionColumns({
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='attendance-sessions:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -104,7 +104,7 @@ export function attendanceSessionColumns({
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

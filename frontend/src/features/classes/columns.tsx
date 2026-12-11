@@ -2,7 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { Eye, Pencil, Trash2 } from 'lucide-react'
 import type { SchoolClass } from '@/api/school-classes'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
 type ClassColumnActions = {
@@ -84,7 +84,7 @@ export function classColumns({
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='school-data:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -93,8 +93,8 @@ export function classColumns({
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='school-data:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -103,7 +103,7 @@ export function classColumns({
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

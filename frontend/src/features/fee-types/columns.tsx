@@ -2,7 +2,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { Eye, Pencil, Trash2 } from 'lucide-react'
 import type { FeeType } from '@/api/fee-types'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
 type FeeTypeColumnActions = {
@@ -69,7 +69,7 @@ export function feeTypeColumns({
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='catalogue:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -78,8 +78,8 @@ export function feeTypeColumns({
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='catalogue:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -88,7 +88,7 @@ export function feeTypeColumns({
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

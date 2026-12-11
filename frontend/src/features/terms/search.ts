@@ -5,7 +5,7 @@ import {
   parsePositiveInt,
 } from '@/lib/list-search'
 
-/** `/api/terms` filters on `schoolId` (through the year) and `academicYearId`. */
+/** `/api/terms` filters on `academicYearId` (the calendar is national, D13). */
 export type TermSearch = {
   page: number
   size: number

@@ -240,6 +240,7 @@ export function ClassYearsPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='school-data:write'
           title='Class years'
           description='Each row puts one class into one academic year, carrying its study year.'
         >

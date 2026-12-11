@@ -3,7 +3,7 @@ import { Eye, Pencil, Trash2 } from 'lucide-react'
 import type { Term } from '@/api/terms'
 import { formatIsoDate } from '@/lib/dates'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
 type TermColumnActions = {
@@ -91,7 +91,7 @@ export function termColumns({
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='catalogue:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -100,8 +100,8 @@ export function termColumns({
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='catalogue:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -110,7 +110,7 @@ export function termColumns({
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

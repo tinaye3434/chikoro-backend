@@ -33,6 +33,9 @@ public class ApiExceptionHandler {
     ResponseEntity<ApiError> badRequest(BusinessValidationException ex, HttpServletRequest req) { return error(HttpStatus.BAD_REQUEST, ex.getMessage(), req); }
     @ExceptionHandler(ConflictException.class)
     ResponseEntity<ApiError> conflict(ConflictException ex, HttpServletRequest req) { return error(HttpStatus.CONFLICT, ex.getMessage(), req); }
+    /** Signed in, allowed on this endpoint, but the target is out of the caller's office (D14). */
+    @ExceptionHandler(ForbiddenException.class)
+    ResponseEntity<ApiError> forbidden(ForbiddenException ex, HttpServletRequest req) { return error(HttpStatus.FORBIDDEN, ex.getMessage(), req); }
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<ApiError> integrity(DataIntegrityViolationException ex, HttpServletRequest req) { return error(HttpStatus.CONFLICT, "The operation conflicts with existing data", req); }
 

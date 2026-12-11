@@ -1,6 +1,6 @@
 # 11 — Resource fields and request payloads
 
-Last verified: 2026-12-08
+Last verified: 2026-12-10
 
 Source of truth: `src/main/java/com/schoolmanagementsystem/dto/EntityMapper.java` (responses) and
 `src/main/java/com/schoolmanagementsystem/dto/*Request.java` (requests). If you add/remove a key
@@ -13,10 +13,11 @@ everything else is a JSON scalar. `id` + `audit` exist on every resource and are
 
 | Endpoint | `resource` | `fields` |
 | --- | --- | --- |
-| `/api/schools` | `school` | `name`, `email`, `phoneNumber`, `address`, `status` (`StatusEnum`) |
+| `/api/zones` | `zone` | `name`, `email`, `phoneNumber`, `address`, `status` (`StatusEnum`) |
+| `/api/schools` | `school` | `name`, `email`, `phoneNumber`, `address`, `status` (`StatusEnum`), `zone` **Ref** → zone name (`null` until scoped) |
 | `/api/roles` | `role` | `name` |
-| `/api/users` | `user` | `username`, `role` **Ref** → role name |
-| `/api/academic-years` | `academicYear` | `name`, `startDate`, `endDate`, `school` **Ref** |
+| `/api/users` | `user` | `username`, `role` **Ref** → role name, `zone` **Ref** (`null` unless zonal), `school` **Ref** (`null` unless a school-level role) |
+| `/api/academic-years` | `academicYear` | `name`, `startDate`, `endDate` |
 | `/api/terms` | `term` | `name`, `termNumber`, `startDate`, `endDate`, `academicYear` **Ref** |
 | `/api/programmes` | `programme` | `code`, `name`, `durationYears` |
 | `/api/courses` | `course` | `code`, `name` |
@@ -31,7 +32,7 @@ everything else is a JSON scalar. `id` + `audit` exist on every resource and are
 | `/api/coursework-results` | `courseworkResult` | `student` **Ref**, `classCourseId` **id**, `term` **Ref**, `mark`, `maxMark`, `status` (`ResultStatus`) |
 | `/api/annual-exam-results` | `annualExamResult` | `student` **Ref**, `classCourseId` **id**, `mark`, `maxMark`, `status` (`ResultStatus`) |
 | `/api/fee-types` | `feeType` | `code`, `name` |
-| `/api/fee-structures` | `feeStructure` | `school` **Ref**, `feeType` **Ref**, `amount`, `currency` (`CurrencyEnum`) |
+| `/api/fee-structures` | `feeStructure` | `feeType` **Ref**, `amount`, `currency` (`CurrencyEnum`) |
 | `/api/invoices/{invoiceId}/items` | `invoiceItem` | `invoiceId` **id**, `feeType` **Ref**, `amount` |
 
 ### `/api/invoices` (exception — `InvoiceResponse`, no `fields` wrapper)
@@ -58,10 +59,11 @@ a `field → message` object. Unannotated fields are optional; strings often acc
 
 | Endpoint | Payload |
 | --- | --- |
-| `/api/schools` | `name`*, `email` (valid email), `phoneNumber`, `address`, `status`* (`ACTIVE`/`INACTIVE`) |
-| `/api/roles` | `name`* |
-| `/api/users` | `username`*, `password` (min 8 — required on create, optional on update, write-only), `roleId`* |
-| `/api/academic-years` | `name`*, `startDate`*, `endDate`*, `schoolId`* |
+| `/api/zones` | `name`*, `email` (valid email), `phoneNumber`, `address`, `status`* (`ACTIVE`/`INACTIVE`) |
+| `/api/schools` | `name`*, `email` (valid email), `phoneNumber`, `address`, `status`* (`ACTIVE`/`INACTIVE`), `zoneId` (optional: a zonal administrator's own zone is filled in) |
+| `/api/roles` | `name`* — one of the seven `RoleEnum` names |
+| `/api/users` | `username`*, `password` (min 8 — required on create, optional on update, write-only), `roleId`*, `zoneId`, `schoolId` |
+| `/api/academic-years` | `name`*, `startDate`*, `endDate`* |
 | `/api/terms` | `name`*, `termNumber`* (≥1), `startDate`*, `endDate`*, `academicYearId`* |
 | `/api/programmes` | `code`*, `name`*, `durationYears`* (≥1) |
 | `/api/courses` | `code`*, `name`* |
@@ -69,21 +71,34 @@ a `field → message` object. Unannotated fields are optional; strings often acc
 | `/api/class-academic-years` | `studyYear`* (≥1), `schoolClassId`*, `academicYearId`* |
 | `/api/lecturers` | `firstName`*, `lastName`*, `gender` (`'M'`/`'F'`), `email`* (valid), `phoneNumber`, `userId`*, `schoolId`* |
 | `/api/students` | `firstName`*, `surname`*, `email`* (valid), `address`, `phoneNumber`, `schoolId`*, `userId`* |
-| `/api/student-enrollments` | `studentId`*, `classAcademicYearId`*, `enrollmentDate`, `status` (`ENROLLED` default server-side) |
+| `/api/student-enrollments` | `studentId`*, `classAcademicYearId`*, `enrollmentDate`, `status` (`ENROLLED` default server-side), `classRepresentative` (boolean, default `false`: this student fills that class year's register, at most one active representative per class year — D17) |
 | `/api/class-courses` | `classAcademicYearId`*, `courseId`*, `lecturerId`* |
 | `/api/attendance-sessions` | `classCourseId`*, `termId`*, `sessionDate`* |
 | `/api/attendance-records` | `attendanceSessionId`*, `studentId`*, `status`* (boolean → becomes `fields.present`) |
 | `/api/coursework-results` | `studentId`*, `classCourseId`*, `termId`*, `mark`* (≥0), `maxMark`* (>0) |
 | `/api/annual-exam-results` | `studentId`*, `classCourseId`*, `mark`* (≥0), `maxMark`* (>0) |
 | `/api/fee-types` | `code`*, `name`* |
-| `/api/fee-structures` | `schoolId`*, `feeTypeId`*, `amount`* (>0), `currency`* |
+| `/api/fee-structures` | `feeTypeId`*, `amount`* (>0), `currency`* |
 | `/api/invoices` | `studentId`*, `termId`*, `currency`*, `items`* (non-empty list of `{ feeTypeId*, amount* (>0) }`) |
+| `/api/invoices/bulk` | `dryRun`, `termId`*, `currency`*, `items`* (non-empty list of `{ feeTypeId*, amount (>0 when given) }`), `selector`* = `{ schoolId` (optional: defaults to the caller's own school; another campus is a `403`), `classAcademicYearIds` (ids; empty means every class of that campus in the term's academic year) }`, `studentIds` (narrows the selector; a student of another campus is one `FAILED` row), `onExisting` (`SKIP` default / `FAIL`) |
 | `/api/payments` | `invoiceId`*, `amount`* (>0), `receiptNumber` (blank → auto `RCT-…`), `status`* (`PENDING`/`COMPLETED`/`FAILED`) |
+
+`/api/users` scope (decisions D12 and D16): a `SUPER_ADMIN` or `NATIONAL_ADMIN` account carries neither a
+zone nor a school, `zoneId` belongs to a `ZONAL_ADMIN`, and `schoolId` to a school-level role
+(`SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT`). An account of a level that carries the wrong field
+answers `400` — a login belongs to one level, never two. Omitting a field keeps what the account already
+had.
 
 `*` = required. Server-generated / server-owned values that must **never** be sent:
 `studentNumber` (auto), `invoiceNumber` (auto `INV-…`), `invoice.totalAmount`/`amountPaid`/
 `balance`/`status`, result `status`, `payment.school`, `payment.currency`,
 `attendanceRecord.present`, and every `audit` field.
+
+The billing run of `10-api-contract.md` §9 is the one request whose answer is a report, not a record:
+`BulkInvoiceReport` = `{ dryRun, termId, currency, total, valid, created, skipped, failed,
+rows[] = { studentId, studentLabel, status, invoiceId, invoiceNumber, message } }`. An `items[]` entry
+without `amount` is priced from the national price list, which is the only place the API fills an
+amount in for the caller.
 
 ### Request → response naming
 

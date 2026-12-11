@@ -1,22 +1,16 @@
-import {
-  normalizeSort,
-  parsePage,
-  parsePageSize,
-  parsePositiveInt,
-} from '@/lib/list-search'
+import { normalizeSort, parsePage, parsePageSize } from '@/lib/list-search'
 
-/** `/api/fee-structures` filters on `schoolId` only. */
+/** The price list is national: `/api/fee-structures` has no filters, only paging and sorting. */
 export type FeeStructureSearch = {
   page: number
   size: number
   sort: string
-  schoolId?: number
 }
 
 /**
- * The frontend half of `FeeStructureController.sortableFields()`: the base
- * allow-list (`id`, `createdAt`, `updatedAt`) plus `amount` and `currency`.
- * `school` and `feeType` are joins, not columns, so they cannot be sorted on.
+ * The frontend half of `FeeStructureController.sortableFields()`: the base allow-list (`id`,
+ * `createdAt`, `updatedAt`) plus `amount` and `currency`. `feeType` is a join, not a column, so it
+ * cannot be sorted on.
  */
 export const FEE_STRUCTURE_SORT_FIELDS = [
   'id',
@@ -42,6 +36,5 @@ export function parseFeeStructureSearch(
       FEE_STRUCTURE_SORT_FIELDS,
       FEE_STRUCTURE_DEFAULT_SORT
     ),
-    schoolId: parsePositiveInt(search.schoolId),
   }
 }

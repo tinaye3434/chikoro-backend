@@ -4,7 +4,7 @@ import type { StudentEnrollment } from '@/api/student-enrollments'
 import { formatIsoDate } from '@/lib/dates'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { AdminOnly } from '@/components/crud'
+import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { ENROLLMENT_STATUS_LABELS } from './schema'
 
@@ -99,7 +99,7 @@ export function enrollmentColumns({
             >
               <Eye />
             </Button>
-            <AdminOnly>
+            <Can permission='school-data:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -108,8 +108,8 @@ export function enrollmentColumns({
               >
                 <Pencil />
               </Button>
-            </AdminOnly>
-            <AdminOnly>
+            </Can>
+            <Can permission='school-data:write'>
               <Button
                 size='icon'
                 variant='ghost'
@@ -118,7 +118,7 @@ export function enrollmentColumns({
               >
                 <Trash2 />
               </Button>
-            </AdminOnly>
+            </Can>
           </div>
         )
       },

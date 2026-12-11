@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { ROLE_LABELS, ROLE_NAMES, type RoleName } from '@/api/auth'
 import { normalizeApiError } from '@/api/client'
 import type { Reference } from '@/api/types'
 import type { User, UserInput } from '@/api/users'
@@ -36,8 +37,16 @@ import { userSchema, type UserFormValues } from './schema'
 type Props = {
   open: boolean
   user: User | null
-  /** Role options; a user must point at one of the reference roles. */
+  /** The role catalogue (`listRoleOptions()`), labelled with its enum name. */
   roles: Reference[]
+  /**
+   * `AuthUserResponse.provisionableRoles` (`RoleEnum.provisionableRoles()`). A
+   * user is delegated (decision D14), so the dialog offers only the roles this
+   * session may hand out: a school administrator never sees `SUPER_ADMIN`, and a
+   * zonal one never sees the national or the super. The server refuses the rest
+   * with `403` anyway.
+   */
+  provisionableRoles: readonly RoleName[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: UserInput) => Promise<unknown>
 }
@@ -48,10 +57,17 @@ const emptyValues: UserFormValues = {
   password: '',
 }
 
+/** `listRoleOptions()` labels a role with its enum name, which *is* its `RoleName`. */
+function roleLabel(option: Reference) {
+  const name = ROLE_NAMES.find((candidate) => candidate === option.label)
+  return name ? ROLE_LABELS[name] : option.label
+}
+
 export function UserFormDialog({
   open,
   user,
   roles,
+  provisionableRoles,
   onOpenChange,
   onSubmit,
 }: Props) {
@@ -59,6 +75,10 @@ export function UserFormDialog({
     resolver: zodResolver(userSchema),
     defaultValues: emptyValues,
   })
+
+  const choices = roles.filter((option) =>
+    provisionableRoles.some((name) => name === option.label)
+  )
 
   useEffect(() => {
     if (!open) return
@@ -150,13 +170,16 @@ export function UserFormDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {roles.map((option) => (
+                      {choices.map((option) => (
                         <SelectItem key={option.id} value={String(option.id)}>
-                          {option.label}
+                          {roleLabel(option)}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  <FormDescription>
+                    Only the roles this account may provision are listed.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

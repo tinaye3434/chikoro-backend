@@ -25,8 +25,8 @@ export type TermInput = {
 }
 
 /**
- * `/api/terms` filters on `schoolId` (through the academic year) and
- * `academicYearId`.
+ * `/api/terms` filters on `academicYearId`. The calendar is national (decision
+ * D13), so there is no `schoolId` to filter on any more.
  */
 export type TermListParams = {
   page: number

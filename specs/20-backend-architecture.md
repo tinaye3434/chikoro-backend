@@ -1,6 +1,6 @@
 # 20 — Backend architecture
 
-Last verified: 2026-12-08
+Last verified: 2026-12-09
 
 Spring Boot 4.1, Java 25, Spring Data JPA, Lombok, springdoc. Root package
 `com.schoolmanagementsystem`.
@@ -26,7 +26,7 @@ HTTP
  ├─ security filter chain (SecurityConfig)
  │   ├─ RevokedSessionFilter      → 401 if SessionRevoker expired this session
  │   ├─ CsrfFilter                → 403 without X-XSRF-TOKEN on POST/PUT/DELETE
- │   ├─ AuthorizationFilter       → 401 anonymous / 403 non-admin write
+ │   ├─ AuthorizationFilter       → 401 anonymous / 403 the wrong office for this resource
  │   └─ *Controller (extends BaseCrudController<E, Request, Output>)
  │       ├─ create/update → *Service.create/update       → rules + persistence
  │       ├─ list         → specification(QueryParameters) → BaseCrudService.list (adds active=true)
@@ -41,20 +41,37 @@ HTTP
   `SessionAuthenticationStrategy` (session-id rotation + `SessionRegistry`) and saves the
   `SecurityContext` with `HttpSessionSecurityContextRepository` — keep those three steps together if
   you touch login.
-- `CurrentUser` is the principal: a `Serializable` record carrying `id`, `username`, `role`, with the
-  authority `ROLE_<RoleEnum>`. It implements `UserDetails`, so it also holds the BCrypt hash *while the
-  password is being checked*; `AuthController#login` stores `principal.withoutPassword()` in the
-  session, so the hash never reaches the session (or the container's session serialisation) and never
-  appears in a response — `SecurityWorkflowTests` asserts both. Being stored in the session, it must
-  never hold lazy JPA state.
+- `CurrentUser` is the principal: a `Serializable` record carrying `id`, `username`, `role` and the
+  flattened scope of the login — `zoneId`/`zoneName`, `schoolId`/`schoolName`, the `studentId`/
+  `lecturerId` of the person row and the `classRepOf` class years it represents — with the authority
+  `ROLE_<RoleEnum>`. It implements `UserDetails`, so it also holds the BCrypt hash *while the password
+  is being checked*; `AuthController#login` stores `principal.withoutPassword()` in the session, so the
+  hash never reaches the session (or the container's session serialisation) and never appears in a
+  response — `SecurityWorkflowTests` asserts both. Being stored in the session, it must never hold lazy
+  JPA state, which is why `AppUserDetailsService` join-fetches role, zone and school and copies ids and
+  labels out (`UserRepository#findByUsernameIgnoreCase`).
 - Roles come from `RoleEnum`; `RoleService` rejects any other name, so an authority can never be
-  spelled wrong in the database.
+  spelled wrong in the database. A role also carries its `office` (`SYSTEM`/`NATIONAL`/`ZONAL`/`SCHOOL`),
+  its `permissions()` list (what `/api/auth/me` hands the SPA), the `provisionableRoles()` derived from
+  `canProvision(...)` — the delegated provisioning rule `UserService` enforces — and `isStudentLike()`,
+  because `CLASS_REP` keeps a student's screens plus the register (D17).
 - `ApiErrorWriter` renders `401`/`403` in the `ApiError` body inside the filter chain, where
-  `@RestControllerAdvice` cannot reach.
-- Bootstrapping (`RolesBootstrap`) seeds the four roles always and the first admin only from
-  `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD`. Never add a default password.
-- A new endpoint needs no extra annotation: put the path in `SecurityConfig`'s matchers only if it
-  must be public or admin-only beyond the default (writes admin, reads any session).
+  `@RestControllerAdvice` cannot reach. `ForbiddenException` covers the one refusal that only the
+  service can decide: an office provisioning a role above itself (`403` via `ApiExceptionHandler`).
+- Bootstrapping (`RolesBootstrap`, `@Order(1)`) seeds the seven roles always, retires a role row the enum
+  no longer knows, and creates the first `SUPER_ADMIN` only from
+  `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD` (it promotes that username if it already
+  exists under another role, and leaves its password alone). The `dev`
+  profile adds `DevSeedRunner` (`@Order(2)`), one login per role. Never add a default password to the
+  default profile.
+- A new endpoint usually needs no security annotation: write the resource into the right column of the
+  writer matrix in `SecurityConfig` (`ROLE_ADMINISTRATION`, `NATIONAL_CATALOGUE`, the `/api/schools/**`
+  block, `SCHOOL_DATA`, `ATTENDANCE_SESSIONS`, `ATTENDANCE_RECORDS` or `RESULTS`). A path that is in none
+  of them is **refused**, not allowed — reads stay open to any session. The two attendance columns name
+  the person beside the office on purpose (D17), so a resource can have more than one writer as long as
+  each is named.
+- `CurrentUsers` is how a service sees who is writing (`CurrentUsers.role()`, `principal()`); the
+  filter chain has already guaranteed that a real request has a session.
 
 ## Base types
 
@@ -87,7 +104,10 @@ HTTP
   entities are resolved with `DomainSupport.require(repository, id, "Label")` so a missing/soft-deleted
   parent produces `404 "Label not found: <id>"`.
 - Cross-entity consistency uses `DomainSupport.sameSchool(...)` / `ordered(...)`, both throwing
-  `BusinessValidationException` (`400`).
+  `BusinessValidationException` (`400`). `sameSchool` is only meaningful for a row that carries a
+  `schoolId`: the national reference data — zones, academic years and terms, programmes, courses, fee
+  types and fee structures (decision D13) — has none, so a service that links to it keeps just the
+  `require(...)` lookup and, where it matters, the date ordering.
 - Duplicates are detected with `existsBy…`/`findBy…` and thrown as `ConflictException` (`409`);
   let `DataIntegrityViolationException` be the fallback, never the primary check.
 - Anything that reads-then-writes across rows takes a pessimistic lock: annotate the repository
@@ -98,6 +118,19 @@ HTTP
   the service.
 - `EntityMapper.map` must cover every entity: an unmapped entity throws
   `IllegalArgumentException("Unsupported entity: …")`, which surfaces as a `400`.
+- Two controllers do not extend `BaseCrudController`, both on purpose: `AuthController` (a session is
+  not a resource, `10-api-contract.md` §7) and `ImportController` (`GET`/`POST /api/imports`, §8). Both
+  are plain `@RestController`s with no security annotations — `SecurityConfig` still gates them.
+- Bulk import is a service, not a controller concern: `ImportService` holds one `ImportTarget` per
+  importable resource (column list → `*Request` → the CRUD service, in the resource's own transaction)
+  so a new importable resource adds a target and no endpoint. It reuses the CRUD services, which is why
+  an imported row passes exactly the validation a typed one does.
+- `InvoiceBillingService` (D19, `10-api-contract.md` §9) is the same shape for one resource: it resolves a
+  roster from the enrollments of a term's academic year, resolves the price list **once** before the first
+  row, then runs every student through `InvoiceService.create` in its own `REQUIRES_NEW`
+  `TransactionTemplate` (the `ImportService` idiom) after `StudentRepository.findByIdForUpdate()`, and
+  answers a report instead of a record. `InvoiceController#bulk` is one extra `@PostMapping("/bulk")` on
+  the existing CRUD controller, so no security rule was needed.
 - Use the `record` types for DTOs; JSend-style wrappers, manual JSON building or extra mapping
   layers are not used anywhere in this codebase.
 

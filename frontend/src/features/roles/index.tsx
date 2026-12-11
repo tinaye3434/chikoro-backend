@@ -181,6 +181,7 @@ export function RolesPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='roles:write'
           title='Users & roles'
           description='The canonical roles accounts can be assigned to.'
         >

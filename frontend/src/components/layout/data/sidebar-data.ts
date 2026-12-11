@@ -6,10 +6,11 @@ import {
   GraduationCap,
   LifeBuoy,
   Settings,
+  Upload,
   Users,
   Wallet,
 } from 'lucide-react'
-import { type RoleName } from '@/api/auth'
+import { OFFICE_ROLES, type RoleName } from '@/api/auth'
 import { type BaseNavItem, type NavGroup, type NavItem } from '../types'
 
 /** The four top-level groups. Each one owns exactly one URL prefix. */
@@ -74,9 +75,38 @@ export const moduleGroupById: Record<ModuleGroupId, ModuleGroup> = {
 }
 
 /**
- * The single navigation truth. `AppSidebar`, `CommandMenu` and the group
- * dashboards all read from here, so a module is registered in one place and
- * every one of its URLs is prefixed with the group id.
+ * Who sees a nav entry. Reads are open to every session (`specs/10-api-contract.md` §7), so these
+ * arrays gate *navigation*, never access: the sidebar shows the four administrators every screen,
+ * the lecturer the coursework it teaches, the class representative the register it fills, and the
+ * student only the records that are its own. The server still refuses every write the role lacks
+ * (`RoleEnum.permissions()`), so an over-broad entry costs a `403`, not a hole.
+ */
+const ADMINISTRATORS = OFFICE_ROLES
+
+/** Who plans a course: the offices and the lecturer who teaches it. */
+const ADMINISTRATORS_AND_LECTURERS: readonly RoleName[] = [
+  ...OFFICE_ROLES,
+  'LECTURER',
+]
+
+/** Who keeps a register: the office opens the session, the lecturer or the representative fills it. */
+const REGISTER_KEEPERS: readonly RoleName[] = [
+  ...OFFICE_ROLES,
+  'LECTURER',
+  'CLASS_REP',
+]
+
+/** Whose own record it is: the student-like roles, plus the office that bills them. */
+const ADMINISTRATORS_AND_STUDENTS: readonly RoleName[] = [
+  ...OFFICE_ROLES,
+  'CLASS_REP',
+  'STUDENT',
+]
+
+/**
+ * The single navigation truth. `AppSidebar`, `CommandMenu`, the home dashboard
+ * and the group dashboards all read from here, so a module is registered in one
+ * place and every one of its URLs is prefixed with the group id.
  */
 export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
   academics: [
@@ -87,26 +117,31 @@ export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
           title: 'Schools',
           url: '/academics/schools',
           icon: GraduationCap,
+          roles: ADMINISTRATORS,
         },
         {
           title: 'Programmes',
           url: '/academics/programmes',
           icon: BookOpen,
+          roles: ADMINISTRATORS,
         },
         {
           title: 'Courses',
           url: '/academics/courses',
           icon: BookOpen,
+          roles: ADMINISTRATORS_AND_LECTURERS,
         },
         {
           title: 'Academic years & terms',
           url: '/academics/academic-years',
           icon: CalendarDays,
+          roles: ADMINISTRATORS,
         },
         {
           title: 'Classes',
           url: '/academics/classes',
           icon: Users,
+          roles: ADMINISTRATORS_AND_LECTURERS,
         },
       ],
     },
@@ -119,11 +154,13 @@ export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
           title: 'Students',
           url: '/people/students',
           icon: GraduationCap,
+          roles: REGISTER_KEEPERS,
         },
         {
           title: 'Lecturers',
           url: '/people/lecturers',
           icon: Users,
+          roles: ADMINISTRATORS,
         },
       ],
     },
@@ -134,13 +171,17 @@ export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
           title: 'Enrollments',
           url: '/people/enrollments',
           icon: ClipboardCheck,
+          roles: ADMINISTRATORS_AND_LECTURERS,
         },
         {
           title: 'Attendance',
           url: '/people/attendance',
           icon: CalendarDays,
+          roles: REGISTER_KEEPERS,
         },
         {
+          // Every role reads a mark: the office, the lecturer, the representative
+          // and the student whose mark it is — so no `roles` array.
           title: 'Results',
           url: '/people/results',
           icon: BookOpen,
@@ -156,16 +197,19 @@ export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
           title: 'Fee types & structures',
           url: '/finance/fees',
           icon: Wallet,
+          roles: ADMINISTRATORS,
         },
         {
           title: 'Invoices',
           url: '/finance/invoices',
           icon: Wallet,
+          roles: ADMINISTRATORS_AND_STUDENTS,
         },
         {
           title: 'Payments',
           url: '/finance/payments',
           icon: Wallet,
+          roles: ADMINISTRATORS_AND_STUDENTS,
         },
       ],
     },
@@ -178,7 +222,13 @@ export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
           title: 'Users & roles',
           url: '/system/users-and-roles',
           icon: Users,
-          roles: ['ADMIN'],
+          roles: ADMINISTRATORS,
+        },
+        {
+          title: 'Bulk import',
+          url: '/system/imports',
+          icon: Upload,
+          roles: ADMINISTRATORS,
         },
         {
           title: 'Help center',
@@ -250,6 +300,15 @@ export function visibleNavGroups(
       items: visibleItems(navGroup.items, role),
     }))
     .filter((navGroup) => navGroup.items.length > 0)
+}
+
+/**
+ * The whole registry as one role sees it, in launcher order: every group's sections flattened for
+ * the one vertical shell. `AppSidebar` and `CommandMenu` both read this, so the seven roles share a
+ * single navigation and differ only by the entries their `roles` arrays keep.
+ */
+export function visibleNavSections(role: RoleName | undefined): NavGroup[] {
+  return moduleGroups.flatMap((group) => visibleNavGroups(group.id, role))
 }
 
 function visibleItems(items: NavItem[], role: RoleName | undefined): NavItem[] {

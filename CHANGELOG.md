@@ -14,9 +14,73 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ### Added
 
-- Backend: 21 CRUD resources under `/api/**` on Spring Boot 4.1 / Java 25; every response in the
-  `ResourceResponse` envelope, soft delete on `DELETE`, per-resource filter and sort allow-lists,
-  Flyway-owned MariaDB schema (22 tables in `V1__initial_schema.sql`). (`3308b5d`)
+- Backend: seven roles in four offices (D16) - `RoleEnum` becomes `SUPER_ADMIN`, `NATIONAL_ADMIN`,
+  `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT`, with `Office.SYSTEM` for the
+  break-glass account and `provisionableRoles()`; `SecurityConfig` re-cuts the writer matrix (roles super
+  only, the national catalogue super + national, schools super + zonal, the people and the money super +
+  school, sessions super + school + lecturer, records those three + `CLASS_REP`, marks super + lecturer,
+  so the school office loses its mark override); `V4__super_admin_and_class_rep.sql` inserts the two new
+  role rows, retires `GUARDIAN` with the accounts that held it and adds
+  `student_enrollments.class_representative`; `RolesBootstrap` retires a role row the enum dropped and
+  promotes the configured bootstrap account to `SUPER_ADMIN`. (`TBD`)
+- Backend: the class representative (D17) - a student that fills the attendance register of the class
+  year its enrolment marks, at most one active representative per class year (`409` from
+  `StudentEnrollmentService`), with `CurrentUser` carrying `studentId`/`lecturerId`/`classRepOf`
+  (`serialVersionUID` 3) and `AuthUserResponse` adding those plus `provisionableRoles`, so one session
+  probe tells the SPA whose register and which roles it may write. (`TBD`)
+- Backend: the invoice billing run (D19) - `POST /api/invoices/bulk` (`InvoiceController#bulk`,
+  `InvoiceBillingService`) creates one term invoice per enrolled student of a `selector` (school, optional
+  class years) narrowed by `studentIds`, prices a line from the national price list when it leaves
+  `amount` blank, bills every student through `InvoiceService.create` in its own transaction behind a row
+  lock, rolls every row back on `dryRun`, and answers a `BulkInvoiceReport` of
+  `VALID`/`CREATED`/`SKIPPED`/`FAILED` rows (`onExisting: SKIP` by default, max 500 students). No
+  migration and no `SecurityConfig` change: the route inherits the school office's column on
+  `/api/invoices/**`. (`TBD`)
+- Frontend: `/finance/invoices/billing` - a third tab on the invoices entry (`features/invoice-billing/`)
+  that posts the run and renders its report: selection in the URL (`parseBillingSearch`), fee lines and
+  `onExisting` on the page, "Check" then "Bill N students" over one mutation like `/system/imports`,
+  `useCan('school-data:write')`, `['invoices']` invalidated after a commit, and the price list shown under
+  each line. 310 tests in 44 files (`search.test.ts` added). (`TBD`)
+- Docs: `specs/00`, `10` §9, `11`, `30` *Billing run*, `40`, `ROADMAP` phase 19 + D19, `README.md`
+  §2/§8.10/§12 and `AGENTS.md` follow the billing run. (`TBD`)
+- Frontend: `api/auth.ts` declares the seven roles, `OfficeName` gains `SYSTEM`, the `Permission` union
+  gains `attendance-sessions:write`/`attendance-records:write`/`results:write`, `AuthUser` carries
+  `studentId`, `lecturerId`, `classRepOf` and `provisionableRoles`, and the sidebar registry shows
+  `/system/users-and-roles` and `/system/imports` to the super administrator. (`TBD`)
+- Frontend: one dashboard shell for every role (ROADMAP D18) - `routes/_authenticated/route.tsx` mounts
+  `components/layout/dashboard-layout.tsx` around every screen, `/` becomes the home dashboard
+  (`features/dashboard/home.tsx`, one card per group the role can reach), and `GroupLayout`,
+  `LauncherLayout`, `TopNav`, `GroupSwitcher`, the four per-group `route.tsx` files and the
+  launcher-only `ConfigDrawer withSidebar` mode are gone; `sidebar-data.ts` gains
+  `visibleNavSections(role)` plus a `roles` array on every entry (the four administrators see
+  everything, the lecturer the coursework it teaches, the class representative the register, the student
+  its own records), `CommandMenu` lists the same sections and opens with Home, `PageHeading` requires
+  the `permission` of its own "Add …" (the marks ask for `results:write`, the register for
+  `attendance-records:write`, the sessions for `attendance-sessions:write`, so the school office lost
+  its marks button and the lecturer gained one), and `UserFormDialog` offers only
+  `AuthUserResponse.provisionableRoles`, labelled through `ROLE_LABELS`. (`TBD`)
+- Backend: the office model and the zone level (D12) - `RoleEnum` becomes the six roles
+  (`NATIONAL_ADMIN`, `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `STUDENT`, `GUARDIAN`) carrying
+  `office()`, `permissions()` and `canProvision()`; a new `/api/zones` resource (entity, repository,
+  DTO, service, controller, mapper) written by the national office only; `V2__zones_and_user_scope.sql`
+  adds the `zones` table, nullable `schools.zone_id`, `users.zone_id`/`users.school_id` and renames the
+  old `ADMIN` role to `NATIONAL_ADMIN`; `/api/auth/me` now returns `office`, `zone`, `school` and
+  `permissions`, and `CurrentUser` carries the flattened scope in the session. (`TBD`)
+- Backend: `security/DevSeedRunner` (`dev` profile, `@Order(2)`, D15) seeds one working login per role -
+  `zonaladmin`, `schooladmin`, `lecturer1`, `student1`, `guardian1` - plus the `Demo Zone` / `Demo Campus`
+  they hang off, from `app.seed.*` properties in the form `username:password`; blank seeds nothing and a
+  second boot adds nothing, so every column of the writer matrix is testable in the SPA. (`TBD`)
+- Backend: delegated provisioning (D14) - every office may call `/api/users`, and
+  `RoleEnum.canProvision()` caps what it may create (national any role, zonal the school-level roles,
+  school lecturer/student/guardian), with `ForbiddenException` (`403`) for anything above. (`TBD`)
+- Frontend: the shell now gates on the server's permission list - `api/auth.ts` declares the six roles,
+  `OFFICE_LABELS`, `OFFICE_ROLES` and the `Permission` union, `useCan('<area>:write')` +
+  `<Can permission='…'>` (`components/crud/can.tsx`, replacing `AdminOnly`) wrap every row
+  Edit/Delete/Reset button with its resource's writer permission, the account menu shows the role, its
+  office and its zone/school, and the `/system/imports` screen uses `useCan('imports:write')`. (`TBD`)
+- Backend: the resource API - 22 CRUD resources on the `ResourceResponse` envelope, soft delete on
+  `DELETE`, per-resource filter and sort allow-lists, Flyway-owned MariaDB schema (22 tables in
+  `V1__initial_schema.sql`). (`3308b5d`)
 - Backend: OpenAPI at `/swagger-ui.html`, and an H2-backed integration suite of 8 tests covering
   the full HTTP cycle. (`3308b5d`)
 - Frontend: React 19 + TypeScript SPA from the shadcn-admin template (TanStack Router/Query,
@@ -287,6 +351,23 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   stops offering what would answer `403`. (`880b29d`)
 - Docs: `specs/30` §Role-aware UI plus the registry/session-probe rows, the `specs/00` actor model,
   the `README.md` §12 auth row, the `AGENTS.md` status and `ROADMAP.md` T1. (`880b29d`)
+- Backend: bulk import - `GET /api/imports` returns an `ImportCatalog` (schools, programmes, courses,
+  students, lecturers: columns, type, required, allowed values, blank-cell default) and
+  `POST /api/imports/{resource}` takes rows of text cells plus `dryRun` and answers an `ImportReport`
+  with one `VALID`/`CREATED`/`FAILED` verdict per row. Each row runs in its own transaction through the
+  real CRUD service, so a dry run rolls every row back and a commit keeps the passing ones; references
+  are names (`schoolName`, ambiguity refused) and a student/lecturer row creates its own account with
+  the role fixed per resource. `ImportWorkflowTests` pins all of it (11 tests). (`…`)
+- Frontend: `/system/imports` - a CSV is parsed in the browser (`features/imports/csv.ts`, dependency-
+  free RFC 4180 with BOM/CRLF, case- and order-insensitive headers, ignored columns reported), checked
+  with a dry run, committed with the same rows, and its per-row report downloaded; blank cells are
+  omitted so backend defaults apply, `MAX_IMPORT_ROWS` (500) mirrors the server, and a commit
+  invalidates `[report.resource]`. The nav entry is registered once in `sidebar-data.ts` and hidden from
+  non-`ADMIN` roles, which also lose the controls. `csv.test.ts` covers the codec. (`…`)
+- Docs: `specs/10` §8 (catalog, columns per resource, request, report), the §1 exception list,
+  `specs/20` (the two non-CRUD controllers, `ImportService`), `specs/30` §Bulk import + folder map,
+  `specs/31` §A/§F, `specs/40` (both suites), `specs/00` matrix and out-of-scope note, `README.md`
+  §2/§8.9/§11/§12, `AGENTS.md` status and `ROADMAP.md` phase 14 + D10/D11. (`…`)
 
 ### Security
 
@@ -308,6 +389,35 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   `403`. (`582df98`)
 
 ### Changed
+
+- Backend + frontend: the billing run bills the caller's own campus (D19, first slice of T1c) -
+  `BulkInvoiceRequest.Selector.schoolId` is optional, `InvoiceBillingService.campus(Selector)` takes the
+  school from `CurrentUsers` and answers `403 "A school office bills its own school"` for another campus
+  (`400 "A billing run needs a school"` when an unscoped office names none), `bill(...)` reports
+  `"Student belongs to another school"` as a `FAILED` row so `studentIds` cannot cross campuses;
+  `/finance/invoices/billing` reads the campus from `GET /api/auth/me`, drops the school picker for a
+  school office, and lists only the class years of the chosen term's academic year (`lookups.ts` gains
+  `detail`, `TermOption.academicYearId`, `listClassYearOptionsForSchool(schoolId, academicYearId)`). 64
+  backend tests. (`TBD`)
+
+- Backend + frontend: the calendar and the price list become national (D13) - `V3__national_calendar_and_price_list.sql`
+  merges the per-school rows (academic years by name, oldest wins; fee structures by `(fee_type, currency)`,
+  newest wins; colliding terms/class-years dropped with their children and invoices moved to the surviving
+  term), drops `school_id` from `academic_years` and `fee_structure`, adds `uk_academic_year_name` and
+  `uk_fee_structure_type_currency`; `AcademicYear`/`FeeStructure` and their requests lose `schoolId`, the
+  two services key uniqueness on the national pair and answer `409`, the two controllers lose the
+  `schoolId` filter, `TermController` loses its `(via academic year)` filter, and the cross-school guards
+  in `ClassAcademicYearService`, `SchoolClassService` and `InvoiceService` go with the column;
+  `/academics/academic-years` and `/finance/fees/structures` drop the school column, facet and form field.
+  `BackendWorkflowTests` gains `keepsTheCalendarAndPriceListNational` and `MigrationMergeTests` seeds a
+  pre-V3 database to prove the merge (45 tests). (`TBD`)
+
+- Security: the single `ADMIN` gate becomes a writer matrix (D12) - `SecurityConfig` gives every
+  resource exactly one writer office (national: zones, roles, academic years, terms, programmes,
+  courses, fee types, fee structures; zonal: schools; school: everything that carries a `schoolId`),
+  keeps every read open to a signed-in role, delegates `/api/users` to all three offices and **refuses**
+  any write it does not list, instead of the old "signed-in may write" fallback. `GET /api/imports`
+  stays readable by every role; `POST /api/imports/{resource}` is office-only. (`TBD`)
 
 - Frontend: `src/api/client.ts` sets `withCredentials: true`, so the browser attaches the HttpOnly
   `SCHOOLSESSION` cookie and axios echoes `XSRF-TOKEN` as `X-XSRF-TOKEN` on unsafe methods. The API
@@ -368,6 +478,11 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ### Removed
 
+- API + UI: the `schoolId` filter on `/api/academic-years`, `/api/terms` and `/api/fee-structures`, the
+  `schoolId` payload field on academic years and fee structures, and the `school` column/facet/form field
+  on the two screens - the calendar and the price list are national (D13), so there is no school to filter
+  or pick. `DomainSupport.sameSchool` keeps its two remaining callers (class-course and enrolment). (`TBD`)
+
 - Frontend: template leftovers the new table stack made visibly dead - `data-table/bulk-actions.tsx`
   (no bulk endpoints exist) and the duplicated option loaders in `api/students.ts`. (`71f61db`)
 - Frontend: inherited `frontend/CHANGELOG.md` - the template's own release notes, not this
@@ -387,6 +502,12 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ### Fixed
 
+- Frontend: `/academics/schools` hid the school's zone - a school belongs to a zone (D12) and the API has
+  always carried it, but `api/schools.ts` dropped the field. `SchoolFields` now has `zone`
+  (`Reference | null`) and `SchoolInput` a bare `zoneId`, the dialog gained a zone `Select` fed by
+  `listZoneOptions()` (`queryKeys.zoneOptions`, under the `zones` prefix, so a zone write refreshes it)
+  that starts on the caller's own zone for a zonal administrator, and the table and details dialog show
+  the zone. (`TBD`)
 - Backend: `GET /api/auth/csrf` sent **two** `Set-Cookie: XSRF-TOKEN` headers - the filter chain
   persists the token when `SpaCsrfTokenRequestHandler` resolves it eagerly, and the endpoint then saved
   a freshly generated one on top. The browser keeps one value while the SPA echoes the other, so the

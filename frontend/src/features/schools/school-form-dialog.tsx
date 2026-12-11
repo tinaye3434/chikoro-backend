@@ -1,7 +1,10 @@
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
 import { normalizeApiError } from '@/api/client'
+import { listZoneOptions } from '@/api/lookups'
+import { queryKeys } from '@/api/query-keys'
 import { SCHOOL_STATUSES, type School, type SchoolInput } from '@/api/schools'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,6 +18,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -29,6 +33,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useCurrentUser } from '@/features/auth/queries'
 import {
   SCHOOL_STATUS_LABELS,
   schoolSchema,
@@ -48,7 +53,11 @@ const emptyValues: SchoolFormValues = {
   phoneNumber: '',
   address: '',
   status: 'ACTIVE',
+  zoneId: null,
 }
+
+/** Radix `Select` has no empty-string item, so "no zone" travels as this sentinel. */
+const NO_ZONE = 'none'
 
 export function SchoolFormDialog({
   open,
@@ -61,20 +70,32 @@ export function SchoolFormDialog({
     defaultValues: emptyValues,
   })
 
+  const zoneOptionsQuery = useQuery({
+    queryKey: queryKeys.zoneOptions,
+    queryFn: listZoneOptions,
+  })
+  const zoneOptions = zoneOptionsQuery.data ?? []
+
+  // A zonal administrator's own zone wins on the server (`SchoolService.resolveZone`), so a
+  // new school starts there instead of asking a question the caller cannot answer.
+  const { data: currentUser } = useCurrentUser()
+  const ownZoneId = currentUser?.zone?.id ?? null
+
   useEffect(() => {
     if (!open) return
-    form.reset(
-      school
-        ? {
-            name: school.fields.name,
-            email: school.fields.email ?? '',
-            phoneNumber: school.fields.phoneNumber ?? '',
-            address: school.fields.address ?? '',
-            status: school.fields.status,
-          }
-        : emptyValues
-    )
-  }, [form, open, school])
+    if (school) {
+      form.reset({
+        name: school.fields.name,
+        email: school.fields.email ?? '',
+        phoneNumber: school.fields.phoneNumber ?? '',
+        address: school.fields.address ?? '',
+        status: school.fields.status,
+        zoneId: school.fields.zone?.id ?? null,
+      })
+      return
+    }
+    form.reset({ ...emptyValues, zoneId: ownZoneId })
+  }, [form, open, ownZoneId, school])
 
   async function submit(values: SchoolFormValues) {
     try {
@@ -143,6 +164,41 @@ export function SchoolFormDialog({
                   <FormControl>
                     <Input {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name='zoneId'
+              render={({ field }) => (
+                <FormItem className='sm:col-span-2'>
+                  <FormLabel>Zone</FormLabel>
+                  <Select
+                    value={field.value ? String(field.value) : NO_ZONE}
+                    onValueChange={(value) =>
+                      field.onChange(value === NO_ZONE ? null : Number(value))
+                    }
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder='Select a zone' />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value={NO_ZONE}>No zone</SelectItem>
+                      {zoneOptions.map((option) => (
+                        <SelectItem key={option.id} value={String(option.id)}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    The zonal office that supervises this school. A zonal
+                    administrator always creates schools in its own zone, and an
+                    existing school keeps its zone when none is picked.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

@@ -40,4 +40,14 @@ public class StudentEnrollment extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private EnrollmentStatus status;
+
+    /**
+     * Decision D17: this student fills the attendance register of this class year. The {@code CLASS_REP}
+     * role says <em>what</em> such an account may do, this flag says <em>whose</em> register it is - one
+     * account can represent at most the class years it is enrolled in, and a class year has at most one
+     * active representative (enforced by {@code StudentEnrollmentService} rather than a unique index,
+     * which neither MariaDB nor H2 can express as "one TRUE per class year").
+     */
+    @Column(nullable = false)
+    private boolean classRepresentative;
 }

@@ -1,33 +1,33 @@
 import { apiClient } from './client'
-import type { Reference, ResourceResponse, SpringPage } from './types'
+import type { ResourceResponse, SpringPage } from './types'
 
-/** Internal shape; `AcademicYear` is the public type consumers import. */
+/**
+ * Internal shape; `AcademicYear` is the public type consumers import. The calendar is national
+ * (decision D13), so there is no `school` reference any more.
+ */
 type AcademicYearFields = {
   name: string
   startDate: string
   endDate: string
-  school: Reference
 }
 
 export type AcademicYear = ResourceResponse<AcademicYearFields>
 
 /**
- * `startDate`/`endDate` are ISO calendar dates (`yyyy-MM-dd`). The backend also
- * rejects an end date before the start date (400).
+ * `startDate`/`endDate` are ISO calendar dates (`yyyy-MM-dd`). The backend also rejects an end date
+ * before the start date (400), and a name that already exists is a `409` for the whole country.
  */
 export type AcademicYearInput = {
   name: string
   startDate: string
   endDate: string
-  schoolId: number
 }
 
-/** `/api/academic-years` filters on `schoolId`. */
+/** `/api/academic-years` has no filters: the calendar is national. */
 export type AcademicYearListParams = {
   page: number
   size: number
   sort: string
-  schoolId?: number
 }
 
 export async function listAcademicYears(params: AcademicYearListParams) {

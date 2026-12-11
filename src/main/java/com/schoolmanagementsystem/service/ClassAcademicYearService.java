@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import static com.schoolmanagementsystem.service.DomainSupport.require;
-import static com.schoolmanagementsystem.service.DomainSupport.sameSchool;
 
 @Service
 public class ClassAcademicYearService
@@ -62,8 +61,6 @@ public class ClassAcademicYearService
                 require(classRepository, request.schoolClassId(), "School class");
         AcademicYear academicYear =
                 require(academicYearRepository, request.academicYearId(), "Academic year");
-        sameSchool(
-                schoolClass.getSchool().getId(), academicYear.getSchool().getId(), "Academic year");
         if (request.studyYear() > schoolClass.getProgramme().getDurationYears()) {
             throw new BusinessValidationException("Study year exceeds programme duration");
         }

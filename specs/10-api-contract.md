@@ -1,6 +1,6 @@
 # 10 — API contract
 
-Last verified: 2026-12-08
+Last verified: 2026-12-10
 
 Applies to every endpoint under `/api`. Backend source of truth:
 `src/main/java/com/schoolmanagementsystem/controller/BaseCrudController.java` and
@@ -57,6 +57,12 @@ resource still returns the envelope.
 `/api/auth/**` returns `AuthUserResponse` = `{ id, username, role }` instead of the envelope — a
 session is not a resource. Details in §7.
 
+`/api/imports/**` answers `ImportCatalog` and `ImportReport` instead of the envelope — a column guide
+and a per-row verdict describe an operation, not a row of data. Details in §8.
+
+`POST /api/invoices/bulk` answers `BulkInvoiceReport` instead of the envelope — a billing run names a
+roster and reports what became of every student in it. Details in §9.
+
 ## 2. Verbs and status codes
 
 | Action | Request | Success |
@@ -98,11 +104,12 @@ base signature). Never rely on a filter the matrix does not list.
 
 | Resource | Declared filters | Sortable fields (plus `id`, `createdAt`, `updatedAt`) |
 | --- | --- | --- |
+| `zones` | — | `name`, `status` |
 | `schools` | — | `name`, `status` |
 | `roles` | — | `name` |
 | `users` | — | `username` |
-| `academic-years` | `schoolId` | `name`, `startDate`, `endDate` |
-| `terms` | `schoolId` (via academic year), `academicYearId`, `termId` (row id) | `name`, `termNumber`, `startDate`, `endDate` |
+| `academic-years` | — | `name`, `startDate`, `endDate` |
+| `terms` | `academicYearId`, `termId` (row id) | `name`, `termNumber`, `startDate`, `endDate` |
 | `programmes` | — | `code`, `name`, `durationYears` |
 | `courses` | — | `code`, `name` |
 | `school-classes` | `schoolId` | `name` |
@@ -116,7 +123,7 @@ base signature). Never rely on a filter the matrix does not list.
 | `coursework-results` | `schoolId`, `studentId`, `termId`, `classCourseId`, `status` (`ResultStatus`) | `mark`, `maxMark`, `status` |
 | `annual-exam-results` | `schoolId`, `studentId`, `classCourseId`, `status` (`ResultStatus`) | `mark`, `maxMark`, `status` |
 | `fee-types` | — | `code`, `name` |
-| `fee-structures` | `schoolId` | `amount`, `currency` |
+| `fee-structures` | — | `amount`, `currency` |
 | `invoices` | `schoolId`, `studentId`, `termId`, `status` (`InvoiceStatus`) | `invoiceNumber`, `totalAmount`, `amountPaid`, `balance`, `status` |
 | `payments` | `schoolId`, `invoiceId`, `status` (`PaymentStatus`) | `receiptNumber`, `amount`, `status` |
 
@@ -148,7 +155,7 @@ Every failure uses this body (`ApiExceptionHandler.ApiError`):
 | `409` | `DataIntegrityViolationException` (DB constraint won a race) | `"The operation conflicts with existing data"` |
 | `500` | Anything else — the catch-all `@ExceptionHandler(Exception.class)` | `"Unexpected server error"`, stack trace logged server-side |
 | `401` | No session, or a session revoked by a soft delete / password reset / role change | `"Authentication required"` |
-| `403` | Signed in, but the action is admin-only | `"You do not have permission to perform this action"` |
+| `403` | Signed in, but this office may not write this resource | `"You do not have permission to perform this action"` |
 | `403` | Unsafe method without a valid `X-XSRF-TOKEN` header (see §7) | `"You do not have permission to perform this action"` |
 
 `401`/`403` are written by `security/ApiErrorWriter` — filter-chain failures never reach
@@ -186,7 +193,19 @@ is `security/SecurityConfig.java`; the endpoints are `/api/auth/**` in `controll
 They are the **second** exception to the envelope — a session is not a resource:
 
 ```json
-{ "id": 4, "username": "registrar", "role": "ADMIN" }
+{
+  "id": 4,
+  "username": "registrar",
+  "role": "SCHOOL_ADMIN",
+  "office": "SCHOOL",
+  "zone": null,
+  "school": { "id": 1, "label": "Demo Campus" },
+  "studentId": null,
+  "lecturerId": null,
+  "classRepOf": [],
+  "permissions": ["school-data:write", "attendance-sessions:write", "attendance-records:write", "users:write", "imports:write"],
+  "provisionableRoles": ["LECTURER", "CLASS_REP", "STUDENT"]
+}
 ```
 
 | Endpoint | Request | Success | Failure |
@@ -196,8 +215,23 @@ They are the **second** exception to the envelope — a session is not a resourc
 | `POST /api/auth/logout` | — | `204`, the session is invalidated | `401` when there is no session |
 | `GET /api/auth/csrf` | — | `204`, forces the `XSRF-TOKEN` cookie (see below) | — |
 
-`role` is one of `ADMIN`, `LECTURER`, `STUDENT`, `GUARDIAN` (`enums/RoleEnum.java`, the only
-accepted `roles` names). The password is never returned anywhere; it is write-only on
+`role` is one of the seven canonical names (`enums/RoleEnum.java`, the only accepted `roles` names):
+`SUPER_ADMIN`, `NATIONAL_ADMIN`, `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT`.
+`GUARDIAN` was retired in D16 — `V4__super_admin_and_class_rep.sql` soft-deletes its role row and
+deactivates the accounts that held it. `office` collapses the seven to four levels — `SYSTEM`,
+`NATIONAL`, `ZONAL`, `SCHOOL` — and `zone`/`school` say which slice of it this session belongs to
+(decision D12): a zonal administrator carries its zone, everyone below the national office carries a
+school, and a system or national administrator carries neither (`null`). `studentId`/`lecturerId` name
+the `students`/`lecturers` row behind the account (`null` unless the role has one) and `classRepOf`
+lists the class years a class representative fills the register for as `[{id,label}]` — empty for every
+other role (D17).
+
+`permissions` lists the write areas this session may act in — `zones:write`, `roles:write`,
+`users:write`, `catalogue:write`, `schools:write`, `school-data:write`, `attendance-sessions:write`,
+`attendance-records:write`, `results:write`, `imports:write`; a student gets an empty list.
+`provisionableRoles` lists the role names this account may hand out through `POST /api/users`
+(`RoleEnum.canProvision`, D14/D16). The SPA uses both only to hide buttons and to fill a role picker;
+every rule below is enforced on the server. The password is never returned anywhere; it is write-only on
 `UserRequest` **and** on `PasswordResetRequest`, and login stores the principal in the session
 *without* its BCrypt hash (`CurrentUser#withoutPassword`).
 
@@ -207,12 +241,27 @@ accepted `roles` names). The password is never returned anywhere; it is write-on
 | --- | --- |
 | public | `POST /api/auth/login`, `GET /api/auth/csrf`, `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html`, `/error` |
 | any signed-in role | `GET /api/auth/me`, `POST /api/auth/logout` — the session, not a resource, so the write rule below does not apply |
-| admin only, every verb | `/api/users/**` (including `POST /api/users/{id}/password`), `/api/roles/**` |
-| admin only | `POST`/`PUT`/`DELETE` on any other `/api/**` path |
-| any signed-in role | `GET` on any other `/api/**` path |
+| office only (any write) | `/api/users/**` — delegated: the super administrator may hand out every role except another super, national the zonal and school-level ones, zonal the school-level ones, school the lecturer/class-rep/student ones (`UserService`, D14/D16) |
+| office only (any write) | `POST /api/imports/{resource}` — the rows are then checked per resource |
+| `SUPER_ADMIN` only | `POST`/`PUT`/`DELETE` on `/api/roles/**` — the security perimeter itself (D16) |
+| `SUPER_ADMIN` or `NATIONAL_ADMIN` | `POST`/`PUT`/`DELETE` on the national catalogue: `/api/zones/**`, `/api/academic-years/**`, `/api/terms/**`, `/api/programmes/**`, `/api/courses/**`, `/api/fee-types/**`, `/api/fee-structures/**` |
+| `SUPER_ADMIN` or `ZONAL_ADMIN` | `POST`/`PUT`/`DELETE` on `/api/schools/**` |
+| `SUPER_ADMIN` or `SCHOOL_ADMIN` | `POST`/`PUT`/`DELETE` on `/api/school-classes/**`, `/api/class-academic-years/**`, `/api/class-courses/**`, `/api/students/**`, `/api/lecturers/**`, `/api/student-enrollments/**`, `/api/invoices/**`, `/api/payments/**` — the people, the classes and the money |
+| `SUPER_ADMIN`, `SCHOOL_ADMIN` or `LECTURER` | `POST`/`PUT`/`DELETE` on `/api/attendance-sessions/**` — a register is opened by the office or by the lecturer teaching the course |
+| `SUPER_ADMIN`, `SCHOOL_ADMIN`, `LECTURER` or `CLASS_REP` | `POST`/`PUT`/`DELETE` on `/api/attendance-records/**` — those three, or the class representative of that class year (D17) |
+| `SUPER_ADMIN` or `LECTURER` | `POST`/`PUT`/`DELETE` on `/api/coursework-results/**`, `/api/annual-exam-results/**` — marks are the lecturer's own (D16) |
+| nobody (`403`) | any other write under `/api/**` — a new resource must be given a writer office in `SecurityConfig`; there is no "signed in may write" fallback |
+| any signed-in role | `GET` on every other `/api/**` path, `/api/imports` and `/api/imports/{resource}` included |
 
-Row-level scoping (a lecturer sees only their own classes, a guardian only their invoices) is **not**
-implemented — that is the open half of track T1 in `ROADMAP.md`. Do not rely on it.
+Each resource has exactly one writer column: a school office cannot edit the national calendar, the
+national office cannot edit a school's students, and the school office can no longer override a mark
+(D16). The attendance columns are the exception that proves the rule — they name the lecturer and the
+class representative beside the office, because whoever holds a register is not whoever administers the
+school (D17). Reads stay open so the lower levels can work against the upper level's reference data.
+
+Row-level scoping — *which rows* of a resource a caller may touch (this school, this zone) — is **not**
+implemented yet: that is the open half of track T1c in `ROADMAP.md`. Today an office of a level sees and
+writes the whole level; do not rely on anything finer.
 
 ### CSRF
 
@@ -236,15 +285,220 @@ for the timeout.
 
 ### First start
 
-The four canonical roles are always seeded (`security/RolesBootstrap`). An administrator is created
-only while **no active admin exists**, from two properties the environment fills:
-`APP_BOOTSTRAP_ADMIN_USERNAME` / `APP_BOOTSTRAP_ADMIN_PASSWORD`. Without them the default profile
-starts with roles but no accounts — nothing is created and nothing is overwritten.
+The seven canonical roles are always seeded (`security/RolesBootstrap`, `@Order(1)`), and a role row the
+enum no longer knows is soft-deleted on the same pass — that is how a database created before D16 loses
+`GUARDIAN` without anyone running SQL. A **super administrator** is created from two properties the
+environment fills: `APP_BOOTSTRAP_ADMIN_USERNAME` / `APP_BOOTSTRAP_ADMIN_PASSWORD`. While an active super
+administrator exists nothing is created; if the configured username already exists under another role it
+is promoted instead (the variable is the declaration of the platform administrator) and its password is
+left alone. Without the properties the default profile starts with roles but no accounts.
 
 The local `dev` profile (`application-dev.properties`, started by `mvn spring-boot:run` through the
 `spring-boot-maven-plugin` configuration in `pom.xml`) fills the same two properties with
-`superadmin` / `Superadmin@123`, so a fresh database is usable from the SPA immediately. A packaged
-jar carries no profile, so a deployment still exports the variables — and `dev` must never be active
-on a server, because its password is in the repository on purpose.
+`superadmin` / `Superadmin@123` and adds one login per role (`security/DevSeedRunner`, `@Order(2)`,
+decision D15), so every column of the writer matrix above can be tried in the SPA:
+
+| Account | Role | Scope | May write |
+| --- | --- | --- | --- |
+| `superadmin` / `Superadmin@123` | `SUPER_ADMIN` | — | every column, the roles and the accounts included |
+| `zonaladmin` / `Zonaladmin@123` | `ZONAL_ADMIN` | Demo Zone | schools, school-level accounts |
+| `schooladmin` / `Schooladmin@123` | `SCHOOL_ADMIN` | Demo Campus | the school's data, its people, the register |
+| `lecturer1` / `Lecturer1@123` | `LECTURER` | Demo Campus | marks, attendance sessions and records |
+| `classrep1` / `Classrep1@123` | `CLASS_REP` | Demo Campus | attendance records only |
+| `student1` / `Student1@123` | `STUDENT` | Demo Campus | nothing — reads only |
+
+The extra accounts are `app.seed.*` properties in the form `username:password`; an empty value seeds
+nothing for that role, and each account is created only while its username is still free, so a second
+boot adds nothing. A packaged jar carries no profile, so a deployment still exports the two bootstrap
+variables — and `dev` must never be active on a server, because its passwords are in the repository on
+purpose.
+
+## 8. Bulk import
+
+An administrator can load the records a school already keeps in a spreadsheet instead of typing them.
+Source: `controller/ImportController.java` + `service/ImportService.java`; the screen is
+`/system/imports` (`specs/30-frontend-architecture.md`, *Bulk import*). Neither body is the envelope
+(see §1).
+
+| Endpoint | Request | Success |
+| --- | --- | --- |
+| `GET /api/imports` | — | `200` + `ImportCatalog` |
+| `POST /api/imports/{resource}` | `ImportRequest` | `200` + `ImportReport` |
+
+**The file never leaves the browser.** The caller parses its CSV, sends every cell as text keyed by a
+column the catalog declared, and the server coerces the text itself — so the endpoint works for any
+source (a spreadsheet export later) and the validation rules stay the ones the CRUD endpoints already
+enforce. `{resource}` is a catalog name: `schools`, `programmes`, `courses`, `students`, `lecturers`.
+
+### The catalog
+
+```json
+{ "resources": [
+  { "resource": "schools", "label": "Schools",
+    "columns": [ { "name": "name", "required": true, "type": "TEXT",
+                   "example": "Main Campus", "allowed": [], "defaultValue": null },
+                 { "name": "status", "required": false, "type": "ENUM",
+                   "example": "ACTIVE", "allowed": ["ACTIVE", "INACTIVE"],
+                   "defaultValue": "ACTIVE" } ] } ] }
+```
+
+- `resources` is in the order the files must be imported: a later file looks an earlier one up by name
+  or code.
+- `type` is `TEXT`, `EMAIL`, `INTEGER`, `CHARACTER`, `ENUM` or `PASSWORD`. It only tells the client how
+  to render and mask a cell — the server always receives text.
+- `allowed` lists the legal values of an `ENUM` column and is empty otherwise.
+- `defaultValue` is what a blank cell becomes. A blank cell in a `required` column without one fails
+  the row; a blank optional cell is left out of the request so the resource's own default applies.
+
+### Columns per resource
+
+| `{resource}` | Required columns | Optional columns | Checked for duplicates in the file |
+| --- | --- | --- | --- |
+| `schools` | `name` | `email`, `phoneNumber`, `address`, `status` (`ACTIVE`/`INACTIVE`, blank → `ACTIVE`) | — |
+| `programmes` | `code`, `name`, `durationYears` | — | `code` |
+| `courses` | `code`, `name` | — | `code` |
+| `students` | `firstName`, `surname`, `email`, `schoolName`, `username`, `password` | `address`, `phoneNumber` | `email`, `username` |
+| `lecturers` | `firstName`, `lastName`, `email`, `schoolName`, `username`, `password` | `gender` (`M`/`F`), `phoneNumber` | `username` |
+
+- **References are names, not ids.** `schoolName` must match exactly one active school,
+  case-insensitively: no match is `"School not found: <name>"`, several are
+  `"Schools named <name> are ambiguous (2); rename one first"` (the schema does not make names unique,
+  so a guess is never made).
+- **A person row brings its own account.** A student or lecturer row carries `username`/`password`
+  because the CRUD create needs a `userId`; the account is created with the role fixed per resource
+  (`STUDENT` / `LECTURER`) — never a column, so an import can hand out no other role. Account and
+  profile share the row's transaction: a rejected profile leaves no user behind.
+- **The cells are the `*Request` fields.** Coercion happens first (integers, one-letter `gender`, an
+  upper-cased `ENUM`), then the same bean validation the controller applies, so a file cannot carry a
+  value the API would reject. `11-resource-fields.md` says what each column means.
+
+### The request
+
+```json
+{ "dryRun": true,
+  "rows": [ { "rowNumber": 2, "values": { "name": "Main Campus", "email": "info@maincampus.example" } } ] }
+```
+
+- `rowNumber` is the 1-based line in the file (the header is line 1) and is echoed in the report, so
+  the operator can find the line to fix.
+- Unknown column names in `values` are ignored, so a wider file is not an error.
+- `dryRun: true` runs every row through the same statements and constraints **and rolls each row back**
+  — the verdicts are the commit's verdicts, nothing is written. A commit keeps the passing rows.
+- A call that cannot be reported row by row is a `400` for the whole request: unknown resource
+  (`"Unknown import resource: x; expected one of schools, programmes, …"`), no rows
+  (`"Import needs at least one row"`), more than 500 rows
+  (`"Import is limited to 500 rows per request; split the file"`).
+
+### The report
+
+```json
+{ "resource": "schools", "dryRun": true, "total": 2, "valid": 1, "created": 0, "failed": 1,
+  "rows": [
+    { "rowNumber": 2, "status": "VALID", "id": 7, "message": null, "fieldErrors": {} },
+    { "rowNumber": 3, "status": "FAILED", "id": null, "message": "name is required", "fieldErrors": {} } ] }
+```
+
+- `status` is `VALID` (dry run: would have been created), `CREATED` (committed, `id` is the new record)
+  or `FAILED` (`message`, plus `fieldErrors` `field → message` when bean validation refused the row).
+- `total` counts the rows sent; `valid`, `created` and `failed` count them by status.
+- A `VALID` row's `id` is the id the row had allocated before the rollback: it is not a record, and the
+  real commit allocates ids again.
+- Every row runs in its own transaction, so one bad row is reported and rolled back while the rows
+  around it commit — a corrected file can be imported again.
+- Duplicates **inside one file** are caught before the database: `"Duplicate email in file (row 4)"`
+  names the line that already claimed the value.
+- A failure message is the same text the CRUD endpoint returns (`"Course code already exists"`, a
+  `404`'s `"Student not found: 5"`, `"The operation conflicts with existing data"`), except an
+  unexpected failure, which is `"Unexpected server error"` and logged server-side.
+- No cell value is ever echoed: a row is named by its number and the id it created, so a password
+  cannot leak through a report.
+
+`GET /api/imports` needs a session; `POST /api/imports/{resource}` is an office write behind
+`X-XSRF-TOKEN` like every other unsafe method (§7) — the controller declares no security rules of its
+own.
+
+## 9. Billing run
+
+One term's invoice for every enrolled student of a school (or a few of its class years) — decision D19.
+The campus is the caller's own for a school office: it comes from the session, not from the body.
+Source: `POST /api/invoices/bulk` in `controller/InvoiceController.java` +
+`service/InvoiceBillingService.java`; the screen is `/finance/invoices/billing`
+(`30-frontend-architecture.md`, *Billing run*). The body is not the envelope (see §1).
+
+| Endpoint | Request | Success |
+| --- | --- | --- |
+| `POST /api/invoices/bulk` | `BulkInvoiceRequest` | `200` + `BulkInvoiceReport` |
+
+**Why the server resolves the roster.** A page holds at most 100 rows, so the browser cannot enumerate a
+school. The request names a campus — or, from a school office, omits it and lets the session say which —
+plus optionally a few class years; the server reads the enrollments of the term's academic year and
+`studentIds` only narrows that result. Only an `ENROLLED` student of the term's academic year is billed —
+one-off cases stay on `POST /api/invoices`, which is unchanged.
+
+**Why the campus comes from the session.** A request body cannot say who is asking, so `schoolId` is a
+hint, never an authority: a school office bills the campus its session carries, and naming another one is
+a `403` rather than a silently ignored field. This is the first enforced slice of the row-level scoping
+the role hierarchy promises (`ROADMAP` T1c); every other resource still trusts the request.
+
+```json
+{ "dryRun": true,
+  "termId": 4, "currency": "USD",
+  "items": [ { "feeTypeId": 2 }, { "feeTypeId": 3, "amount": 15.00 } ],
+  "selector": { "schoolId": 1, "classAcademicYearIds": [7, 8] },
+  "studentIds": [42, 43],
+  "onExisting": "SKIP" }
+```
+
+- `termId`, `currency` and `items` are required; `items` is non-empty.
+- `selector` is a campus plus optional class years. `schoolId` is optional: it defaults to the caller's own
+  school, a school office that names another campus is a `403` (`"A school office bills its own school"`),
+  and an office with no school of its own — the system administrator — must name one (`400 "A billing run
+  needs a school"`). An empty or absent `classAcademicYearIds` means "the whole campus in the term's
+  academic year"; a class year outside that campus or academic year is one batch-level `400`
+  (`"Class year 7 belongs to another school"`, `"Class year 7 is not part of the term's academic year"`)
+  instead of a silent retarget.
+- `studentIds` narrows the resolved roster. An id the selector does not resolve is reported as a `FAILED`
+  row (`"Not enrolled in the selected class years"`, `"Not enrolled for this term"`) — never dropped. A
+  student of another campus is `FAILED "Student belongs to another school"` even when named directly, so
+  the narrow list cannot be used to cross campuses; the enrollment messages above win only when the
+  student is not enrolled for that term at all.
+- A line **without** `amount` takes the national price list (`fee_structures`, D13) for its fee type and
+  currency; the amount is copied onto the invoice's items, so a later price change never rewrites an
+  issued bill. A fee type with no price stops the whole run (`400`), not the rows one by one.
+- `onExisting` is `SKIP` (the default) or `FAIL`. Neither the schema nor the API forbids two invoices for
+  one `(student, term)`, so this is a per-request policy, not a unique index: `SKIP` makes a re-run after
+  a partial failure bill exactly the students still missing an invoice.
+- `dryRun: true` sends every student through the same `InvoiceService.create` and rolls each row back.
+
+### The report
+
+```json
+{ "dryRun": false, "termId": 4, "currency": "USD",
+  "total": 2, "valid": 0, "created": 1, "skipped": 1, "failed": 0,
+  "rows": [
+    { "studentId": 42, "studentLabel": "STU-1A2B3C4D Jane Doe", "status": "CREATED",
+      "invoiceId": 91, "invoiceNumber": "INV-77C1D204", "message": null },
+    { "studentId": 43, "studentLabel": "STU-55AA66BB John Moyo", "status": "SKIPPED",
+      "invoiceId": 88, "invoiceNumber": "INV-11EE22FF", "message": "Already billed for this term" } ] }
+```
+
+- `status` is `VALID` (dry run: would have been created), `CREATED` (`invoiceId`/`invoiceNumber` are the
+  new invoice), `SKIPPED` (an invoice already exists and nothing was written) or `FAILED` (not billed;
+  `message` says what a person has to fix).
+- `total` counts the rows reported; `valid`, `created`, `skipped` and `failed` count them by status.
+- Every student runs in its own transaction through `InvoiceService.create` — the same write path and the
+  same messages as a typed create — after a pessimistic lock on the student row, so two clerks running
+  the same batch serialise instead of both finding "no invoice yet".
+- Batch-level `400`s: no fee line (`"A billing run needs at least one fee line"`), neither selector nor
+  student (`"A billing run needs a school or at least one student"`), a selector that names no campus for
+  an office that has none (`"A billing run needs a school"`), a missing price
+  (`"No USD price for TUITION; add it to the price list or give the line an amount"`) and more than 500
+  students (`"A billing run is limited to 500 students per request; narrow the selection"` —
+  `InvoiceBillingService.MAX_STUDENTS`, mirroring `ImportService.MAX_ROWS`).
+
+`POST /api/invoices/bulk` sits under `/api/invoices/**` and is therefore the school office's write
+(`SecurityConfig`, §7) behind `X-XSRF-TOKEN`; no security rule was added for it. The `403` above is the
+one refusal that is not per row: it is the whole batch saying "that campus is not yours", and it arrives
+before a single student is read.
 
 

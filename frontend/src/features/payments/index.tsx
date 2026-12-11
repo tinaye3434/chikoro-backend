@@ -324,6 +324,7 @@ export function PaymentsPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='school-data:write'
           title='Payments'
           description='Money received against an invoice; the server recalculates the invoice balance and status after every change.'
         >

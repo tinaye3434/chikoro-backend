@@ -16,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static com.schoolmanagementsystem.service.DomainSupport.normalizedText;
 import static com.schoolmanagementsystem.service.DomainSupport.require;
-import static com.schoolmanagementsystem.service.DomainSupport.sameSchool;
 
 @Service
 public class SchoolClassService extends BaseCrudService<SchoolClass, ResourceResponse> {
@@ -53,8 +52,6 @@ public class SchoolClassService extends BaseCrudService<SchoolClass, ResourceRes
                 academicYearRepository, request.startAcademicYearId(), "Start academic year");
         AcademicYear endYear = require(
                 academicYearRepository, request.endAcademicYearId(), "End academic year");
-        sameSchool(school.getId(), startYear.getSchool().getId(), "Start academic year");
-        sameSchool(school.getId(), endYear.getSchool().getId(), "End academic year");
         if (endYear.getEndDate().isBefore(startYear.getStartDate())) {
             throw new BusinessValidationException(
                     "End academic year must not precede start academic year");

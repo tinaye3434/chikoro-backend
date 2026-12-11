@@ -237,6 +237,7 @@ export function ClassesPage({ search, onSearchChange }: Props) {
       </Header>
       <Main>
         <PageHeading
+          permission='school-data:write'
           title='Classes'
           description='Manage the classes a programme runs, and the academic years each one covers.'
         >

@@ -23,6 +23,12 @@ export const schoolSchema = z.object({
   phoneNumber: z.string(),
   address: z.string(),
   status: z.enum(SCHOOL_STATUSES),
+  /**
+   * `SchoolRequest.zoneId` — a school belongs to one zone (D12), but the field is optional
+   * on the wire: `null` means "no zone named", and a zonal administrator's own zone is
+   * filled in by `SchoolService`.
+   */
+  zoneId: z.number().int().positive('Select a zone').nullable(),
 })
 
 export type SchoolFormValues = z.infer<typeof schoolSchema>

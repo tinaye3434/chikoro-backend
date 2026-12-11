@@ -27,6 +27,20 @@ reference tables stay in `10-api-contract.md` and `11-resource-fields.md`.
 the SPA treats as a *state* (`fetchCurrentUser` → `null`, the guard redirects) rather than a message —
 see `specs/30` §Authentication in the SPA.
 
+`/api/imports/**` is the third: `ImportCatalog` / `ImportReport` describe an operation, not a row, so
+`api/imports.ts` mirrors them independently of any resource module (`specs/10` §8). The catalog carries
+the columns, so the SPA never keeps its own copy of them.
+
+`POST /api/invoices/bulk` is the fourth: `BulkInvoiceReport` describes what a billing run did to a whole
+roster (`specs/10` §9), so the types live in `api/invoices.ts` beside the flat `Invoice` and are rendered
+by `features/invoice-billing/`, which is a screen over an operation rather than over a collection.
+
+A relational field is written as a **bare id** and read back as a `Reference`
+(`SchoolRequest.zoneId` → `fields.zone`, `StudentRequest.schoolId` → `fields.school`). The `Select` that
+offers it reads a shared option loader from `api/lookups.ts` (`listZoneOptions()`), and its query key
+sits under the parent resource's prefix (`queryKeys.zoneOptions` → `['zones', 'options']`) so a write on
+the parent refreshes every list that names it.
+
 ## A. Add a field to an existing resource
 
 1. `src/main/resources/db/migration/V2__….sql` — only if it is a new column (see `21`).
@@ -36,9 +50,13 @@ see `specs/30` §Authentication in the SPA.
 5. `service/XService.java` — normalise/validate it if it is a code, email, date or foreign key.
 6. `src/test/java/.../BackendWorkflowTests.java` — assert it round-trips.
 7. Specs: `11-resource-fields.md` (response row **and** request row).
-8. `frontend/src/api/<resource>.ts` — `XFields` (and `XInput`).
-9. `frontend/src/features/<module>/schema.ts`, the form dialog's `defaultValues`, the table column
-   and/or details dialog.
+8. If the resource is importable, add the column to its `ImportService` target (`text`/`email`/
+   `number`/`letter`/`password`/`choice`, required flag included) and to `specs/10` §8's column table.
+   `GET /api/imports` is what the screen renders, so no frontend change follows — the template, the
+   summary and the mapping all read the catalog.
+9. `frontend/src/api/<resource>.ts` — `XFields` (and `XInput`).
+10. `frontend/src/features/<module>/schema.ts`, the form dialog's `defaultValues`, the table column
+    and/or details dialog.
 
 ## B. Make a field sortable
 
@@ -83,7 +101,8 @@ The twelve filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
      `src/api/<resource>.ts` (`SCHOOL_STATUSES` in `schools.ts`, `ENROLLMENT_STATUSES` in
      `student-enrollments.ts`); an enum two or more features share gets its own `src/api/<enum>.ts`
      (`currency.ts`, `invoice-status.ts`, `payment-status.ts`, `result-status.ts`). `RoleEnum` is the
-     one list with consumers outside a CRUD table: `ROLE_NAMES`, `RoleName` and `ROLE_LABELS` all live
+     one list with consumers outside a CRUD table: `ROLE_NAMES`, `RoleName`, `ROLE_LABELS`,
+    `OFFICE_ROLES`, `OFFICE_LABELS` and the `Permission` union all live
      in `api/auth.ts`, and `features/roles/schema.ts` imports the array from there.
    - **Then, in this order:** the label map (`Record<X, string>` in `features/<module>/schema.ts`, so
      TypeScript fails on a value without wording), every `z.enum(X_VALUES)` in the module's form
@@ -107,6 +126,11 @@ The twelve filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
 
 Backend: `playbooks/add-backend-resource.md`. Frontend: `playbooks/add-frontend-module.md`.
 Both, in that order, then `specs/00-domain-and-scope.md` status matrix + `11-resource-fields.md`.
+A resource that should also accept a spreadsheet gets an `ImportService` target and a `specs/10` §8
+column row (see §A step 8), and a screen that is not a paged list follows `specs/30` §Bulk import. An
+**operation** over a resource (import, billing run) instead of a new resource follows the same rule: one
+`POST` answering a report, its own DTO in `specs/10`, a screen that is not a table, and no second write
+path — the rows go through the resource's own service.
 
 ## G. Cross-link two resources
 
@@ -133,5 +157,5 @@ When one screen rows into another (`/finance/invoices` → `/finance/payments`):
 - Keep table state in `useState` and duplicate it in the URL.
 - Hand-build a cross-module URL string, or call `invalidateQueries` in a component for a write that
   recalculates another resource — use the target's `search.ts` helper and `alsoInvalidate` (§G).
-- Restate an enum's literals — a second `['A', 'B']`, a `'ADMIN' | 'LECTURER' | …` union — instead of
+- Restate an enum's literals — a second `['A', 'B']`, a `'NATIONAL_ADMIN' | 'LECTURER' | …` union — instead of
   deriving them from the one `as const` array in `src/api/` (§D).

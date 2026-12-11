@@ -47,6 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class BackendWorkflowTests {
     @Autowired SchoolService schools;
+    @Autowired ZoneService zones;
     @Autowired RoleService roles;
     @Autowired UserService users;
     @Autowired AcademicYearService years;
@@ -63,6 +64,7 @@ class BackendWorkflowTests {
     @Autowired AttendanceRecordService attendance;
     @Autowired CourseworkResultService coursework;
     @Autowired FeeTypeService feeTypes;
+    @Autowired FeeStructureService feeStructures;
     @Autowired InvoiceService invoices;
     @Autowired PaymentService payments;
     @Autowired UserRepository userRepository;
@@ -72,7 +74,7 @@ class BackendWorkflowTests {
     @Autowired JdbcTemplate jdbcTemplate;
 
     /** Every MockMvc request now crosses the real filter chain, so each one needs a principal. */
-    private static final RequestPostProcessor ADMIN = user("admin").roles("ADMIN");
+    private static final RequestPostProcessor ADMIN = user("admin").roles("NATIONAL_ADMIN", "ZONAL_ADMIN", "SCHOOL_ADMIN");
 
     private MockMvc mvc() {
         return MockMvcBuilders.webAppContextSetup(webContext).apply(springSecurity()).build();
@@ -117,7 +119,7 @@ class BackendWorkflowTests {
                 "Jane", "Doe", "student" + suffix + "@example.com", null, null,
                 school.id(), studentUser.id()));
         ResourceResponse year = years.create(new AcademicYearRequest(
-                "2026-" + suffix, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+                "2026-" + suffix, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
         ResourceResponse term = terms.create(new TermRequest(
                 "Term 1", 1, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 4, 30), year.id()));
         ResourceResponse programme = programmes.create(
@@ -148,6 +150,39 @@ class BackendWorkflowTests {
         assertNotNull(jdbcTemplate.queryForObject("select count(*) from invoices", Integer.class));
     }
 
+    /**
+     * A school belongs to a zone (D12): the request names it by bare id, the response carries a
+     * `Reference`, an omitted id keeps the stored zone, and a school created without one is unscoped
+     * until a zonal administrator edits it. This is the contract the schools form and table read.
+     */
+    @Test
+    @Transactional
+    void scopesASchoolToAZoneAndKeepsItWhenTheRequestOmitsIt() {
+        ResourceResponse north = zones.create(
+                new ZoneRequest("North Zone", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse south = zones.create(
+                new ZoneRequest("South Zone", null, null, null, StatusEnum.ACTIVE));
+
+        ResourceResponse scoped = schools.create(new SchoolRequest(
+                "Scoped School", null, null, null, StatusEnum.ACTIVE, north.id()));
+        Reference scopedZone = (Reference) scoped.fields().get("zone");
+        assertEquals(north.id(), scopedZone.id());
+        assertEquals("North Zone", scopedZone.label());
+
+        // An edit that says nothing about the zone keeps the stored one.
+        ResourceResponse kept = schools.update(scoped.id(), new SchoolRequest(
+                "Scoped School", null, null, null, StatusEnum.ACTIVE));
+        assertEquals(north.id(), ((Reference) kept.fields().get("zone")).id());
+
+        ResourceResponse moved = schools.update(scoped.id(), new SchoolRequest(
+                "Scoped School", null, null, null, StatusEnum.ACTIVE, south.id()));
+        assertEquals("South Zone", ((Reference) moved.fields().get("zone")).label());
+
+        ResourceResponse unscoped = schools.create(new SchoolRequest(
+                "Unscoped School", null, null, null, StatusEnum.ACTIVE));
+        assertNull(unscoped.fields().get("zone"));
+    }
+
     @Test
     @Transactional
     void enforcesAcademicAttendanceAndResultRules() {
@@ -168,7 +203,7 @@ class BackendWorkflowTests {
                         new BigDecimal("101"), new BigDecimal("100"))));
         assertThrows(BusinessValidationException.class, () -> years.create(
                 new AcademicYearRequest(
-                        "Bad", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 1), fixture.schoolId())));
+                        "Bad", LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 1))));
     }
 
     @Test
@@ -247,7 +282,7 @@ class BackendWorkflowTests {
     void normalizesUniqueValuesHashesPasswordsAndSoftDeletes() {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Soft Delete School", null, null, null, StatusEnum.ACTIVE));
-        Long role = roleId(RoleEnum.ADMIN);
+        Long role = roleId(RoleEnum.NATIONAL_ADMIN);
         ResourceResponse user = users.create(new UserRequest(" admin_soft ", "password1", role));
         User storedUser = userRepository.findById(user.id()).orElseThrow();
         assertEquals("admin_soft", storedUser.getUsername());
@@ -336,12 +371,10 @@ class BackendWorkflowTests {
 
     @Test
     void filtersTermsByAcademicYear() throws Exception {
-        ResourceResponse school = schools.create(new SchoolRequest(
-                "Term Filter School", null, null, null, StatusEnum.ACTIVE));
         ResourceResponse currentYear = years.create(new AcademicYearRequest(
-                "2026-TF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+                "2026-TF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
         ResourceResponse nextYear = years.create(new AcademicYearRequest(
-                "2027-TF", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31), school.id()));
+                "2027-TF", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31)));
         ResourceResponse firstTerm = terms.create(new TermRequest(
                 "Term 1", 1, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30), currentYear.id()));
         terms.create(new TermRequest(
@@ -354,13 +387,27 @@ class BackendWorkflowTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(firstTerm.id()));
-        mvc.perform(adminGet("/api/terms")
-                        .param("schoolId", school.id().toString()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(2));
         mvc.perform(adminGet("/api/terms").param("academicYearId", "999999"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    /**
+     * The calendar and the price list are national (decision D13): neither carries a school, so a name
+     * or a `(feeType, currency)` pair is unique across the whole country and a repeat is a clean 409.
+     */
+    @Test
+    void keepsTheCalendarAndPriceListNational() {
+        years.create(new AcademicYearRequest(
+                "2028-NATIONAL", LocalDate.of(2028, 1, 1), LocalDate.of(2028, 12, 31)));
+        assertThrows(ConflictException.class, () -> years.create(new AcademicYearRequest(
+                "2028-national", LocalDate.of(2028, 1, 1), LocalDate.of(2028, 12, 31))));
+
+        ResourceResponse type = feeTypes.create(new FeeTypeRequest("NATIONAL_FEE", "National fee"));
+        feeStructures.create(
+                new FeeStructureRequest(type.id(), new BigDecimal("10.00"), CurrencyEnum.USD));
+        assertThrows(ConflictException.class, () -> feeStructures.create(
+                new FeeStructureRequest(type.id(), new BigDecimal("20.00"), CurrencyEnum.USD)));
     }
 
     @Test
@@ -370,9 +417,9 @@ class BackendWorkflowTests {
         ResourceResponse programme =
                 programmes.create(new ProgrammeRequest("CAY", "Programme CAY", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
-                "2026-CAY", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+                "2026-CAY", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
         ResourceResponse nextYear = years.create(new AcademicYearRequest(
-                "2027-CAY", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31), school.id()));
+                "2027-CAY", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31)));
         ResourceResponse first = classes.create(new SchoolClassRequest(
                 "Class CAY 1", school.id(), programme.id(), year.id(), nextYear.id()));
         ResourceResponse second = classes.create(new SchoolClassRequest(
@@ -413,9 +460,9 @@ class BackendWorkflowTests {
         ResourceResponse programme =
                 programmes.create(new ProgrammeRequest("ENR", "Programme ENR", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
-                "2026-ENR", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+                "2026-ENR", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
         ResourceResponse nextYear = years.create(new AcademicYearRequest(
-                "2027-ENR", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31), school.id()));
+                "2027-ENR", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31)));
         ResourceResponse firstClass = classes.create(new SchoolClassRequest(
                 "Class ENR 1", school.id(), programme.id(), year.id(), nextYear.id()));
         ResourceResponse secondClass = classes.create(new SchoolClassRequest(
@@ -449,7 +496,47 @@ class BackendWorkflowTests {
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 
+    /** A second student of the same school, for the representative rule below. */
+    private ResourceResponse studentIn(ResourceResponse school, String username, String firstName) {
+        ResourceResponse user = users.create(
+                new UserRequest(username, "password1", roleId(RoleEnum.STUDENT)));
+        return students.create(new StudentRequest(
+                firstName, "Representative", username + "@example.com", null, null,
+                school.id(), user.id()));
+    }
+
+    /**
+     * One class year has at most one class representative (D17): the flag decides whose register a
+     * {@code CLASS_REP} account may fill, so two of them would leave the service unable to answer.
+     */
     @Test
+    void allowsOneClassRepresentativePerClassYear() {
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Representative School", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse programme =
+                programmes.create(new ProgrammeRequest("REP", "Programme REP", 3));
+        ResourceResponse year = years.create(new AcademicYearRequest(
+                "2026-REP", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
+                "Class REP 1", school.id(), programme.id(), year.id(), year.id()));
+        ResourceResponse classYear = classYears.create(
+                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+        ResourceResponse firstStudent = studentIn(school, "rep_first", "First");
+        ResourceResponse secondStudent = studentIn(school, "rep_second", "Second");
+
+        ResourceResponse representative = enrollments.create(new StudentEnrollmentRequest(
+                firstStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null, true));
+        assertThrows(ConflictException.class, () -> enrollments.create(
+                new StudentEnrollmentRequest(
+                        secondStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null, true)));
+
+        // Clearing the flag frees the class year again, so the duty can be handed over.
+        enrollments.update(representative.id(), new StudentEnrollmentRequest(
+                firstStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null, false));
+        ResourceResponse second = enrollments.create(new StudentEnrollmentRequest(
+                secondStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null, true));
+        assertEquals(Boolean.TRUE, second.fields().get("classRepresentative"));
+    }    @Test
     void filtersAndSortsClassCoursesByYearCourseAndLecturer() throws Exception {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Offering School", null, null, null, StatusEnum.ACTIVE));
@@ -461,7 +548,7 @@ class BackendWorkflowTests {
         ResourceResponse programme =
                 programmes.create(new ProgrammeRequest("OFF", "Programme OFF", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
-                "2026-OFF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+                "2026-OFF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
         ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
                 "Class OFF", school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
@@ -517,7 +604,7 @@ class BackendWorkflowTests {
         ResourceResponse programme =
                 programmes.create(new ProgrammeRequest("SEF", "Programme SEF", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
-                "2026-SEF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+                "2026-SEF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
         ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
                 "Class SEF", school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
@@ -592,7 +679,7 @@ class BackendWorkflowTests {
         ResourceResponse programme =
                 programmes.create(new ProgrammeRequest("REC", "Programme REC", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
-                "2026-REC", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), school.id()));
+                "2026-REC", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
         ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
                 "Class REC", school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(

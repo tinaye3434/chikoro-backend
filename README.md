@@ -9,7 +9,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6)
 ![Database](https://img.shields.io/badge/Database-MariaDB-003545)
 ![Schema](https://img.shields.io/badge/Schema-Flyway-CC0200)
-![Tests](https://img.shields.io/badge/backend%20tests-14%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/backend%20tests-64%20passing-brightgreen)
 
 ## Contents
 
@@ -30,7 +30,9 @@ AMFCC is a part-time college. Its administration has to answer three questions a
 year: **who is enrolled in what**, **who attended and what did they score**, and **who owes the
 college money**. This system models exactly that spine:
 
-- a **school** (campus) owns academic years, programmes, classes, lecturers, students and fees;
+- a **school** (campus) owns programmes, classes, lecturers, students and fees, while the **calendar**
+  (academic years and their terms) and the **price list** (fee types and their amounts) are national —
+  the same for every campus (decision D13);
 - an **academic year** is split into **terms**;
 - a class runs for an academic year as a **class-academic-year** (carrying its `studyYear`), and
   each course taught in it is a **class-course** = (class-academic-year, course, lecturer);
@@ -42,20 +44,25 @@ college money**. This system models exactly that spine:
   **payments**. An invoice's total, paid amount, balance and status are always derived by the
   server — never typed in by hand.
 
-Intended users: the registrar/administrator (everything), lecturers (attendance and results for
-their own courses) and students or guardians (read-only invoices).
+Intended users: three offices and the people of a school. The **national office** owns the calendar,
+the programmes, the courses and the national price list; a **zonal office** owns the schools of its
+zone; a **school office** runs its own people, classes, attendance, results and money. Lecturers,
+students and representatives log in too. A lecturer writes the marks and opens attendance sessions, a class representative fills the register, and a student reads its own records. Row-level scoping (which school, which zone) is the next
+step — see [section 12](#12-roadmap-and-known-limitations).
 
-> **Status.** The API for all of the above is implemented, and so is every screen. `/` is a group
-> launcher (Academics · People · Finance · System) behind a sign-in page; each group owns a sidebar
-> and its modules are real: the academics catalogue — schools, programmes, courses (+ offerings),
-> academic years (+ terms), classes (+ class years) — the people directory — students, lecturers,
-> enrollments, attendance (+ records), results (+ annual exams) — the finance catalogue — fee types
-> and fee structures, invoices, payments — and `/system/users-and-roles`. The API is
-> **session-cookie authenticated**: reads need a signed-in user, writes (and `/api/users`,
-> `/api/roles`) need the `ADMIN` role, and unsafe methods carry the `X-XSRF-TOKEN` header
-> ([§8.8](#88-authentication-and-csrf)). The SPA signs in at `/sign-in` and bounces an anonymous
-> visitor there from any URL; `mvn spring-boot:run` seeds `superadmin` / `Superadmin@123` locally
-> ([§6.3](#63-backend)), so you can open the UI instead of using `curl`.
+> **Status.** The API for all of the above is implemented, and so is every screen. `/` is the home
+> dashboard behind a sign-in page, and **one vertical shell** — one sidebar, one layout — serves all
+> seven roles: a national administrator, a lecturer and a student differ by what that sidebar shows,
+> not by the layout around them. The modules are real: the academics catalogue — schools, programmes,
+> courses (+ offerings), academic years (+ terms), classes (+ class years) — the people directory —
+> students, lecturers, enrollments, attendance (+ records), results (+ annual exams) — the finance
+> catalogue — fee types and fee structures, invoices, payments — and `/system/users-and-roles`. The API is
+> **session-cookie authenticated**: reads need a signed-in user, and each resource has exactly one
+> writer office — the national office writes zones, roles and the national catalogue, the zonal office
+> writes schools, the school office writes its own data — while unsafe methods carry the
+> `X-XSRF-TOKEN` header ([§8.8](#88-authentication-and-csrf)). The SPA signs in at `/sign-in` and
+> bounces an anonymous visitor there from any URL; `mvn spring-boot:run` seeds one working account per
+> role locally ([§6.3](#63-backend)), so you can open the UI instead of using `curl`.
 
 ## 2. Features
 
@@ -67,7 +74,7 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | Capability | API | UI |
 | --- | --- | --- |
 | Campuses / schools with contact details and `ACTIVE`/`INACTIVE` status | `/api/schools` | **✔** |
-| Academic years per school, split into numbered terms with date ranges | `/api/academic-years`, `/api/terms` | **✔** |
+| The national academic calendar: years with date ranges, each split into numbered terms | `/api/academic-years`, `/api/terms` | **✔** |
 | Programmes (`code`, `durationYears`) and courses (`code`) | `/api/programmes`, `/api/courses` | **✔** |
 | Classes with a start/end academic year | `/api/school-classes` | **✔** |
 | A class running in a specific academic year (`studyYear` within the programme duration) | `/api/class-academic-years` | **✔** |
@@ -81,6 +88,7 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | Lecturers with contact details, gender, school and optional login | `/api/lecturers` | **✔** |
 | Enrolments of students into class-academic-years, with `ENROLLED`/`COMPLETED`/`WITHDRAWN` | `/api/student-enrollments` | **✔** |
 | Users (write-only BCrypt password) and roles | `/api/users`, `/api/roles` | **✔** |
+| Zonal offices (the level between national and school) | `/api/zones` | **✔** API only — no sidebar screen yet |
 
 ### Teaching and assessment
 
@@ -95,8 +103,9 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 
 | Capability | API | UI |
 | --- | --- | --- |
-| Fee types (catalogue) and fee structures (amount + currency per school) | `/api/fee-types`, `/api/fee-structures` | **✔** |
+| Fee types (catalogue) and the national price list (amount + currency per fee type) | `/api/fee-types`, `/api/fee-structures` | **✔** |
 | Invoices with line items; totals, balance and status derived server-side | `/api/invoices`, `/api/invoices/{id}/items` | **✔** |
+| A billing run: one term's invoice for every enrolled student of a campus (a school office's own, taken from the session) or a few of its class years, with a dry run and a per-student report | `/api/invoices/bulk` | **✔** |
 | Payments against invoices, auto-generated receipt numbers, invoice recalculated on change | `/api/payments` | **✔** |
 
 ### Platform-wide behaviour
@@ -106,10 +115,12 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | One response envelope for every resource, paging + allow-listed sorting, shared filters | **done** |
 | Soft delete (`204`, rows kept with `active = false`) | **done** |
 | Consistent JSON errors (`400` / `404` / `409` / `401` / `403`) including bean-validation field maps | **done** |
-| Session-cookie login (`/api/auth/login`, `/me`, `/logout`, `/csrf`), CSRF header, `ADMIN`-only writes | **done** |
+| Session-cookie login (`/api/auth/login`, `/me`, `/logout`, `/csrf`), CSRF header, one writer column per resource | **done** |
+| Bulk import from a CSV — parsed in the browser, dry run then commit, per-row report and download | **done** (`/system/imports`, `/api/imports`) |
+| Invoice billing run — the server resolves the roster, dry run then commit, per-student report | **done** (`/finance/invoices/billing`, `/api/invoices/bulk`) |
 | OpenAPI docs (`/swagger-ui.html`, `/v3/api-docs`) | **done** |
-| H2-backed integration tests that replay the real migrations | **done** (27 tests) |
-| Row-level scoping (lecturer → own classes, guardian → own invoices), per-role UI, dashboard API, reports | **not built yet** — see [section 12](#12-roadmap-and-known-limitations) |
+| H2-backed integration tests that replay the real migrations | **done** (64 tests) |
+| Row-level scoping (lecturer → own classes, student → own invoices), outstanding-balance aggregates, reports | **not built yet** — see [section 12](#12-roadmap-and-known-limitations) |
 
 ## 3. Architecture
 
@@ -203,9 +214,9 @@ school-management-system/
 ├── src/test/resources/            H2 test datasource (MODE=MariaDB)
 ├── frontend/                      React 19 + TypeScript + Vite SPA (see frontend/README.md)
 │   └── src/
-│       ├── api/                   axios client, types, query keys, one module per resource (+ auth.ts)
-│       ├── features/              <module>/ page + dialogs + zod schema; dashboard/ = launcher + group dashboards; auth/ = sign-in + account menu
-│       ├── routes/                TanStack file routes: (auth)/sign-in, _launcher/ (/), _authenticated/<group>/…
+│       ├── api/                   axios client, types, query keys, one module per resource (+ auth.ts, imports.ts)
+│       ├── features/              <module>/ page + dialogs + zod schema; imports/ = the CSV bulk-import screen; dashboard/ = home + group dashboards; auth/ = sign-in + account menu
+│       ├── routes/                TanStack file routes: (auth)/sign-in, index.tsx (/), _authenticated/<group>/… and errors/$error
 │       ├── components/            ui/ (generated shadcn), layout/ (+ the nav registry), data-table/
 │       ├── hooks/, lib/, context/, styles/, test-utils/
 │       └── main.tsx, routeTree.gen.ts
@@ -238,8 +249,8 @@ CREATE DATABASE IF NOT EXISTS school_management_system
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-Then start the backend and Flyway applies `V1__initial_schema.sql`, creating all 22 tables and the
-`flyway_schema_history` table.
+Then start the backend and Flyway applies `V1__initial_schema.sql` and `V2__zones_and_user_scope.sql`,
+creating all 23 tables and the `flyway_schema_history` table.
 
 ### 6.3 Backend
 
@@ -247,9 +258,9 @@ Then start the backend and Flyway applies `V1__initial_schema.sql`, creating all
 # No database required — H2 + Flyway replay every migration
 mvn -B test
 
-# Needs MariaDB. `mvn spring-boot:run` starts the local `dev` profile, which seeds the super
-# administrator superadmin / Superadmin@123 (src/main/resources/application-dev.properties); the
-# four roles are always seeded and an admin is created only while none exists yet.
+# Needs MariaDB. `mvn spring-boot:run` starts the local `dev` profile, which seeds one account per
+# role (src/main/resources/application-dev.properties); the seven roles are always seeded and the
+# national administrator is created only while none exists yet.
 mvn spring-boot:run
 
 # A packaged jar carries no profile, so there the first admin comes from the environment:
@@ -268,6 +279,22 @@ backend change — including a new controller — restart `mvn spring-boot:run` 
 sees it. The usual symptom of a stale process is a `500` (or a missing route) for code that exists in
 the source.
 
+**The `dev` seed: one account per role.** `security/DevSeedRunner` (`dev` only, skipped per username once
+it exists) creates one login for each administrator level and each of a school's three people, plus the
+`Demo Campus` they hang off. Sign in as each to see the writer matrix from the user's side:
+
+| Account | Role | Scope | May write |
+| --- | --- | --- | --- |
+| `superadmin` / `Superadmin@123` | `SUPER_ADMIN` | — | every column, the roles and the accounts included |
+| `zonaladmin` / `Zonaladmin@123` | `ZONAL_ADMIN` | Demo Zone | schools, school-level accounts |
+| `schooladmin` / `Schooladmin@123` | `SCHOOL_ADMIN` | Demo Campus | the school's data, its lecturers, students and representatives |
+| `lecturer1` / `Lecturer1@123` | `LECTURER` | Demo Campus | marks, attendance sessions and records |
+| `classrep1` / `Classrep1@123` | `CLASS_REP` | Demo Campus | attendance records only |
+| `student1` / `Student1@123` | `STUDENT` | Demo Campus | nothing — reads only |
+
+The five extra accounts come from `app.seed.*` properties in the form `username:password`; blank seeds
+nothing for that role. They are `dev`-profile only, like `superadmin`.
+
 ### 6.4 Frontend
 
 ```bash
@@ -279,9 +306,10 @@ npm run dev        # http://localhost:5173, proxies /api → http://localhost:80
 Vite fails fast if the backend is not running only when a screen actually calls the API; the app
 shell still renders. Start the backend first.
 
-Open http://localhost:5173: with no session you land on `/sign-in`, and signing in with the `dev`
-seed (`superadmin` / `Superadmin@123`) returns you to the URL you asked for. `/` is the group
-launcher once the session exists.
+Open http://localhost:5173: with no session you land on `/sign-in`, and signing in with any `dev` seed
+account — `superadmin` / `Superadmin@123` for the national office, or `schooladmin` /
+`Schooladmin@123` for a school — returns you to the URL you asked for. `/` is the home dashboard once
+the session exists, and every other screen hangs off the same sidebar.
 
 ### 6.5 Smoke test
 
@@ -298,7 +326,7 @@ curl -b cookies.txt -c cookies.txt \
      -H "X-XSRF-TOKEN: <the XSRF-TOKEN value>" \
      -d '{"username":"superadmin","password":"Superadmin@123"}' \
      "http://localhost:8080/api/auth/login"
-# → 200 {"id":1,"username":"superadmin","role":"ADMIN"}
+# → 200 {"id":1,"username":"superadmin","role":"SUPER_ADMIN","office":"SYSTEM",…}
 
 # 3) every later call just carries the session cookie
 curl -b cookies.txt "http://localhost:8080/api/students?page=0&size=2&sort=surname,asc"
@@ -353,7 +381,8 @@ is the only profile override, and it is local-development only (`mvn spring-boot
 | `server.servlet.session.cookie.name` | `SCHOOLSESSION` | The session cookie; `HttpOnly`, `SameSite=Lax` |
 | `server.servlet.session.cookie.secure` | `${SESSION_COOKIE_SECURE:false}` | Set `SESSION_COOKIE_SECURE=true` over HTTPS |
 | `app.security.bootstrap-admin-username` / `-password` | `${APP_BOOTSTRAP_ADMIN_USERNAME:}` / `${APP_BOOTSTRAP_ADMIN_PASSWORD:}` | Optional first administrator; never put a real password in this file. The `dev` profile fills both (`superadmin` / `Superadmin@123`) |
-| `dev` profile: the two properties above | `${APP_BOOTSTRAP_ADMIN_USERNAME:superadmin}` / `${APP_BOOTSTRAP_ADMIN_PASSWORD:Superadmin@123}` | Local convenience only. It seeds an admin while none exists — never activate `dev` on a server |
+| `dev` profile: the two properties above | `${APP_BOOTSTRAP_ADMIN_USERNAME:superadmin}` / `${APP_BOOTSTRAP_ADMIN_PASSWORD:Superadmin@123}` | Local convenience only. It seeds a super administrator while none exists — never activate `dev` on a server |
+| `dev` profile: `app.seed.zone-name`, `school-name`, `zonal-admin`, `school-admin`, `lecturer`, `class-rep`, `student` | `Demo Zone`, `Demo Campus`, and `username:password` per role | One login per role for local demos (`security/DevSeedRunner`); blank seeds nothing, and nothing is created twice |
 
 `src/test/resources/application.properties` swaps the datasource for in-memory H2
 (`jdbc:h2:mem:school_management_test;MODE=MariaDB;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE`) and
@@ -430,11 +459,12 @@ Sortable fields always include `id`, `createdAt` and `updatedAt` in addition to 
 
 | Resource | Declared filters | Sortable |
 | --- | --- | --- |
+| `/api/zones` | — | `name`, `status` |
 | `/api/schools` | — | `name`, `status` |
 | `/api/roles` | — | `name` |
 | `/api/users` | — | `username` |
-| `/api/academic-years` | `schoolId` | `name`, `startDate`, `endDate` |
-| `/api/terms` | `schoolId`, `academicYearId`, `termId` | `name`, `termNumber`, `startDate`, `endDate` |
+| `/api/academic-years` | — | `name`, `startDate`, `endDate` |
+| `/api/terms` | `academicYearId`, `termId` | `name`, `termNumber`, `startDate`, `endDate` |
 | `/api/programmes` | — | `code`, `name`, `durationYears` |
 | `/api/courses` | — | `code`, `name` |
 | `/api/school-classes` | `schoolId` | `name` |
@@ -448,7 +478,7 @@ Sortable fields always include `id`, `createdAt` and `updatedAt` in addition to 
 | `/api/coursework-results` | `schoolId`, `studentId`, `termId`, `classCourseId`, `status` | `mark`, `maxMark`, `status` |
 | `/api/annual-exam-results` | `schoolId`, `studentId`, `classCourseId`, `status` | `mark`, `maxMark`, `status` |
 | `/api/fee-types` | — | `code`, `name` |
-| `/api/fee-structures` | `schoolId` | `amount`, `currency` |
+| `/api/fee-structures` | — | `amount`, `currency` |
 | `/api/invoices` | `schoolId`, `studentId`, `termId`, `status` | `invoiceNumber`, `totalAmount`, `amountPaid`, `balance`, `status` |
 | `/api/payments` | `schoolId`, `invoiceId`, `status` | `receiptNumber`, `amount`, `status` |
 
@@ -473,7 +503,7 @@ Every handled failure returns the same body (`ApiExceptionHandler.ApiError`):
 | `409` | A database constraint won a race (`DataIntegrityViolationException`) | `"The operation conflicts with existing data"` |
 | `500` | Anything else (the catch-all in `ApiExceptionHandler`) | `"Unexpected server error"`, stack trace logged server-side |
 | `401` | No session, or a session ended by a soft delete / password reset / role change | `"Authentication required"` |
-| `403` | Signed in but not `ADMIN` (any write, `/api/users/**`, `/api/roles/**`) | `"You do not have permission to perform this action"` |
+| `403` | Signed in, but this office may not write this resource (see the writer table in [§8.8](#88-authentication-and-csrf)) | `"You do not have permission to perform this action"` |
 | `403` | Missing or stale `X-XSRF-TOKEN` header on a write | `"You do not have permission to perform this action"` |
 
 `401`/`403` come from the filter chain (`security/ApiErrorWriter`), not from the exception handler, but
@@ -507,7 +537,29 @@ Wire values are the exact Java names (parsed case-insensitively on input).
 
 Session cookie, not a token: `POST /api/auth/login` sets `SCHOOLSESSION` (`HttpOnly`, `SameSite=Lax`,
 30 minutes) and `GET /api/auth/me` tells the SPA who it is. Where a user is returned it looks like
-`{ "id": 1, "username": "admin", "role": "ADMIN" }` — not the envelope.
+
+```json
+{
+  "id": 1,
+  "username": "schooladmin",
+  "role": "SCHOOL_ADMIN",
+  "office": "SCHOOL",
+  "zone": null,
+  "school": { "id": 1, "label": "Demo Campus" },
+  "studentId": null,
+  "lecturerId": null,
+  "classRepOf": [],
+  "permissions": ["school-data:write", "attendance-sessions:write", "attendance-records:write", "users:write", "imports:write"],
+  "provisionableRoles": ["LECTURER", "CLASS_REP", "STUDENT"]
+}
+```
+
+— not the envelope. `role` is one of the seven of `RoleEnum` (`SUPER_ADMIN`, `NATIONAL_ADMIN`,
+`ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT`), `office` is
+`SYSTEM`/`NATIONAL`/`ZONAL`/`SCHOOL`, `zone` and `school` are the slice of the hierarchy the login
+belongs to, `studentId`/`lecturerId` name the person row behind it, `classRepOf` the class years a class
+representative fills (D17), `permissions` is what the SPA may show buttons for and `provisionableRoles`
+the roles it may hand out through `POST /api/users`.
 
 | Endpoint | Body | Success |
 | --- | --- | --- |
@@ -518,8 +570,20 @@ Session cookie, not a token: `POST /api/auth/login` sets `SCHOOLSESSION` (`HttpO
 
 - **Who may call what**: `/api/auth/login`, `/api/auth/csrf`, `/v3/api-docs/**`, `/swagger-ui/**` and
   `/error` are public. Everything else needs a session — `/api/auth/me` and `POST /api/auth/logout`
-  included, for every role. `POST`/`PUT`/`DELETE` on the resource paths and every verb on
-  `/api/users/**` + `/api/roles/**` need `ADMIN`. Row-level scoping is not built yet.
+  included, for every role. Reads are open to every signed-in role; each resource has exactly one writer
+  office:
+
+  | Writer | Writes |
+  | --- | --- |
+  | `SUPER_ADMIN` | `/api/roles`, plus every column below |
+  | `NATIONAL_ADMIN` | `/api/zones`, `/api/academic-years`, `/api/terms`, `/api/programmes`, `/api/courses`, `/api/fee-types`, `/api/fee-structures` (the national catalogue) |
+  | `ZONAL_ADMIN` | `/api/schools` |
+  | `SCHOOL_ADMIN` | the school's own data: school classes, class years, offerings, students, lecturers, enrollments, invoices, payments, and the attendance register |
+  | `LECTURER` | marks (`/api/coursework-results`, `/api/annual-exam-results`) and the attendance sessions and records of the courses it teaches |
+  | `CLASS_REP` | `/api/attendance-records` only — the register of the class year it represents (D17) |
+  | any office | `/api/users` (delegated: super → everything but another super, national → zonal and below, zonal → school-level, school → lecturer/class-rep/student) and `/api/imports` |
+
+  Anything else that writes is refused. Row-level scoping (this school, this zone) is not built yet.
 - **CSRF**: every unsafe method must echo the non-`HttpOnly` `XSRF-TOKEN` cookie in the
   `X-XSRF-TOKEN` header (`axios` does this automatically with `withCredentials`). `GET /api/auth/csrf`
   exists so the SPA can obtain the cookie before its first write — including the login itself.
@@ -531,6 +595,64 @@ Session cookie, not a token: `POST /api/auth/login` sets `SCHOOLSESSION` (`HttpO
   `APP_BOOTSTRAP_ADMIN_USERNAME` / `APP_BOOTSTRAP_ADMIN_PASSWORD`; without them the app starts with
   roles but no accounts. `mvn spring-boot:run` activates the local `dev` profile, which seeds
   `superadmin` / `Superadmin@123` — that account exists for this machine only and never ships in a jar.
+
+### 8.9 Bulk import
+
+`GET /api/imports` lists the resources a spreadsheet may fill (`schools`, `programmes`, `courses`,
+`students`, `lecturers`) and, for each, its columns, their type, whether they are required and the value
+a blank cell falls back to. `POST /api/imports/{resource}` takes rows of **text** cells and answers a
+per-row verdict — it never receives a file, so the browser does the CSV parsing:
+
+```json
+{ "dryRun": true,
+  "rows": [ { "rowNumber": 2, "values": { "name": "Main Campus", "status": "ACTIVE" } } ] }
+```
+
+- `dryRun: true` runs every row through the real create and **rolls it back**, so the preview cannot
+  disagree with the commit; a commit (`false`) keeps the rows that passed.
+- The reply is `ImportReport` — `{ resource, dryRun, total, valid, created, failed, rows[] }` with each
+  row `{ rowNumber, status: VALID|CREATED|FAILED, id, message, fieldErrors }` (`rowNumber` is the CSV
+  line, header included) — not the envelope.
+- A reference is a **name**, not an id: `schoolName` must match exactly one active school, and a person
+  row carries its own `username`/`password` so the account is created with the role fixed per resource.
+- Unknown columns are ignored, more than 500 rows is a `400`, and each row commits in its own
+  transaction — so a corrected file can be imported again. Full contract: `specs/10` §8.
+
+### 8.10 Billing run
+
+`POST /api/invoices/bulk` creates one term's invoice for every enrolled student of a selection — a
+campus, optionally a few of its class years — instead of one invoice per click. The body is not the
+envelope; it answers a per-student report:
+
+```json
+{ "dryRun": true, "termId": 4, "currency": "USD",
+  "items": [ { "feeTypeId": 2 }, { "feeTypeId": 3, "amount": 15.00 } ],
+  "selector": { "schoolId": 1, "classAcademicYearIds": [7, 8] },
+  "onExisting": "SKIP" }
+```
+
+- **The server resolves the roster**, because a page holds 100 rows and a school is bigger: it reads the
+  enrollments of the term's academic year and bills only `ENROLLED` students. `studentIds` may narrow
+  that set; an id it does not resolve is reported as `FAILED`, never dropped.
+- **A school office bills its own campus.** `schoolId` in the example above is optional: the campus comes
+  from the session, so a school office may omit it (or repeat its own) and naming another one is a `403`
+  (`"A school office bills its own school"`). An office with no school of its own — the system
+  administrator — has to name one, or the run is a `400`. The guard reaches the narrow list too: a
+  `studentIds` entry of another campus is a `FAILED` row, `"Student belongs to another school"`. A class
+  year of another campus, or of another academic year than the term's, is one batch-level `400`. This is
+  the first enforced slice of row-level scoping (`ROADMAP` T1c, decision D19).
+- **A line without `amount` is priced from the national price list** (fee type + currency) and the amount
+  is copied onto the invoice, so a later price change never rewrites an issued bill. A fee type without a
+  price stops the run with one `400`.
+- **Every student goes through the invoice create path**, in its own transaction, after locking the
+  student row — the same rules, the same messages, and two clerks cannot both bill the same student.
+- **The reply is `BulkInvoiceReport`** — `{ dryRun, termId, currency, total, valid, created, skipped,
+  failed, rows[] }` with each row `{ studentId, studentLabel, status: VALID|CREATED|SKIPPED|FAILED,
+  invoiceId, invoiceNumber, message }`. `SKIPPED` means an invoice already exists (`onExisting`, default),
+  `FAIL` turns the same collision into a `FAILED` row instead; a re-run of a partially failed batch
+  therefore bills exactly the missing students.
+- `dryRun: true` runs the same statements and rolls each row back. A run is limited to 500 students.
+  Full contract: `specs/10` §9; the screen is `/finance/invoices/billing`.
 
 ## 9. Domain model
 
@@ -567,7 +689,7 @@ The exhaustive list, including which service enforces each rule, is in
 
 ## 10. Data and migrations
 
-- **Flyway owns the schema.** `V1__initial_schema.sql` creates all 22 tables, their unique
+- **Flyway owns the schema.** `V1__initial_schema.sql` creates all the tables, their unique
   constraints, foreign keys and enum columns — and is **frozen**: editing an applied migration
   breaks every existing database with a checksum mismatch.
 - Every change is a new numbered file in `src/main/resources/db/migration/`
@@ -595,7 +717,7 @@ A change is done when the gates for **both** sides it touches pass and the match
 
 | Item | Detail |
 | --- | --- |
-| Suite | `BackendWorkflowTests` (workflow scenarios), `SecurityWorkflowTests` (login, `/me`, CSRF cookie/header, role gate, sign-out for every role, session revocation), `SchoolManagementSystemApplicationTests` (context load) and `ApiExceptionHandlerTests` — 27 tests today |
+| Suite | `BackendWorkflowTests` (workflow scenarios, including a school's zone round-trip: bare `zoneId` in, `Reference` out, an omitted id keeps the stored zone), `SecurityWorkflowTests` (login, `/me`, CSRF cookie/header, every column of the writer matrix (an empty body is `400` for an allowed role and `403` for a refused one), delegated provisioning, sign-out for every role, session revocation), `BootstrapAdminWorkflowTests` (the `dev` seed, one login per role), `ImportWorkflowTests` (dry run writes nothing, a commit keeps the good rows, references resolve by name), `BulkBillingWorkflowTests` (a dry run writes nothing, a commit bills at the price-list amount on the caller's own campus, another campus is a `403`, a re-run is `SKIPPED`), `MigrationMergeTests` (a scratch H2 migrated to `V2`, seeded, then to `V3`), `SchoolManagementSystemApplicationTests` (context load) and `ApiExceptionHandlerTests` — 64 tests today |
 | Command | `mvn -B test` |
 | Database | In-memory H2 in `MODE=MariaDB`, migrations replayed by Flyway, `ddl-auto=validate`, no external DB |
 | Style | `@SpringBootTest` workflow tests over real HTTP paths; assert status codes plus the `fields`/`audit` envelope, not internal classes |
@@ -616,7 +738,9 @@ introduces), and never weaken the test configuration to make a test pass.
 
 Test files sit next to the code as `*.test.ts(x)`; the first UI test run may need
 `npm run test:browser:install`. Existing examples: `src/api/client.test.ts` (error normalisation),
-`src/hooks/use-table-url-state.test.ts`, `src/lib/*.test.ts`, `src/components/*.test.tsx`.
+`src/hooks/use-table-url-state.test.ts`, `src/lib/*.test.ts`, `src/components/*.test.tsx` and
+`src/features/imports/csv.test.ts` (the bulk-import CSV codec — parsing, header mapping, row numbers,
+the report).
 `src/routes/**` is excluded from coverage, so keep logic out of route files.
 
 `npm run format` fixes formatting for you; do not silence lint rules with `eslint-disable`
@@ -642,11 +766,12 @@ in. Before calling a change finished, grep your diff for the four drift points �
 
 | Area | Today | Intended |
 | --- | --- | --- |
-| Authentication | Session-cookie login/`me`/logout/CSRF with `ADMIN` gates on every write (`security/`, [§8.8](#88-authentication-and-csrf)), `/sign-in` in the SPA, a guard on every screen and a role-aware shell (`visibleNavGroups`, `useCanWrite`, `<AdminOnly>`) | Row-level scoping per actor (`ROADMAP` T1) — until then the actor model is coarse: any session reads every resource |
-| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years), `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams), `/finance/*` (`/finance/fees` + structures, `/finance/invoices`, `/finance/payments`) and `/system/users-and-roles` + roles are real screens behind their group sidebars | Every sidebar entry is a real screen; only `/system/help-center` still renders the template page |
-| Dashboard | `/` is a group launcher; each group dashboard counts real rows through `countResource` and every card drills into its list | Aggregates for enrolments, attendance and outstanding balances (`ROADMAP` T2) |
-| Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope — settled in `ROADMAP` D3: the frontend models the flat shape explicitly | Unchanged unless an items projection is ever needed |
-| Restore / bulk / cursor paging | Not implemented | Restore soft-deleted rows, bulk import, cursor pagination |
+| Authentication | Session-cookie login/`me`/logout/CSRF with one writer column per resource (`security/`, [§8.8](#88-authentication-and-csrf)), `/sign-in` in the SPA, a guard on every screen and one role-aware shell (`visibleNavSections`, `useCan`, `<Can>`, `PageHeading permission`); seven roles in four offices, one `dev` login per administrator level and per school person | Row-level scoping per actor (`ROADMAP` T1c) — until then any session reads every resource, except the billing run, which already refuses another campus (`POST /api/invoices/bulk`) |
+| Roles and offices | `SUPER_ADMIN`, `NATIONAL_ADMIN`, `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT` (`ROADMAP` D16), with `/api/zones` as the level between national and school; `/system/users-and-roles` shows the role and the zone/school of each account | A zone screen in the SPA, and row-level scoping so an office only sees its own slice |
+| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years), `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams), `/finance/*` (`/finance/fees` + structures, `/finance/invoices` + billing run, `/finance/payments`), `/system/users-and-roles` + roles and `/system/imports` (CSV bulk import) are real screens inside the one shell, each shown only to the roles that can use it | Every sidebar entry is a real screen; only `/system/help-center` still renders the template page |
+| Dashboard | `/` is the home dashboard — one card per group the signed-in role can reach; each group dashboard counts real rows through `countResource` and every card drills into its list | Aggregates for enrolments, attendance and outstanding balances (`ROADMAP` T2) |
+| Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope — settled in `ROADMAP` D3: the frontend models the flat shape explicitly; `POST /api/invoices/bulk` answers `BulkInvoiceReport` (§8.10) | Unchanged unless an items projection is ever needed |
+| Restore / bulk / cursor paging | Row import exists (§8.9: CSV in the browser, dry run then commit, per-row report) and so does the invoice billing run (§8.10, `ROADMAP` D19) | Restore soft-deleted rows, other bulk operations, cursor pagination |
 | Reporting | Results exist as data only | Transcripts, statements of account, receipt and invoice PDFs |
 | Race behaviour | Concurrent duplicates are caught by DB constraints and surface as `409 "The operation conflicts with existing data"` | Friendlier, resource-specific messages |
 | Notifications, file uploads, multi-tenancy | Out of scope for now | — |

@@ -1,5 +1,5 @@
 export { PageHeading } from './page-heading'
-export { AdminOnly } from './admin-only'
+export { Can } from './can'
 export { ModuleTabs, type ModuleTab } from './module-tabs'
 export { ListEmpty, ListError, ListSkeleton } from './list-state'
 export { DeleteRecordDialog } from './delete-record-dialog'

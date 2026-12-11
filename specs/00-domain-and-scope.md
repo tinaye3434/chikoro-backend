@@ -1,23 +1,31 @@
 # 00 — Domain, scope and status
 
-Last verified: 2026-12-08
+Last verified: 2026-12-10
 
 ## Scope
 
 Single-school-group administration for a school management system: campuses, academic
 calendar, classes, courses, people (students/lecturers), enrolments, attendance, results and
 finance (fees → invoices → payments). One REST API (Spring Boot) plus one SPA (React) that
-consumes it.
+consumes it; an administrator can also seed records from a spreadsheet (`10-api-contract.md` §8).
 
-**Actor model today.** Every `/api/**` endpoint outside `/api/auth/**` needs a session cookie: reads
-are open to any signed-in role, writes and `/api/users/**` / `/api/roles/**` are `ADMIN` only, and
-unsafe methods also carry the CSRF header. `RoleEnum` (`ADMIN`, `LECTURER`, `STUDENT`, `GUARDIAN`)
-is the source of truth for roles; `Role` rows are seeded from it. The contract is §7 of
-`10-api-contract.md`.
+**Actor model today.** Every `/api/**` endpoint outside `/api/auth/**` needs a session cookie, and
+unsafe methods also carry the CSRF header. The seven roles of `RoleEnum` (`SUPER_ADMIN`,
+`NATIONAL_ADMIN`, `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT`) form four offices,
+and every resource has exactly one writer column: the super administrator writes every column, national
+writes the zones, the roles and the national catalogue, zonal writes the schools, the school office
+writes the people and the money of its school, the lecturer owns the marks and the attendance sessions,
+the class representative the attendance records, and `/api/users` is delegated downwards. Reads are open
+to every signed-in role. The contract is §7 of `10-api-contract.md`; the decisions are D12, D16 and D17
+in `ROADMAP.md`.
 
-**Intended actors** (product intent; only the coarse `ADMIN` gate is enforced so far): registrar/admin
-(everything), lecturer (attendance + results for their courses), student or guardian (read-only
-invoices). Row-level scoping is still open under T1 in `ROADMAP.md`.
+**Chain of offices.** National office → zones → schools → people. The national office sets the
+calendar, the programmes, the courses and the national price list; a zonal office creates and
+maintains the schools of its zone; the school office runs its own people, classes, attendance,
+results and money. A lecturer writes the marks and opens the sessions, a class representative fills the
+register, and a student login only reads. Row-level scoping —
+*which* school or zone a caller may touch — is still open under T1c in `ROADMAP.md`, apart from the
+billing run, which already bills its own campus and refuses another.
 
 ## How the entities fit together
 
@@ -58,7 +66,7 @@ Rules of the graph worth remembering:
 
 | Area | Rule | Where | Failure |
 | --- | --- | --- | --- |
-| Uniqueness | `Role.name`, `User.username`, `AcademicYear.name` per school, `Term.termNumber` per year, `Programme.code`, `Course.code`, `FeeType.code`, `Payment.receiptNumber` | each `*Service` | `409` |
+| Uniqueness | `Role.name`, `User.username`, `AcademicYear.name` (national), `Term.termNumber` per year, `Programme.code`, `Course.code`, `FeeType.code`, `FeeStructure` per `(fee type, currency)` (national), `Payment.receiptNumber` | each `*Service` | `409` |
 | Uniqueness | one `ClassAcademicYear` per (class, year); one `ClassCourse` per (class-year, course); one coursework/annual result per (student, key); one attendance record per (student, session); one student/lecturer per `User`; one enrolment per (student, class-year); duplicate student email | each `*Service` | `409` |
 | Calendar | `endDate` on/after `startDate`; term dates inside the academic year; attendance session inside the term; enrolment date inside the academic year; academic year inside the class duration; `studyYear` ≤ programme `durationYears` | `DomainSupport.ordered`, `TermService`, `AttendanceSessionService`, `StudentEnrollmentService`, `ClassAcademicYearService` | `400` |
 | Marks | `0 ≤ mark ≤ maxMark`, `maxMark > 0` | `ResultSupport` | `400` |
@@ -70,17 +78,17 @@ Rules of the graph worth remembering:
 Cross-school links raise `400` with "`<label>` belongs to another school"
 (`DomainSupport.sameSchool`).
 
-## Module status matrix (2026-12-08)
+## Module status matrix (2026-12-10)
 
-Every page lives under a group prefix; `/` is the group launcher (decision D4 in `ROADMAP.md`). The
-shells are `routes/_authenticated/_launcher/` (`LauncherLayout`, no sidebar) and
-`routes/_authenticated/<group>/route.tsx` (`GroupLayout`, sidebar). "`ComingSoonPage`" means the
-group's `<group>/$module.tsx` catch-all serves the placeholder **inside that group's shell**; there is
-no feature folder for it yet.
+Every page lives under a group prefix (decision D4 in `ROADMAP.md`), and every one of them renders inside the
+same shell (`components/layout/dashboard-layout.tsx`, mounted by `routes/_authenticated/route.tsx`; decision D18):
+one sidebar for all seven roles, filtered by the `roles` arrays in
+`components/layout/data/sidebar-data.ts`. "`ComingSoonPage`" means the group's `<group>/$module.tsx` catch-all
+serves the placeholder **inside that shell**; there is no feature folder for it yet.
 
 | Group | Route | Backend endpoints | Frontend |
 | --- | --- | --- | --- |
-| — | `/` | — (launcher is static; dashboards only count) | launcher, `features/dashboard/launcher.tsx` |
+| — | `/` | — (the home dashboard is static; the group dashboards only count) | `features/dashboard/home.tsx` |
 | Academics | `/academics` | counts over `/api/schools`, `/api/programmes`, `/api/courses`, `/api/academic-years`, `/api/school-classes`, `/api/class-academic-years`, `/api/class-courses` | dashboard, `features/dashboard/groups/academics.tsx` |
 | Academics | `/academics/schools` | `/api/schools` | **implemented** (`features/schools/`) |
 | Academics | `/academics/programmes` | `/api/programmes` | **implemented** (`features/programmes/`) |
@@ -95,16 +103,21 @@ no feature folder for it yet.
 | People | `/people/results` | `/api/coursework-results`, `/api/annual-exam-results` | **implemented** (`features/coursework-results/`, `features/annual-exam-results/`) |
 | Finance | `/finance` | counts over `/api/fee-types`, `/api/fee-structures`, `/api/invoices`, `/api/payments` | dashboard, `features/dashboard/groups/finance.tsx` |
 | Finance | `/finance/fees` | `/api/fee-types`, `/api/fee-structures` | **implemented** (`features/fee-types/`, `features/fee-structures/`) |
-| Finance | `/finance/invoices` | `/api/invoices` (+ `/{id}/items`) | **implemented** (`features/invoices/`) — flat `InvoiceResponse`, nested line-item editor |
+| Finance | `/finance/invoices` | `/api/invoices` (+ `/{id}/items`, `/bulk`) | **implemented** (`features/invoices/`, `features/invoice-billing/`) — flat `InvoiceResponse`, nested line-item editor, and a third tab for the billing run (D19) |
 | Finance | `/finance/payments` | `/api/payments` | **implemented** (`features/payments/`) — bare `invoiceId`, `listInvoiceOptions()` labels, invoice → payments drill-down |
 | System | `/system` | counts over `/api/users`, `/api/roles` | dashboard, `features/dashboard/groups/system.tsx` |
 | System | `/system/users-and-roles` | `/api/users`, `/api/roles` | **implemented** (`features/users/`, `features/roles/`) — write-only password, reset via `POST /api/users/{id}/password` |
+| System | `/system/imports` | `/api/imports` | **implemented** (`features/imports/`) — a CSV is parsed in the browser, checked (dry run), committed, and its report downloaded; not a paged list |
 | System | `/system/settings/*` | — | template pages (`features/settings/`) |
 | System | `/system/help-center` | — | template page |
 
 ## Explicitly out of scope (do not invent)
 
 - Multi-tenancy, file uploads, notifications, reporting beyond the result resources, soft-delete
-  restore endpoints, bulk operations, cursor pagination. Authentication itself **is** in scope now
+  restore endpoints, bulk operations **beyond the row import of `10-api-contract.md` §8 and the invoice
+  billing run of §9**, cursor pagination. The import is not a file upload: the browser reads the CSV and
+  posts text cells, so the server still takes JSON; the billing run is not a general batch endpoint
+  either — it creates one resource, per student, through the same service a typed create uses.
+  Authentication itself **is** in scope now
   (`security/`), and so is the per-role UI (the nav and the write affordances follow the session's
-  role); row-level scoping is not yet.
+  role); row-level scoping is not yet, apart from the billing run's campus guard (§9).

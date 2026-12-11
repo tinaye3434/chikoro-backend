@@ -6,28 +6,95 @@ import { apiClient } from './client'
  * set the write gates are built on. Declared as a value array like every other
  * enum in `src/api/`, so the union, the labels and the roles form all read from
  * this one list (`specs/31-frontend-backend-sync.md` §D).
+ *
+ * Seven roles in four offices (`specs/10-api-contract.md` §7, decisions D12, D16 and D17): the
+ * super, national, zonal and school administrators write - each in its own
+ * column - while the lecturer owns the marks, the class representative the
+ * register and the student reads.
  */
-export const ROLE_NAMES = ['ADMIN', 'LECTURER', 'STUDENT', 'GUARDIAN'] as const
+export const ROLE_NAMES = [
+  'SUPER_ADMIN',
+  'NATIONAL_ADMIN',
+  'ZONAL_ADMIN',
+  'SCHOOL_ADMIN',
+  'LECTURER',
+  'CLASS_REP',
+  'STUDENT',
+] as const
 
 export type RoleName = (typeof ROLE_NAMES)[number]
 
 /** UI wording for `RoleEnum`; the API value is the bare enum name. */
 export const ROLE_LABELS: Record<RoleName, string> = {
-  ADMIN: 'Administrator',
+  SUPER_ADMIN: 'Super administrator',
+  NATIONAL_ADMIN: 'National administrator',
+  ZONAL_ADMIN: 'Zonal administrator',
+  SCHOOL_ADMIN: 'School administrator',
   LECTURER: 'Lecturer',
+  CLASS_REP: 'Class representative',
   STUDENT: 'Student',
-  GUARDIAN: 'Guardian',
+}
+
+/** The three levels of the hierarchy; `AuthUserResponse.office` carries one of these. */
+export type OfficeName = 'SYSTEM' | 'NATIONAL' | 'ZONAL' | 'SCHOOL'
+
+/** UI wording for `OfficeName`; the account menu reads it. */
+export const OFFICE_LABELS: Record<OfficeName, string> = {
+  SYSTEM: 'System',
+  NATIONAL: 'National office',
+  ZONAL: 'Zonal office',
+  SCHOOL: 'School office',
 }
 
 /**
+ * `RoleEnum.permissions()` — the write areas the server allows for this session.
+ * They mirror the writer matrix in `SecurityConfig`: the super administrator
+ * writes every column, national writes the national catalogue, zonal writes the
+ * schools, the school office writes the people and the money, a lecturer owns
+ * the marks and the register, and a class representative only the register
+ * (D16, D17). `/api/roles` is the super administrator\''s alone and `/api/users`
+ * is delegated. Reads need no permission: every signed-in role may read.
+ */
+export type Permission =
+  | 'zones:write'
+  | 'roles:write'
+  | 'users:write'
+  | 'catalogue:write'
+  | 'schools:write'
+  | 'school-data:write'
+  | 'attendance-sessions:write'
+  | 'attendance-records:write'
+  | 'results:write'
+  | 'imports:write'
+
+/** The four roles that own an administrator login; the rest are the people of a school. */
+export const OFFICE_ROLES: readonly RoleName[] = [
+  'SUPER_ADMIN',
+  'NATIONAL_ADMIN',
+  'ZONAL_ADMIN',
+  'SCHOOL_ADMIN',
+]
+
+/** A `{ id, label }` reference, the shape `EntityMapper.ref` produces. */
+type Reference = { id: number; label: string }
+
+/**
  * `AuthUserResponse` (`specs/10-api-contract.md` §7) — the one body that is not a
- * `ResourceResponse`. `role` is what the write gates are built on: reads need
- * any session, writes need `ADMIN`.
+ * `ResourceResponse`. `permissions` is what the write gates are built on; `zone`
+ * and `school` say which slice of the hierarchy this session belongs to.
  */
 type AuthUser = {
   id: number
   username: string
   role: RoleName
+  office: OfficeName
+  zone: Reference | null
+  school: Reference | null
+  studentId: number | null
+  lecturerId: number | null
+  classRepOf: Reference[]
+  permissions: Permission[]
+  provisionableRoles: RoleName[]
 }
 
 /** Every failure that means "no session" rather than "the call is broken". */
