@@ -22,12 +22,12 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   so the school office loses its mark override); `V4__super_admin_and_class_rep.sql` inserts the two new
   role rows, retires `GUARDIAN` with the accounts that held it and adds
   `student_enrollments.class_representative`; `RolesBootstrap` retires a role row the enum dropped and
-  promotes the configured bootstrap account to `SUPER_ADMIN`. (`TBD`)
+  promotes the configured bootstrap account to `SUPER_ADMIN`. (`25a8da2`)
 - Backend: the class representative (D17) - a student that fills the attendance register of the class
   year its enrolment marks, at most one active representative per class year (`409` from
   `StudentEnrollmentService`), with `CurrentUser` carrying `studentId`/`lecturerId`/`classRepOf`
   (`serialVersionUID` 3) and `AuthUserResponse` adding those plus `provisionableRoles`, so one session
-  probe tells the SPA whose register and which roles it may write. (`TBD`)
+  probe tells the SPA whose register and which roles it may write. (`25a8da2`)
 - Backend: the invoice billing run (D19) - `POST /api/invoices/bulk` (`InvoiceController#bulk`,
   `InvoiceBillingService`) creates one term invoice per enrolled student of a `selector` (school, optional
   class years) narrowed by `studentIds`, prices a line from the national price list when it leaves
@@ -35,18 +35,18 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   lock, rolls every row back on `dryRun`, and answers a `BulkInvoiceReport` of
   `VALID`/`CREATED`/`SKIPPED`/`FAILED` rows (`onExisting: SKIP` by default, max 500 students). No
   migration and no `SecurityConfig` change: the route inherits the school office's column on
-  `/api/invoices/**`. (`TBD`)
+  `/api/invoices/**`. (`25a8da2`)
 - Frontend: `/finance/invoices/billing` - a third tab on the invoices entry (`features/invoice-billing/`)
   that posts the run and renders its report: selection in the URL (`parseBillingSearch`), fee lines and
   `onExisting` on the page, "Check" then "Bill N students" over one mutation like `/system/imports`,
   `useCan('school-data:write')`, `['invoices']` invalidated after a commit, and the price list shown under
-  each line. 310 tests in 44 files (`search.test.ts` added). (`TBD`)
+  each line. 310 tests in 44 files (`search.test.ts` added). (`25a8da2`)
 - Docs: `specs/00`, `10` §9, `11`, `30` *Billing run*, `40`, `ROADMAP` phase 19 + D19, `README.md`
-  §2/§8.10/§12 and `AGENTS.md` follow the billing run. (`TBD`)
+  §2/§8.10/§12 and `AGENTS.md` follow the billing run. (`25a8da2`)
 - Frontend: `api/auth.ts` declares the seven roles, `OfficeName` gains `SYSTEM`, the `Permission` union
   gains `attendance-sessions:write`/`attendance-records:write`/`results:write`, `AuthUser` carries
   `studentId`, `lecturerId`, `classRepOf` and `provisionableRoles`, and the sidebar registry shows
-  `/system/users-and-roles` and `/system/imports` to the super administrator. (`TBD`)
+  `/system/users-and-roles` and `/system/imports` to the super administrator. (`25a8da2`)
 - Frontend: one dashboard shell for every role (ROADMAP D18) - `routes/_authenticated/route.tsx` mounts
   `components/layout/dashboard-layout.tsx` around every screen, `/` becomes the home dashboard
   (`features/dashboard/home.tsx`, one card per group the role can reach), and `GroupLayout`,
@@ -58,26 +58,26 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   the `permission` of its own "Add …" (the marks ask for `results:write`, the register for
   `attendance-records:write`, the sessions for `attendance-sessions:write`, so the school office lost
   its marks button and the lecturer gained one), and `UserFormDialog` offers only
-  `AuthUserResponse.provisionableRoles`, labelled through `ROLE_LABELS`. (`TBD`)
+  `AuthUserResponse.provisionableRoles`, labelled through `ROLE_LABELS`. (`25a8da2`)
 - Backend: the office model and the zone level (D12) - `RoleEnum` becomes the six roles
   (`NATIONAL_ADMIN`, `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `STUDENT`, `GUARDIAN`) carrying
   `office()`, `permissions()` and `canProvision()`; a new `/api/zones` resource (entity, repository,
   DTO, service, controller, mapper) written by the national office only; `V2__zones_and_user_scope.sql`
   adds the `zones` table, nullable `schools.zone_id`, `users.zone_id`/`users.school_id` and renames the
   old `ADMIN` role to `NATIONAL_ADMIN`; `/api/auth/me` now returns `office`, `zone`, `school` and
-  `permissions`, and `CurrentUser` carries the flattened scope in the session. (`TBD`)
+  `permissions`, and `CurrentUser` carries the flattened scope in the session. (`25a8da2`)
 - Backend: `security/DevSeedRunner` (`dev` profile, `@Order(2)`, D15) seeds one working login per role -
   `zonaladmin`, `schooladmin`, `lecturer1`, `student1`, `guardian1` - plus the `Demo Zone` / `Demo Campus`
   they hang off, from `app.seed.*` properties in the form `username:password`; blank seeds nothing and a
-  second boot adds nothing, so every column of the writer matrix is testable in the SPA. (`TBD`)
+  second boot adds nothing, so every column of the writer matrix is testable in the SPA. (`25a8da2`)
 - Backend: delegated provisioning (D14) - every office may call `/api/users`, and
   `RoleEnum.canProvision()` caps what it may create (national any role, zonal the school-level roles,
-  school lecturer/student/guardian), with `ForbiddenException` (`403`) for anything above. (`TBD`)
+  school lecturer/student/guardian), with `ForbiddenException` (`403`) for anything above. (`25a8da2`)
 - Frontend: the shell now gates on the server's permission list - `api/auth.ts` declares the six roles,
   `OFFICE_LABELS`, `OFFICE_ROLES` and the `Permission` union, `useCan('<area>:write')` +
   `<Can permission='…'>` (`components/crud/can.tsx`, replacing `AdminOnly`) wrap every row
   Edit/Delete/Reset button with its resource's writer permission, the account menu shows the role, its
-  office and its zone/school, and the `/system/imports` screen uses `useCan('imports:write')`. (`TBD`)
+  office and its zone/school, and the `/system/imports` screen uses `useCan('imports:write')`. (`25a8da2`)
 - Backend: the resource API - 22 CRUD resources on the `ResourceResponse` envelope, soft delete on
   `DELETE`, per-resource filter and sort allow-lists, Flyway-owned MariaDB schema (22 tables in
   `V1__initial_schema.sql`). (`3308b5d`)
@@ -398,7 +398,7 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   `/finance/invoices/billing` reads the campus from `GET /api/auth/me`, drops the school picker for a
   school office, and lists only the class years of the chosen term's academic year (`lookups.ts` gains
   `detail`, `TermOption.academicYearId`, `listClassYearOptionsForSchool(schoolId, academicYearId)`). 64
-  backend tests. (`TBD`)
+  backend tests. (`25a8da2`)
 
 - Backend + frontend: the calendar and the price list become national (D13) - `V3__national_calendar_and_price_list.sql`
   merges the per-school rows (academic years by name, oldest wins; fee structures by `(fee_type, currency)`,
@@ -410,14 +410,14 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   in `ClassAcademicYearService`, `SchoolClassService` and `InvoiceService` go with the column;
   `/academics/academic-years` and `/finance/fees/structures` drop the school column, facet and form field.
   `BackendWorkflowTests` gains `keepsTheCalendarAndPriceListNational` and `MigrationMergeTests` seeds a
-  pre-V3 database to prove the merge (45 tests). (`TBD`)
+  pre-V3 database to prove the merge (45 tests). (`25a8da2`)
 
 - Security: the single `ADMIN` gate becomes a writer matrix (D12) - `SecurityConfig` gives every
   resource exactly one writer office (national: zones, roles, academic years, terms, programmes,
   courses, fee types, fee structures; zonal: schools; school: everything that carries a `schoolId`),
   keeps every read open to a signed-in role, delegates `/api/users` to all three offices and **refuses**
   any write it does not list, instead of the old "signed-in may write" fallback. `GET /api/imports`
-  stays readable by every role; `POST /api/imports/{resource}` is office-only. (`TBD`)
+  stays readable by every role; `POST /api/imports/{resource}` is office-only. (`25a8da2`)
 
 - Frontend: `src/api/client.ts` sets `withCredentials: true`, so the browser attaches the HttpOnly
   `SCHOOLSESSION` cookie and axios echoes `XSRF-TOKEN` as `X-XSRF-TOKEN` on unsafe methods. The API
@@ -481,7 +481,7 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 - API + UI: the `schoolId` filter on `/api/academic-years`, `/api/terms` and `/api/fee-structures`, the
   `schoolId` payload field on academic years and fee structures, and the `school` column/facet/form field
   on the two screens - the calendar and the price list are national (D13), so there is no school to filter
-  or pick. `DomainSupport.sameSchool` keeps its two remaining callers (class-course and enrolment). (`TBD`)
+  or pick. `DomainSupport.sameSchool` keeps its two remaining callers (class-course and enrolment). (`25a8da2`)
 
 - Frontend: template leftovers the new table stack made visibly dead - `data-table/bulk-actions.tsx`
   (no bulk endpoints exist) and the duplicated option loaders in `api/students.ts`. (`71f61db`)
@@ -507,7 +507,7 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   (`Reference | null`) and `SchoolInput` a bare `zoneId`, the dialog gained a zone `Select` fed by
   `listZoneOptions()` (`queryKeys.zoneOptions`, under the `zones` prefix, so a zone write refreshes it)
   that starts on the caller's own zone for a zonal administrator, and the table and details dialog show
-  the zone. (`TBD`)
+  the zone. (`25a8da2`)
 - Backend: `GET /api/auth/csrf` sent **two** `Set-Cookie: XSRF-TOKEN` headers - the filter chain
   persists the token when `SpaCsrfTokenRequestHandler` resolves it eagerly, and the endpoint then saved
   a freshly generated one on top. The browser keeps one value while the SPA echoes the other, so the
