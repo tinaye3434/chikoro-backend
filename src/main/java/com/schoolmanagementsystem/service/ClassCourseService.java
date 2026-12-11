@@ -5,12 +5,14 @@ import com.schoolmanagementsystem.dto.EntityMapper;
 import com.schoolmanagementsystem.dto.ResourceResponse;
 import com.schoolmanagementsystem.entity.ClassAcademicYear;
 import com.schoolmanagementsystem.entity.ClassCourse;
-import com.schoolmanagementsystem.entity.Lecturer;
+import com.schoolmanagementsystem.entity.Staff;
+import com.schoolmanagementsystem.enums.StaffType;
+import com.schoolmanagementsystem.exception.BusinessValidationException;
 import com.schoolmanagementsystem.exception.ConflictException;
 import com.schoolmanagementsystem.repository.ClassAcademicYearRepository;
 import com.schoolmanagementsystem.repository.ClassCourseRepository;
 import com.schoolmanagementsystem.repository.CourseRepository;
-import com.schoolmanagementsystem.repository.LecturerRepository;
+import com.schoolmanagementsystem.repository.StaffRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,18 +24,18 @@ public class ClassCourseService extends BaseCrudService<ClassCourse, ResourceRes
     private final ClassCourseRepository classCourseRepository;
     private final ClassAcademicYearRepository classYearRepository;
     private final CourseRepository courseRepository;
-    private final LecturerRepository lecturerRepository;
+    private final StaffRepository staffRepository;
 
     public ClassCourseService(
             ClassCourseRepository classCourseRepository,
             ClassAcademicYearRepository classYearRepository,
             CourseRepository courseRepository,
-            LecturerRepository lecturerRepository) {
+            StaffRepository staffRepository) {
         super(classCourseRepository, "Class course");
         this.classCourseRepository = classCourseRepository;
         this.classYearRepository = classYearRepository;
         this.courseRepository = courseRepository;
-        this.lecturerRepository = lecturerRepository;
+        this.staffRepository = staffRepository;
     }
 
     @Transactional
@@ -65,7 +67,12 @@ public class ClassCourseService extends BaseCrudService<ClassCourse, ResourceRes
     private ResourceResponse save(ClassCourse classCourse, ClassCourseRequest request) {
         ClassAcademicYear classYear = require(
                 classYearRepository, request.classAcademicYearId(), "Class academic year");
-        Lecturer lecturer = require(lecturerRepository, request.lecturerId(), "Lecturer");
+        Staff lecturer = require(staffRepository, request.lecturerId(), "Staff");
+        // D20: the column is a staff row now, but marks belong to whoever teaches the course, so a
+        // profile of the school office cannot be assigned to it.
+        if (lecturer.getType() != StaffType.LECTURER) {
+            throw new BusinessValidationException("Class course lecturer must be a LECTURER");
+        }
         sameSchool(
                 classYear.getSchoolClass().getSchool().getId(),
                 lecturer.getSchool().getId(),

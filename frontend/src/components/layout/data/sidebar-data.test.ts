@@ -131,7 +131,7 @@ describe('visibleNavGroups', () => {
     expect(lecturer).not.toContain('/finance/fees')
     expect(lecturer).not.toContain('/finance/invoices')
     expect(lecturer).not.toContain('/academics/schools')
-    expect(lecturer).not.toContain('/people/lecturers')
+    expect(lecturer).not.toContain('/people/staff')
   })
 
   it('gives the class representative the register and the student-like set', () => {

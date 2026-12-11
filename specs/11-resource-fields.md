@@ -23,7 +23,7 @@ everything else is a JSON scalar. `id` + `audit` exist on every resource and are
 | `/api/courses` | `course` | `code`, `name` |
 | `/api/school-classes` | `schoolClass` | `name`, `school` **Ref**, `programme` **Ref**, `startAcademicYear` **Ref**, `endAcademicYear` **Ref** |
 | `/api/class-academic-years` | `classAcademicYear` | `studyYear`, `schoolClass` **Ref**, `academicYear` **Ref** |
-| `/api/lecturers` | `lecturer` | `firstName`, `lastName`, `gender` (`'M'`/`'F'`/null), `email`, `phoneNumber`, `user` **Ref** → username, `school` **Ref** |
+| `/api/staff` | `staff` | `firstName`, `lastName`, `gender` (`'M'`/`'F'`/null), `email`, `phoneNumber`, `type` (`StaffType`), `user` **Ref** → username, `school` **Ref** |
 | `/api/students` | `student` | `firstName`, `surname`, `email`, `studentNumber`, `address`, `phoneNumber`, `user` **Ref** → username, `school` **Ref** |
 | `/api/student-enrollments` | `studentEnrollment` | `student` **Ref** → student number, `classAcademicYear` **Ref** → *class name*, `enrollmentDate`, `status` (`EnrollmentStatus`) |
 | `/api/class-courses` | `classCourse` | `classAcademicYear` **Ref** → *class name*, `course` **Ref**, `lecturer` **Ref** → `"First Last"` |
@@ -47,7 +47,7 @@ everything else is a JSON scalar. `id` + `audit` exist on every resource and are
 | --- | --- |
 | `attendanceRecord.attendanceSessionId`, `courseworkResult.classCourseId`, `annualExamResult.classCourseId`, `payment.invoiceId`, `invoiceItem.invoiceId` are **bare ids**, while other relations are `Ref` | To show a label you must fetch the related list and look the id up |
 | `studentEnrollment.classAcademicYear` and `classCourse.classAcademicYear` label the **class name**, not the study year | Two different class-academic-years for one class share a label |
-| `classCourse.lecturer` label is `firstName + " " + lastName`; `lecturer` label style is not used elsewhere | Don't parse it back into parts |
+| `classCourse.lecturer` label is `firstName + " " + lastName`; that label style is not used elsewhere | Don't parse it back into parts. The field is still named `lecturer` (the `class_courses.lecturer_id` column kept its name in D20) while the person is a `staff` row |
 | `payment.currency` comes from the invoice, not the payment row | A payment's currency cannot be edited |
 | `attendanceRecord.present` is named `present` but comes from the entity's `status` field | The query filter is `status=true\|false` |
 | `invoice.status` and result `status` are server-derived | Never send them in create/update payloads |
@@ -69,10 +69,10 @@ a `field → message` object. Unannotated fields are optional; strings often acc
 | `/api/courses` | `code`*, `name`* |
 | `/api/school-classes` | `name`*, `schoolId`*, `programmeId`*, `startAcademicYearId`*, `endAcademicYearId`* |
 | `/api/class-academic-years` | `studyYear`* (≥1), `schoolClassId`*, `academicYearId`* |
-| `/api/lecturers` | `firstName`*, `lastName`*, `gender` (`'M'`/`'F'`), `email`* (valid), `phoneNumber`, `userId`*, `schoolId`* |
+| `/api/staff` | `firstName`*, `lastName`*, `gender` (`'M'`/`'F'`), `email`* (valid), `phoneNumber`, `type`* (`StaffType`), `userId`*, `schoolId`* |
 | `/api/students` | `firstName`*, `surname`*, `email`* (valid), `address`, `phoneNumber`, `schoolId`*, `userId`* |
 | `/api/student-enrollments` | `studentId`*, `classAcademicYearId`*, `enrollmentDate`, `status` (`ENROLLED` default server-side), `classRepresentative` (boolean, default `false`: this student fills that class year's register, at most one active representative per class year — D17) |
-| `/api/class-courses` | `classAcademicYearId`*, `courseId`*, `lecturerId`* |
+| `/api/class-courses` | `classAcademicYearId`*, `courseId`*, `lecturerId`* (a `staff` row whose `type` is `LECTURER`; anything else is `400` — D20) |
 | `/api/attendance-sessions` | `classCourseId`*, `termId`*, `sessionDate`* |
 | `/api/attendance-records` | `attendanceSessionId`*, `studentId`*, `status`* (boolean → becomes `fields.present`) |
 | `/api/coursework-results` | `studentId`*, `classCourseId`*, `termId`*, `mark`* (≥0), `maxMark`* (>0) |
@@ -98,6 +98,10 @@ had.
 without it stores `ACTIVE` and an update without it keeps the status the row already had
 (`DomainSupport.statusOrDefault`), so a create form never has to ask and an edited row can be sent back
 as it came.
+
+`type` on `/api/staff` is required and never defaulted by the API: the database default (`LECTURER`)
+exists only for the rows `V5` found in `lecturers`, so a create that leaves the type out is a `400`
+while the migration leaves old data valid.
 
 The billing run of `10-api-contract.md` §9 is the one request whose answer is a report, not a record:
 `BulkInvoiceReport` = `{ dryRun, termId, currency, total, valid, created, skipped, failed,

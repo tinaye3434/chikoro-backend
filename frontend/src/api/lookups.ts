@@ -95,11 +95,14 @@ export function listCourseOptions(): Promise<Reference[]> {
   return listOptions('/courses', { sort: 'name,asc', labelField: 'name' })
 }
 
-/** Lecturer options for `Select`s, sorted by last name; label is `First Last`. */
-export function listLecturerOptions(): Promise<Reference[]> {
-  return listOptions('/lecturers', {
+/** Staff options for `Select`s, sorted by last name; label is `First Last`. */
+export function listStaffOptions(): Promise<Reference[]> {
+  return listOptions('/staff', {
     sort: 'lastName,asc',
     label: (fields) => `${fields.firstName} ${fields.lastName}`,
+    // Only a teaching row may be assigned to a class course (D20), so the offering
+    // form is offered the lecturers instead of every accountant on the campus.
+    filters: { staffType: 'LECTURER' },
   })
 }
 

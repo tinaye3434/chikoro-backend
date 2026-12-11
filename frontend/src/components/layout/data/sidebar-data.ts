@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   GraduationCap,
   LifeBuoy,
+  MapPin,
   Settings,
   Upload,
   Users,
@@ -38,7 +39,7 @@ const academicsGroup: ModuleGroup = {
 const peopleGroup: ModuleGroup = {
   id: 'people',
   title: 'People',
-  description: 'Students and lecturers, enrollments, attendance and results.',
+  description: 'Students and staff, enrollments, attendance and results.',
   icon: Users,
   to: '/people',
 }
@@ -114,6 +115,12 @@ export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
       title: 'Academic setup',
       items: [
         {
+          title: 'Zones',
+          url: '/academics/zones',
+          icon: MapPin,
+          roles: ADMINISTRATORS,
+        },
+        {
           title: 'Schools',
           url: '/academics/schools',
           icon: GraduationCap,
@@ -157,8 +164,8 @@ export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
           roles: REGISTER_KEEPERS,
         },
         {
-          title: 'Lecturers',
-          url: '/people/lecturers',
+          title: 'Staff',
+          url: '/people/staff',
           icon: Users,
           roles: ADMINISTRATORS,
         },

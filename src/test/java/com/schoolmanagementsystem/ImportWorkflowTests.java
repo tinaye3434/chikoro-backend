@@ -7,12 +7,15 @@ import com.schoolmanagementsystem.dto.StudentRequest;
 import com.schoolmanagementsystem.dto.UserRequest;
 import com.schoolmanagementsystem.entity.Role;
 import com.schoolmanagementsystem.entity.School;
+import com.schoolmanagementsystem.entity.Staff;
 import com.schoolmanagementsystem.entity.Student;
 import com.schoolmanagementsystem.enums.RoleEnum;
+import com.schoolmanagementsystem.enums.StaffType;
 import com.schoolmanagementsystem.enums.StatusEnum;
 import com.schoolmanagementsystem.repository.CourseRepository;
 import com.schoolmanagementsystem.repository.RoleRepository;
 import com.schoolmanagementsystem.repository.SchoolRepository;
+import com.schoolmanagementsystem.repository.StaffRepository;
 import com.schoolmanagementsystem.repository.StudentRepository;
 import com.schoolmanagementsystem.repository.UserRepository;
 import com.schoolmanagementsystem.service.CourseService;
@@ -64,6 +67,7 @@ class ImportWorkflowTests {
     @Autowired SchoolRepository schoolRepository;
     @Autowired CourseRepository courseRepository;
     @Autowired StudentRepository studentRepository;
+    @Autowired StaffRepository staffRepository;
     @Autowired UserRepository userRepository;
     @Autowired RoleRepository roleRepository;
 
@@ -113,7 +117,7 @@ class ImportWorkflowTests {
                 .andExpect(jsonPath("$.resources[1].resource").value("programmes"))
                 .andExpect(jsonPath("$.resources[2].resource").value("courses"))
                 .andExpect(jsonPath("$.resources[3].resource").value("students"))
-                .andExpect(jsonPath("$.resources[4].resource").value("lecturers"))
+                .andExpect(jsonPath("$.resources[4].resource").value("staff"))
                 // A blank school status is a default, not an omission; a student row must carry credentials.
                 .andExpect(jsonPath("$.resources[0].columns[4].name").value("status"))
                 .andExpect(jsonPath("$.resources[0].columns[4].defaultValue").value("ACTIVE"))
@@ -244,7 +248,7 @@ class ImportWorkflowTests {
         school("Import Twin Campus");
         school("Import Twin Campus");
         school("Import Singular Campus");
-        imports("lecturers", body(true,
+        imports("staff", body(true,
                         row(2, "{\"firstName\":\"No\",\"lastName\":\"School\","
                                 + "\"email\":\"no.school@example.com\",\"schoolName\":\"Nowhere Campus\","
                                 + "\"username\":\"import_no_school\",\"password\":\"password1\"}"),
@@ -291,6 +295,31 @@ class ImportWorkflowTests {
     }
 
     @Test
+    void aStaffRowIsALecturerWithALecturerAccount() throws Exception {
+        school("Import Staff Campus");
+        MvcResult result = imports("staff", body(false,
+                        row(2, "{\"firstName\":\"Eli\",\"lastName\":\"Moyo\","
+                                + "\"email\":\"eli.moyo@example.com\","
+                                + "\"schoolName\":\"Import Staff Campus\","
+                                + "\"username\":\"import_eli\",\"password\":\"password1\"}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[0].status").value("CREATED"))
+                .andReturn();
+
+        Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.rows[0].id");
+        Staff imported = staffRepository.findByIdAndActiveTrue(id.longValue()).orElseThrow();
+        // The file carries no `type`: the target only ever creates teaching rows (specs/10 §8).
+        assertEquals(StaffType.LECTURER, imported.getType());
+
+        mvc.perform(post("/api/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"import_eli\",\"password\":\"password1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("LECTURER"));
+    }
+
+    @Test
     void aRequestThatCannotBeReportedRowByRowIsRejectedUpFront() throws Exception {
         imports("schools", body(false))
                 .andExpect(status().isBadRequest())
@@ -298,7 +327,7 @@ class ImportWorkflowTests {
         imports("campuses", body(false, row(2, "{\"name\":\"Nobody\"}")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Unknown import resource: campuses; "
-                        + "expected one of schools, programmes, courses, students, lecturers"));
+                        + "expected one of schools, programmes, courses, students, staff"));
 
         StringBuilder tooMany = new StringBuilder();
         for (int index = 0; index < ImportService.MAX_ROWS + 1; index++) {

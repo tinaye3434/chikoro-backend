@@ -23,7 +23,7 @@ function signedIn(
     zone: null,
     school: null,
     studentId: null,
-    lecturerId: null,
+    staffId: null,
     classRepOf: [],
     permissions,
     provisionableRoles: [],

@@ -94,7 +94,8 @@ defaults. There are no `PATCH` endpoints.
 | `schoolClassId` | long | — | idem |
 | `classAcademicYearId` | long | — | idem |
 | `courseId` | long | — | idem |
-| `lecturerId` | long | — | idem |
+| `lecturerId` | long | — | idem (the class-course teacher; the column keeps its name after the `staff` rename, D20) |
+| `staffType` | string | — | `StaffType` name, case-insensitive (`lecturer`); unknown value → `400`. |
 | `status` | string | — | Enum name, case-insensitive (`paid`), or `true`/`false` for `attendance-records`. Unknown value → `400`. |
 
 Filters a resource does not declare are accepted and **ignored** (they are part of the shared
@@ -114,7 +115,7 @@ base signature). Never rely on a filter the matrix does not list.
 | `courses` | — | `code`, `name` |
 | `school-classes` | `schoolId` | `name` |
 | `class-academic-years` | `schoolId` (via class), `schoolClassId`, `academicYearId` | `studyYear` |
-| `lecturers` | `schoolId` | `firstName`, `lastName`, `email` |
+| `staff` | `schoolId`, `staffType` | `firstName`, `lastName`, `email`, `type` |
 | `students` | `schoolId`, `studentId` (row id) | `firstName`, `surname`, `email`, `studentNumber` |
 | `student-enrollments` | `schoolId` (via student), `studentId`, `classAcademicYearId`, `status` | `enrollmentDate`, `status` |
 | `class-courses` | `schoolId` (via class), `classCourseId` (row id), `classAcademicYearId`, `courseId`, `lecturerId` | `course.name`, `lecturer.lastName`, `classAcademicYear.studyYear` |
@@ -170,7 +171,8 @@ frontend's `normalizeApiError` still tolerates its absence.
 
 | Enum | Values | Used by |
 | --- | --- | --- |
-| `StatusEnum` | `ACTIVE`, `INACTIVE` | `School.status` |
+| `StatusEnum` | `ACTIVE`, `INACTIVE` | `School.status`, `Zone.status` |
+| `StaffType` | `LECTURER`, `ADMINISTRATOR`, `ACCOUNTANT`, `LIBRARIAN`, `SUPPORT` | `Staff.type` (D20) — only `LECTURER` may be assigned to a class course |
 | `EnrollmentStatus` | `ENROLLED`, `COMPLETED`, `WITHDRAWN` | `StudentEnrollment.status` |
 | `InvoiceStatus` | `UNPAID`, `PARTIALLY_PAID`, `PAID` | `Invoice.status` (server-derived) |
 | `PaymentStatus` | `PENDING`, `COMPLETED`, `FAILED` | `Payment.status` (client-supplied) |
@@ -181,8 +183,8 @@ frontend's `normalizeApiError` still tolerates its absence.
 
 - Dates `yyyy-MM-dd` (`LocalDate`); timestamps ISO-8601 local date-time with fractional seconds.
 - Amounts and marks are JSON numbers backed by `BigDecimal`; do not do money arithmetic in JS floats.
-- `gender` on lecturers is a nullable single `Character` (`'M'`/`'F'`) and is returned as
-  `fields.gender`.
+- `gender` on staff is a nullable single `Character` (`'M'`/`'F'`) and is returned as
+  `fields.gender`; `type` is a `StaffType` name and is never null.
 - Response names are exactly as listed in `11-resource-fields.md`: camelCase, no renaming layer.
 
 ## 7. Authentication, sessions and CSRF
@@ -201,7 +203,7 @@ They are the **second** exception to the envelope — a session is not a resourc
   "zone": null,
   "school": { "id": 1, "label": "Demo Campus" },
   "studentId": null,
-  "lecturerId": null,
+  "staffId": null,
   "classRepOf": [],
   "permissions": ["school-data:write", "attendance-sessions:write", "attendance-records:write", "users:write", "imports:write"],
   "provisionableRoles": ["LECTURER", "CLASS_REP", "STUDENT"]
@@ -221,8 +223,8 @@ They are the **second** exception to the envelope — a session is not a resourc
 deactivates the accounts that held it. `office` collapses the seven to four levels — `SYSTEM`,
 `NATIONAL`, `ZONAL`, `SCHOOL` — and `zone`/`school` say which slice of it this session belongs to
 (decision D12): a zonal administrator carries its zone, everyone below the national office carries a
-school, and a system or national administrator carries neither (`null`). `studentId`/`lecturerId` name
-the `students`/`lecturers` row behind the account (`null` unless the role has one) and `classRepOf`
+school, and a system or national administrator carries neither (`null`). `studentId`/`staffId` name
+the `students`/`staff` row behind the account (`null` unless the role has one) and `classRepOf`
 lists the class years a class representative fills the register for as `[{id,label}]` — empty for every
 other role (D17).
 
@@ -335,7 +337,7 @@ Source: `controller/ImportController.java` + `service/ImportService.java`; the s
 **The file never leaves the browser.** The caller parses its CSV, sends every cell as text keyed by a
 column the catalog declared, and the server coerces the text itself — so the endpoint works for any
 source (a spreadsheet export later) and the validation rules stay the ones the CRUD endpoints already
-enforce. `{resource}` is a catalog name: `schools`, `programmes`, `courses`, `students`, `lecturers`.
+enforce. `{resource}` is a catalog name: `schools`, `programmes`, `courses`, `students`, `staff`.
 
 ### The catalog
 
@@ -365,16 +367,18 @@ enforce. `{resource}` is a catalog name: `schools`, `programmes`, `courses`, `st
 | `programmes` | `code`, `name`, `durationYears` | — | `code` |
 | `courses` | `code`, `name` | — | `code` |
 | `students` | `firstName`, `surname`, `email`, `schoolName`, `username`, `password` | `address`, `phoneNumber` | `email`, `username` |
-| `lecturers` | `firstName`, `lastName`, `email`, `schoolName`, `username`, `password` | `gender` (`M`/`F`), `phoneNumber` | `username` |
+| `staff` | `firstName`, `lastName`, `email`, `schoolName`, `username`, `password` | `gender` (`M`/`F`), `phoneNumber` | `username` |
 
 - **References are names, not ids.** `schoolName` must match exactly one active school,
   case-insensitively: no match is `"School not found: <name>"`, several are
   `"Schools named <name> are ambiguous (2); rename one first"` (the schema does not make names unique,
   so a guess is never made).
-- **A person row brings its own account.** A student or lecturer row carries `username`/`password`
+- **A person row brings its own account.** A student or staff row carries `username`/`password`
   because the CRUD create needs a `userId`; the account is created with the role fixed per resource
   (`STUDENT` / `LECTURER`) — never a column, so an import can hand out no other role. Account and
-  profile share the row's transaction: a rejected profile leaves no user behind.
+  profile share the row's transaction: a rejected profile leaves no user behind. The `staff` target
+  therefore carries no `type` column and always creates a `LECTURER` row: an accountant or the school
+  office would need the matching role, and that is provisioning (`/api/users`), not a spreadsheet.
 - **The cells are the `*Request` fields.** Coercion happens first (integers, one-letter `gender`, an
   upper-cased `ENUM`), then the same bean validation the controller applies, so a file cannot carry a
   value the API would reject. `11-resource-fields.md` says what each column means.

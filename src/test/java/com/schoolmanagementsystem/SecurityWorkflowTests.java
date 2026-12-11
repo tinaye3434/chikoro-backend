@@ -264,7 +264,7 @@ class SecurityWorkflowTests {
                 .andExpect(jsonPath("$.provisionableRoles", hasItem("CLASS_REP")))
                 .andExpect(jsonPath("$.classRepOf").isEmpty())
                 .andExpect(jsonPath("$.studentId").doesNotExist())
-                .andExpect(jsonPath("$.lecturerId").doesNotExist())
+                .andExpect(jsonPath("$.staffId").doesNotExist())
                 .andExpect(jsonPath("$.school").doesNotExist())
                 .andExpect(jsonPath("$.password").doesNotExist());
 
@@ -447,7 +447,7 @@ class SecurityWorkflowTests {
                 "/api/roles", "/api/users", "/api/zones", "/api/academic-years", "/api/terms",
                 "/api/programmes", "/api/courses", "/api/fee-types", "/api/fee-structures",
                 "/api/schools", "/api/school-classes", "/api/class-academic-years",
-                "/api/class-courses", "/api/students", "/api/lecturers", "/api/student-enrollments",
+                "/api/class-courses", "/api/students", "/api/staff", "/api/student-enrollments",
                 "/api/invoices", "/api/payments", "/api/attendance-sessions",
                 "/api/attendance-records", "/api/coursework-results", "/api/annual-exam-results")) {
             assertPost(path, SUPER, 400);

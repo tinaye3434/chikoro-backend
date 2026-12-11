@@ -1,11 +1,11 @@
 package com.schoolmanagementsystem.repository;
 
-import com.schoolmanagementsystem.entity.Lecturer;
+import com.schoolmanagementsystem.entity.Staff;
 import java.util.Optional;
 
-public interface LecturerRepository extends ActiveRepository<Lecturer> {
+public interface StaffRepository extends ActiveRepository<Staff> {
     boolean existsByUserId(Long userId);
 
     /** The person row behind a login, for the self-service scope of {@code GET /api/auth/me} (D16). */
-    Optional<Lecturer> findByUserIdAndActiveTrue(Long userId);
+    Optional<Staff> findByUserIdAndActiveTrue(Long userId);
 }

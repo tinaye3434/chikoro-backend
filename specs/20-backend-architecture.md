@@ -43,7 +43,7 @@ HTTP
   you touch login.
 - `CurrentUser` is the principal: a `Serializable` record carrying `id`, `username`, `role` and the
   flattened scope of the login — `zoneId`/`zoneName`, `schoolId`/`schoolName`, the `studentId`/
-  `lecturerId` of the person row and the `classRepOf` class years it represents — with the authority
+  `staffId` of the person row and the `classRepOf` class years it represents — with the authority
   `ROLE_<RoleEnum>`. It implements `UserDetails`, so it also holds the BCrypt hash *while the password
   is being checked*; `AuthController#login` stores `principal.withoutPassword()` in the session, so the
   hash never reaches the session (or the container's session serialisation) and never appears in a

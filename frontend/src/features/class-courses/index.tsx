@@ -20,7 +20,7 @@ import { normalizeApiError } from '@/api/client'
 import {
   listClassYearOptions,
   listCourseOptions,
-  listLecturerOptions,
+  listStaffOptions,
 } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import { useServerSort } from '@/hooks/use-server-sort'
@@ -96,8 +96,8 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
     queryFn: listCourseOptions,
   })
   const lecturersQuery = useQuery({
-    queryKey: queryKeys.lecturerOptions,
-    queryFn: listLecturerOptions,
+    queryKey: queryKeys.staffOptions,
+    queryFn: listStaffOptions,
   })
 
   const saveMutation = useSaveMutation<ClassCourseInput>({

@@ -9,16 +9,18 @@ import {
 } from '@tanstack/react-table'
 import { Plus } from 'lucide-react'
 import { normalizeApiError } from '@/api/client'
-import {
-  createLecturer,
-  deleteLecturer,
-  listLecturers,
-  updateLecturer,
-  type Lecturer,
-  type LecturerInput,
-} from '@/api/lecturers'
 import { listSchoolOptions, listUserOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
+import {
+  STAFF_TYPES,
+  STAFF_TYPE_LABELS,
+  createStaff,
+  deleteStaff,
+  listStaff,
+  updateStaff,
+  type Staff,
+  type StaffInput,
+} from '@/api/staff'
 import { useServerSort } from '@/hooks/use-server-sort'
 import { type NavigateFn, useTableUrlState } from '@/hooks/use-table-url-state'
 import { Button } from '@/components/ui/button'
@@ -47,18 +49,19 @@ import { DataTablePagination, DataTableToolbar } from '@/components/data-table'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ThemeSwitch } from '@/components/theme-switch'
-import { lecturerColumns } from './columns'
-import { LecturerFormDialog } from './lecturer-form-dialog'
+import { staffColumns } from './columns'
 import {
-  LECTURER_DEFAULT_PAGE_SIZE,
-  LECTURER_DEFAULT_SORT,
-  LECTURER_SORT_FIELDS,
-  type LecturerSearch,
+  STAFF_DEFAULT_PAGE_SIZE,
+  STAFF_DEFAULT_SORT,
+  STAFF_SORT_FIELDS,
+  parseStaffType,
+  type StaffSearch,
 } from './search'
+import { StaffFormDialog } from './staff-form-dialog'
 
 type Props = {
-  search: LecturerSearch
-  onSearchChange: (next: Partial<LecturerSearch>) => void
+  search: StaffSearch
+  onSearchChange: (next: Partial<StaffSearch>) => void
 }
 
 /** `gender` is a single character on the wire; the dialog shows full words. */
@@ -67,15 +70,21 @@ const GENDER_LABELS: Record<string, string> = {
   F: 'Female',
 }
 
-export function LecturersPage({ search, onSearchChange }: Props) {
-  const [formOpen, setFormOpen] = useState(false)
-  const [editing, setEditing] = useState<Lecturer | null>(null)
-  const [viewing, setViewing] = useState<Lecturer | null>(null)
-  const [deleting, setDeleting] = useState<Lecturer | null>(null)
+/** The `type` facet: the four extra staff types are one list, read from `src/api/staff.ts`. */
+const STAFF_TYPE_OPTIONS = STAFF_TYPES.map((type) => ({
+  label: STAFF_TYPE_LABELS[type],
+  value: type,
+}))
 
-  const lecturersQuery = useQuery({
-    queryKey: queryKeys.lecturers(search),
-    queryFn: () => listLecturers(search),
+export function StaffPage({ search, onSearchChange }: Props) {
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<Staff | null>(null)
+  const [viewing, setViewing] = useState<Staff | null>(null)
+  const [deleting, setDeleting] = useState<Staff | null>(null)
+
+  const staffQuery = useQuery({
+    queryKey: queryKeys.staff(search),
+    queryFn: () => listStaff(search),
   })
   const schoolsQuery = useQuery({
     queryKey: queryKeys.schoolOptions,
@@ -86,17 +95,17 @@ export function LecturersPage({ search, onSearchChange }: Props) {
     queryFn: listUserOptions,
   })
 
-  const saveMutation = useSaveMutation<LecturerInput>({
-    resourceKey: ['lecturers'],
-    create: createLecturer,
-    update: updateLecturer,
-    createdMessage: 'Lecturer created',
-    updatedMessage: 'Lecturer updated',
+  const saveMutation = useSaveMutation<StaffInput>({
+    resourceKey: ['staff'],
+    create: createStaff,
+    update: updateStaff,
+    createdMessage: 'Staff member created',
+    updatedMessage: 'Staff member updated',
   })
-  const deleteMutation = useDeleteMutation<Lecturer>({
-    resourceKey: ['lecturers'],
-    remove: deleteLecturer,
-    successMessage: 'Lecturer deleted',
+  const deleteMutation = useDeleteMutation<Staff>({
+    resourceKey: ['staff'],
+    remove: deleteStaff,
+    successMessage: 'Staff member deleted',
     onDeleted: () => setDeleting(null),
   })
 
@@ -108,7 +117,7 @@ export function LecturersPage({ search, onSearchChange }: Props) {
         typeof options.search === 'function'
           ? options.search(search)
           : options.search
-      onSearchChange(next as Partial<LecturerSearch>)
+      onSearchChange(next as Partial<StaffSearch>)
     },
     [onSearchChange, search]
   )
@@ -120,37 +129,43 @@ export function LecturersPage({ search, onSearchChange }: Props) {
       pagination: {
         pageKey: 'page',
         pageSizeKey: 'size',
-        defaultPageSize: LECTURER_DEFAULT_PAGE_SIZE,
+        defaultPageSize: STAFF_DEFAULT_PAGE_SIZE,
         pageNumbering: 'zero-based',
       },
     })
 
   const { sorting, onSortingChange } = useServerSort({
     sort: search.sort,
-    sortableFields: LECTURER_SORT_FIELDS,
-    fallbackSort: LECTURER_DEFAULT_SORT,
+    sortableFields: STAFF_SORT_FIELDS,
+    fallbackSort: STAFF_DEFAULT_SORT,
     onSortChange: (sort) => onSearchChange({ sort, page: 0 }),
   })
 
   // The URL is the only filter state: back/forward and deep links stay honest.
-  const columnFilters = useMemo<ColumnFiltersState>(
-    () =>
-      search.schoolId
-        ? [{ id: 'school', value: [String(search.schoolId)] }]
-        : [],
-    [search.schoolId]
-  )
+  const columnFilters = useMemo<ColumnFiltersState>(() => {
+    const filters: ColumnFiltersState = []
+    if (search.schoolId)
+      filters.push({ id: 'school', value: [String(search.schoolId)] })
+    if (search.staffType)
+      filters.push({ id: 'type', value: [search.staffType] })
+    return filters
+  }, [search.schoolId, search.staffType])
 
   const onColumnFiltersChange: OnChangeFn<ColumnFiltersState> = (updater) => {
     const next =
       typeof updater === 'function' ? updater(columnFilters) : updater
-    const selected = next.find((filter) => filter.id === 'school')?.value
+    const selectedSchool = next.find((filter) => filter.id === 'school')?.value
+    const selectedType = next.find((filter) => filter.id === 'type')?.value
     const schoolId =
-      Array.isArray(selected) && selected.length
-        ? Number(selected[0])
+      Array.isArray(selectedSchool) && selectedSchool.length
+        ? Number(selectedSchool[0])
         : undefined
     onSearchChange({
       schoolId: Number.isInteger(schoolId) ? schoolId : undefined,
+      staffType:
+        Array.isArray(selectedType) && selectedType.length
+          ? parseStaffType(selectedType[0])
+          : undefined,
       page: 0,
     })
   }
@@ -158,10 +173,10 @@ export function LecturersPage({ search, onSearchChange }: Props) {
   // Column ids are the backend sort keys, so a header click maps 1:1.
   const columns = useMemo(
     () =>
-      lecturerColumns({
+      staffColumns({
         onView: setViewing,
-        onEdit: (lecturer) => {
-          setEditing(lecturer)
+        onEdit: (staff) => {
+          setEditing(staff)
           setFormOpen(true)
         },
         onDelete: setDeleting,
@@ -169,11 +184,11 @@ export function LecturersPage({ search, onSearchChange }: Props) {
     []
   )
 
-  const page = lecturersQuery.data
-  const lecturers = page?.content ?? []
+  const page = staffQuery.data
+  const staff = page?.content ?? []
 
   const table = useReactTable({
-    data: lecturers,
+    data: staff,
     columns,
     state: { pagination, sorting, columnFilters },
     pageCount: page?.totalPages ?? 0,
@@ -205,6 +220,7 @@ export function LecturersPage({ search, onSearchChange }: Props) {
           label: 'Name',
           value: `${viewing.fields.firstName} ${viewing.fields.lastName}`,
         },
+        { label: 'Type', value: STAFF_TYPE_LABELS[viewing.fields.type] },
         {
           label: 'Gender',
           value: viewing.fields.gender
@@ -230,7 +246,7 @@ export function LecturersPage({ search, onSearchChange }: Props) {
     <>
       <Header>
         <div className='me-auto text-sm font-medium text-muted-foreground'>
-          Academic administration
+          People
         </div>
         <ThemeSwitch />
         <ConfigDrawer />
@@ -238,8 +254,8 @@ export function LecturersPage({ search, onSearchChange }: Props) {
       <Main>
         <PageHeading
           permission='school-data:write'
-          title='Lecturers'
-          description='Manage lecturer profiles and the user accounts they sign in with.'
+          title='Staff'
+          description='Manage lecturers, the school office and the rest of the campus staff - and the user accounts they sign in with.'
         >
           <Button
             onClick={() => {
@@ -249,17 +265,17 @@ export function LecturersPage({ search, onSearchChange }: Props) {
             disabled={schoolsQuery.isPending || usersQuery.isPending}
           >
             <Plus />
-            Add lecturer
+            Add staff member
           </Button>
         </PageHeading>
 
         <Card>
           <CardContent className='space-y-4 pt-6'>
-            {lecturersQuery.isError ? (
+            {staffQuery.isError ? (
               <ListError
-                title='Lecturers could not be loaded.'
-                message={normalizeApiError(lecturersQuery.error).message}
-                onRetry={() => void lecturersQuery.refetch()}
+                title='Staff could not be loaded.'
+                message={normalizeApiError(staffQuery.error).message}
+                onRetry={() => void staffQuery.refetch()}
               />
             ) : !page ? (
               <ListSkeleton rows={5} />
@@ -269,6 +285,11 @@ export function LecturersPage({ search, onSearchChange }: Props) {
                   table={table}
                   showSearch={false}
                   filters={[
+                    {
+                      columnId: 'type',
+                      title: 'Type',
+                      options: STAFF_TYPE_OPTIONS,
+                    },
                     {
                       columnId: 'school',
                       title: 'School',
@@ -322,7 +343,7 @@ export function LecturersPage({ search, onSearchChange }: Props) {
                       ) : (
                         <TableRow>
                           <TableCell colSpan={columns.length}>
-                            <ListEmpty message='No lecturers match the selected filters.' />
+                            <ListEmpty message='No staff match the selected filters.' />
                           </TableCell>
                         </TableRow>
                       )}
@@ -331,7 +352,7 @@ export function LecturersPage({ search, onSearchChange }: Props) {
                 </div>
                 <div className='flex flex-col gap-3'>
                   <span className='text-sm text-muted-foreground'>
-                    {page.totalElements} lecturer
+                    {page.totalElements} staff member
                     {page.totalElements === 1 ? '' : 's'}
                   </span>
                   <DataTablePagination table={table} />
@@ -342,9 +363,9 @@ export function LecturersPage({ search, onSearchChange }: Props) {
         </Card>
       </Main>
 
-      <LecturerFormDialog
+      <StaffFormDialog
         open={formOpen}
-        lecturer={editing}
+        staff={editing}
         users={usersQuery.data ?? []}
         schools={schoolsQuery.data ?? []}
         onOpenChange={setFormOpen}
@@ -354,23 +375,23 @@ export function LecturersPage({ search, onSearchChange }: Props) {
       />
       <RecordDetailsDialog
         open={!!viewing}
-        title='Lecturer details'
-        description='Full lecturer and audit information.'
+        title='Staff details'
+        description='Full staff and audit information.'
         rows={detailRows}
         onOpenChange={(open) => !open && setViewing(null)}
       />
       <DeleteRecordDialog
         open={!!deleting}
-        title='Delete lecturer?'
+        title='Delete staff member?'
         description={
           <>
             This will remove {deleting?.fields.firstName}{' '}
-            {deleting?.fields.lastName} from active lecturer records. Offerings
-            that reference them keep working, but the lecturer disappears from
+            {deleting?.fields.lastName} from active staff records. Class courses
+            that reference them keep working, but the person disappears from
             every option list.
           </>
         }
-        confirmLabel='Delete lecturer'
+        confirmLabel='Delete staff member'
         pending={deleteMutation.isPending}
         onOpenChange={(open) => !open && setDeleting(null)}
         onConfirm={() => {

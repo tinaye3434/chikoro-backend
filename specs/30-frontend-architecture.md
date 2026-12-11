@@ -2,15 +2,20 @@
 
 Last verified: 2026-12-11
 
-`frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with sixteen real
-feature modules under `src/features/` — `schools`, `programmes`, `courses`, `class-courses`,
-`academic-years`, `terms`, `classes`, `class-academic-years`, `students`, `lecturers`,
+`frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with eighteen real
+feature modules under `src/features/` — `zones`, `schools`, `programmes`, `courses`, `class-courses`,
+`academic-years`, `terms`, `classes`, `class-academic-years`, `students`, `staff`,
 `enrollments`, `attendance-sessions`, `attendance-records`, `coursework-results`,
 `annual-exam-results`, `fee-types` and `fee-structures` — all on the shared table stack.
 `features/students/` is the richer reference
-(faceted filter + option lists); `/academics/schools` and `/academics/programmes` are the plain ones (no
+(faceted filter + option lists); `/people/staff` is the reference for a **discriminator** — one table
+for lecturers and the rest of the campus, a required `type` select in the dialog and a `Type` facet in
+the toolbar, with `listStaffOptions()` narrowing the offering form to `staffType=LECTURER` — and
+`/academics/schools` and `/academics/programmes` are the plain ones (no
 filters) — schools carries exactly one relational field, its zone, so its dialog is the reference for a
 `Select` fed by a shared option loader (`listZoneOptions()`) while the table stays unfiltered.
+`/academics/zones` is the simplest of all: one national table, no relational field and no facet, with
+`alsoInvalidate: [['schools']]` on its writes because a school row shows its zone.
 `/academics/academic-years` and `/finance/fees/structures` are the
 *de-specified* ones: the calendar and the price list are national (decision D13), so they have no school
 column and no filter at all. Assume the template parts are "vendor code you may delete but not restyle by
@@ -38,7 +43,7 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 | Folder | Purpose | Notes |
 | --- | --- | --- |
-| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `lecturers.ts`, `class-courses.ts`, `attendance-sessions.ts`, `attendance-records.ts`, `coursework-results.ts`, `annual-exam-results.ts`, `fee-types.ts`, `fee-structures.ts`, `invoices.ts`, `payments.ts`, shared `result-status.ts`, `invoice-status.ts`, `payment-status.ts` and `currency.ts`) plus `auth.ts` for `/api/auth/**` and `imports.ts` for `/api/imports/**`, and shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths. `invoices.ts` declares its type by hand because `InvoiceResponse` has no `fields`, and it carries the one option loader outside `lookups.ts` (`listInvoiceOptions()`) because a payment stores a bare `invoiceId` |
+| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `zones.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `staff.ts`, `class-courses.ts`, `attendance-sessions.ts`, `attendance-records.ts`, `coursework-results.ts`, `annual-exam-results.ts`, `fee-types.ts`, `fee-structures.ts`, `invoices.ts`, `payments.ts`, shared `result-status.ts`, `invoice-status.ts`, `payment-status.ts` and `currency.ts`) plus `auth.ts` for `/api/auth/**` and `imports.ts` for `/api/imports/**`, and shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths. `invoices.ts` declares its type by hand because `InvoiceResponse` has no `fields`, and it carries the one option loader outside `lookups.ts` (`listInvoiceOptions()`) because a payment stores a bare `invoiceId` |
 | `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
 | `src/features/imports/` | The bulk-import screen: `index.tsx`, the dependency-free CSV codec `csv.ts` (+ `csv.test.ts`) and the one mutation behind both halves `use-import-mutation.ts` | The only feature with no resource table — see [Bulk import](#bulk-import) |
 | `src/features/dashboard/` | `home.tsx` (`/`), `groups/<group>.tsx` (one dashboard per group), `use-counts.ts`, and the `kpi-card` / `count-bar-chart` / `planned-card` pieces | Counts come from `api/dashboard.ts#countResource`; a planned module renders `planned-card`, never demo data. `home.tsx` shows one card per group the role can reach, so it never offers a group with nothing in it |
@@ -46,7 +51,7 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
 | `src/components/layout/` | The one shell (`dashboard-layout`), `app-sidebar`, `header`, `main`, `footer`, `app-title` and the nav registry `data/sidebar-data.ts` | The registry is the single navigation truth — see [The nav registry](#the-nav-registry) |
-| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` (+ records), `/people/results` (+ annual exams), `/finance/fees` (+ structures), `/finance/invoices` and `/finance/payments` |
+| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/zones`, `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/staff`, `/people/enrollments`, `/people/attendance` (+ records), `/people/results` (+ annual exams), `/finance/fees` (+ structures), `/finance/invoices` and `/finance/payments` |
 | `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module. `RecordDetailsDialog` takes an optional `children` slot for a nested collection |
 | `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-mobile` | URL-state helpers live here |
 | `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `dates.ts` (`LocalDate` ⇄ `yyyy-MM-dd`, no timezone drift), `money.ts` (`formatAmount`/`formatMoney` + `CURRENCY_LABELS`), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
@@ -506,8 +511,8 @@ browser provider `playwright`, coverage excludes `components/ui`, `assets`,
 `40-testing-and-quality.md` for what to cover. The URL-contract seams are covered today:
 `src/lib/list-search.test.ts`, `src/lib/dates.test.ts`, `src/hooks/use-table-url-state.test.ts`,
 `src/hooks/use-server-sort.test.ts`, and one `src/features/<module>/search.test.ts` per implemented
-module (`students`, `schools`, `programmes`, `courses`, `academic-years`, `terms`, `classes`,
-`class-academic-years`, `lecturers`, `class-courses`, `enrollments`, `attendance-sessions`,
+module (`students`, `staff`, `schools`, `zones`, `programmes`, `courses`, `academic-years`, `terms`,
+`classes`, `class-academic-years`, `class-courses`, `enrollments`, `attendance-sessions`,
 `attendance-records`, `coursework-results`, `annual-exam-results`, `fee-types`, `fee-structures`,
 `invoices`, `payments`, `invoice-billing`) — put new parsers there rather than in a route
 file. `features/invoices/schema.test.ts` covers the line-item schema, the non-empty `items` rule, the

@@ -4,7 +4,7 @@ import com.schoolmanagementsystem.entity.ClassAcademicYear;
 import com.schoolmanagementsystem.entity.StudentEnrollment;
 import com.schoolmanagementsystem.entity.User;
 import com.schoolmanagementsystem.enums.RoleEnum;
-import com.schoolmanagementsystem.repository.LecturerRepository;
+import com.schoolmanagementsystem.repository.StaffRepository;
 import com.schoolmanagementsystem.repository.StudentEnrollmentRepository;
 import com.schoolmanagementsystem.repository.StudentRepository;
 import com.schoolmanagementsystem.repository.UserRepository;
@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  * the API never reveals whether a username exists.
  *
  * <p>Beyond the role and its office, a login carries the person behind it (decision D16): the
- * {@code students} or {@code lecturers} row it belongs to, and the class years it represents (D17). Those
+ * {@code students} or {@code staff} row it belongs to, and the class years it represents (D17). Those
  * ids are what the self-service screens filter by, and they are resolved here once per login rather than
  * on every request, so the session stays the only place a controller has to look.
  */
@@ -29,17 +29,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class AppUserDetailsService implements UserDetailsService {
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
-    private final LecturerRepository lecturerRepository;
+    private final StaffRepository staffRepository;
     private final StudentEnrollmentRepository enrollmentRepository;
 
     public AppUserDetailsService(
             UserRepository userRepository,
             StudentRepository studentRepository,
-            LecturerRepository lecturerRepository,
+            StaffRepository staffRepository,
             StudentEnrollmentRepository enrollmentRepository) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
-        this.lecturerRepository = lecturerRepository;
+        this.staffRepository = staffRepository;
         this.enrollmentRepository = enrollmentRepository;
     }
 
@@ -57,8 +57,8 @@ public class AppUserDetailsService implements UserDetailsService {
         Long studentId = studentRepository.findByUserIdAndActiveTrue(user.getId())
                 .map(student -> student.getId())
                 .orElse(null);
-        Long lecturerId = lecturerRepository.findByUserIdAndActiveTrue(user.getId())
-                .map(lecturer -> lecturer.getId())
+        Long staffId = staffRepository.findByUserIdAndActiveTrue(user.getId())
+                .map(staff -> staff.getId())
                 .orElse(null);
         return new CurrentUser(
                 user.getId(),
@@ -70,7 +70,7 @@ public class AppUserDetailsService implements UserDetailsService {
                 user.getSchool() == null ? null : user.getSchool().getId(),
                 user.getSchool() == null ? null : user.getSchool().getName(),
                 studentId,
-                lecturerId,
+                staffId,
                 studentId == null ? List.of() : representedClassYears(studentId));
     }
 

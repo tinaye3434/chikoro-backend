@@ -16,7 +16,7 @@ import {
 
 const PEOPLE_TOTALS: CountRequest[] = [
   { label: 'Students', resource: 'students', to: '/people/students' },
-  { label: 'Lecturers', resource: 'lecturers', to: '/people/lecturers' },
+  { label: 'Staff', resource: 'staff', to: '/people/staff' },
   {
     label: 'Enrollments',
     resource: 'student-enrollments',
@@ -59,9 +59,9 @@ export function PeopleDashboard() {
     'students',
     'schoolId'
   )
-  const lecturersPerSchool = useCountsByLabel(
+  const staffPerSchool = useCountsByLabel(
     schools.slice(0, CHART_SLICE),
-    'lecturers',
+    'staff',
     'schoolId'
   )
 
@@ -79,8 +79,8 @@ export function PeopleDashboard() {
         <div className='mb-6 space-y-1'>
           <h1 className='text-2xl font-bold tracking-tight'>People</h1>
           <p className='text-muted-foreground'>
-            Students and teaching staff per school, plus their enrolments,
-            attendance and results.
+            Students and staff per school, plus their enrolments, attendance and
+            results.
           </p>
         </div>
 
@@ -107,12 +107,12 @@ export function PeopleDashboard() {
             emptyMessage='Add a school and a student to see this chart.'
           />
           <CountBarChart
-            title='Lecturers per school'
-            description='Active lecturers, grouped by school.'
-            data={lecturersPerSchool.data}
-            isLoading={lecturersPerSchool.isLoading}
-            isError={lecturersPerSchool.isError}
-            emptyMessage='Add a school and a lecturer to see this chart.'
+            title='Staff per school'
+            description='Active staff records, grouped by school.'
+            data={staffPerSchool.data}
+            isLoading={staffPerSchool.isLoading}
+            isError={staffPerSchool.isError}
+            emptyMessage='Add a school and a staff member to see this chart.'
           />
         </div>
       </Main>

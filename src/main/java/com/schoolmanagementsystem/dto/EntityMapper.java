@@ -106,16 +106,17 @@ public final class EntityMapper {
                             classYear.getAcademicYear().getId(),
                             classYear.getAcademicYear().getName()));
         }
-        if (value instanceof Lecturer lecturer) {
+        if (value instanceof Staff staff) {
             return response(
-                    lecturer.getId(), "lecturer", lecturer,
-                    "firstName", lecturer.getFirstName(),
-                    "lastName", lecturer.getLastName(),
-                    "gender", lecturer.getGender(),
-                    "email", lecturer.getEmail(),
-                    "phoneNumber", lecturer.getPhoneNumber(),
-                    "user", ref(lecturer.getUser().getId(), lecturer.getUser().getUsername()),
-                    "school", ref(lecturer.getSchool().getId(), lecturer.getSchool().getName()));
+                    staff.getId(), "staff", staff,
+                    "firstName", staff.getFirstName(),
+                    "lastName", staff.getLastName(),
+                    "gender", staff.getGender(),
+                    "email", staff.getEmail(),
+                    "phoneNumber", staff.getPhoneNumber(),
+                    "type", staff.getType(),
+                    "user", ref(staff.getUser().getId(), staff.getUser().getUsername()),
+                    "school", ref(staff.getSchool().getId(), staff.getSchool().getName()));
         }
         if (value instanceof Student student) {
             return response(

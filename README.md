@@ -30,12 +30,13 @@ AMFCC is a part-time college. Its administration has to answer three questions a
 year: **who is enrolled in what**, **who attended and what did they score**, and **who owes the
 college money**. This system models exactly that spine:
 
-- a **school** (campus) owns programmes, classes, lecturers, students and fees, while the **calendar**
+- a **school** (campus) owns programmes, classes, staff, students and fees, while the **calendar**
   (academic years and their terms) and the **price list** (fee types and their amounts) are national —
   the same for every campus (decision D13);
 - an **academic year** is split into **terms**;
 - a class runs for an academic year as a **class-academic-year** (carrying its `studyYear`), and
-  each course taught in it is a **class-course** = (class-academic-year, course, lecturer);
+  each course taught in it is a **class-course** = (class-academic-year, course, the staff member who teaches
+it);
 - a **student-enrollment** places a student in a class-academic-year;
 - an **attendance session** (class-course + term + date) carries one **attendance record** per
   student, while **coursework results** and **annual exam results** carry marks and a pass/fail
@@ -55,7 +56,7 @@ step — see [section 12](#12-roadmap-and-known-limitations).
 > seven roles: a national administrator, a lecturer and a student differ by what that sidebar shows,
 > not by the layout around them. The modules are real: the academics catalogue — schools, programmes,
 > courses (+ offerings), academic years (+ terms), classes (+ class years) — the people directory —
-> students, lecturers, enrollments, attendance (+ records), results (+ annual exams) — the finance
+> students, staff, enrollments, attendance (+ records), results (+ annual exams) — the finance
 > catalogue — fee types and fee structures, invoices, payments — and `/system/users-and-roles`. The API is
 > **session-cookie authenticated**: reads need a signed-in user, and each resource has exactly one
 > writer office — the national office writes zones, roles and the national catalogue, the zonal office
@@ -78,17 +79,17 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | Programmes (`code`, `durationYears`) and courses (`code`) | `/api/programmes`, `/api/courses` | **✔** |
 | Classes with a start/end academic year | `/api/school-classes` | **✔** |
 | A class running in a specific academic year (`studyYear` within the programme duration) | `/api/class-academic-years` | **✔** |
-| Teaching assignments: class-academic-year + course + lecturer | `/api/class-courses` | **✔** |
+| Teaching assignments: class-academic-year + course + a member of staff of type `LECTURER` | `/api/class-courses` | **✔** |
+| Zonal offices (the level between national and school) | `/api/zones` | **✔** (`/academics/zones`) |
 
 ### People
 
 | Capability | API | UI |
 | --- | --- | --- |
 | Students with student number, contact details, school and optional login | `/api/students` | **✔** |
-| Lecturers with contact details, gender, school and optional login | `/api/lecturers` | **✔** |
+| Staff of a campus — lecturers, the school office, accountants, librarians — with a `type`, contact details and a login | `/api/staff` | **✔** |
 | Enrolments of students into class-academic-years, with `ENROLLED`/`COMPLETED`/`WITHDRAWN` | `/api/student-enrollments` | **✔** |
 | Users (write-only BCrypt password) and roles | `/api/users`, `/api/roles` | **✔** |
-| Zonal offices (the level between national and school) | `/api/zones` | **✔** API only — no sidebar screen yet |
 
 ### Teaching and assessment
 
@@ -288,7 +289,7 @@ it exists) creates one login for each administrator level and each of a school's
 | `superadmin` / `Superadmin@123` | `SUPER_ADMIN` | — | every column, the roles and the accounts included |
 | `nationaladmin` / `Nationaladmin@123` | `NATIONAL_ADMIN` | — | the national catalogue, its zones, accounts and imports |
 | `zonaladmin` / `Zonaladmin@123` | `ZONAL_ADMIN` | Demo Zone | schools, school-level accounts |
-| `schooladmin` / `Schooladmin@123` | `SCHOOL_ADMIN` | Demo Campus | the school's data, its lecturers, students and representatives |
+| `schooladmin` / `Schooladmin@123` | `SCHOOL_ADMIN` | Demo Campus | the school's data, its staff, students and representatives |
 | `lecturer1` / `Lecturer1@123` | `LECTURER` | Demo Campus | marks, attendance sessions and records |
 | `classrep1` / `Classrep1@123` | `CLASS_REP` | Demo Campus | attendance records only |
 | `student1` / `Student1@123` | `STUDENT` | Demo Campus | nothing — reads only |
@@ -449,7 +450,7 @@ There is no `PATCH`; send the whole record on update.
 | `page` | `0` | Negative values clamp to `0` |
 | `size` | `20` | Clamped to `1..100`; the UI offers 10/20/50/100 |
 | `sort` | `id,asc` | `field[,asc\|desc]`; the field must be in that resource's allow-list, else `400` |
-| `schoolId`, `studentId`, `termId`, `classCourseId`, `attendanceSessionId`, `invoiceId`, `academicYearId`, `schoolClassId`, `classAcademicYearId`, `courseId`, `lecturerId` | — | Applied only where the resource declares them — see the table below |
+| `schoolId`, `studentId`, `termId`, `classCourseId`, `attendanceSessionId`, `invoiceId`, `academicYearId`, `schoolClassId`, `classAcademicYearId`, `courseId`, `lecturerId`, `staffType` | — | Applied only where the resource declares them — see the table below |
 | `status` | — | Enum name (case-insensitive), or `true`/`false` on `attendance-records` |
 
 Undeclared filters are accepted and **ignored** (they come from the shared base signature), so never
@@ -471,7 +472,7 @@ Sortable fields always include `id`, `createdAt` and `updatedAt` in addition to 
 | `/api/courses` | — | `code`, `name` |
 | `/api/school-classes` | `schoolId` | `name` |
 | `/api/class-academic-years` | `schoolId`, `schoolClassId`, `academicYearId` | `studyYear` |
-| `/api/lecturers` | `schoolId` | `firstName`, `lastName`, `email` |
+| `/api/staff` | `schoolId`, `staffType` | `firstName`, `lastName`, `email`, `type` |
 | `/api/students` | `schoolId`, `studentId` | `firstName`, `surname`, `email`, `studentNumber` |
 | `/api/student-enrollments` | `schoolId`, `studentId`, `classAcademicYearId`, `status` | `enrollmentDate`, `status` |
 | `/api/class-courses` | `schoolId`, `classCourseId`, `classAcademicYearId`, `courseId`, `lecturerId` | `course.name`, `lecturer.lastName`, `classAcademicYear.studyYear` |
@@ -549,7 +550,7 @@ Session cookie, not a token: `POST /api/auth/login` sets `SCHOOLSESSION` (`HttpO
   "zone": null,
   "school": { "id": 1, "label": "Demo Campus" },
   "studentId": null,
-  "lecturerId": null,
+  "staffId": null,
   "classRepOf": [],
   "permissions": ["school-data:write", "attendance-sessions:write", "attendance-records:write", "users:write", "imports:write"],
   "provisionableRoles": ["LECTURER", "CLASS_REP", "STUDENT"]
@@ -559,7 +560,7 @@ Session cookie, not a token: `POST /api/auth/login` sets `SCHOOLSESSION` (`HttpO
 — not the envelope. `role` is one of the seven of `RoleEnum` (`SUPER_ADMIN`, `NATIONAL_ADMIN`,
 `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT`), `office` is
 `SYSTEM`/`NATIONAL`/`ZONAL`/`SCHOOL`, `zone` and `school` are the slice of the hierarchy the login
-belongs to, `studentId`/`lecturerId` name the person row behind it, `classRepOf` the class years a class
+belongs to, `studentId`/`staffId` name the person row behind it, `classRepOf` the class years a class
 representative fills (D17), `permissions` is what the SPA may show buttons for and `provisionableRoles`
 the roles it may hand out through `POST /api/users`.
 
@@ -580,7 +581,7 @@ the roles it may hand out through `POST /api/users`.
   | `SUPER_ADMIN` | `/api/roles`, plus every column below |
   | `NATIONAL_ADMIN` | `/api/zones`, `/api/academic-years`, `/api/terms`, `/api/programmes`, `/api/courses`, `/api/fee-types`, `/api/fee-structures` (the national catalogue) |
   | `ZONAL_ADMIN` | `/api/schools` |
-  | `SCHOOL_ADMIN` | the school's own data: school classes, class years, offerings, students, lecturers, enrollments, invoices, payments, and the attendance register |
+  | `SCHOOL_ADMIN` | the school's own data: school classes, class years, offerings, students, staff, enrollments, invoices, payments, and the attendance register |
   | `LECTURER` | marks (`/api/coursework-results`, `/api/annual-exam-results`) and the attendance sessions and records of the courses it teaches |
   | `CLASS_REP` | `/api/attendance-records` only — the register of the class year it represents (D17) |
   | any office | `/api/users` (delegated: super → everything but another super, national → zonal and below, zonal → school-level, school → lecturer/class-rep/student) and `/api/imports` |
@@ -601,7 +602,7 @@ the roles it may hand out through `POST /api/users`.
 ### 8.9 Bulk import
 
 `GET /api/imports` lists the resources a spreadsheet may fill (`schools`, `programmes`, `courses`,
-`students`, `lecturers`) and, for each, its columns, their type, whether they are required and the value
+`students`, `staff`) and, for each, its columns, their type, whether they are required and the value
 a blank cell falls back to. `POST /api/imports/{resource}` takes rows of **text** cells and answers a
 per-row verdict — it never receives a file, so the browser does the CSV parsing:
 
@@ -667,7 +668,7 @@ School ─┬─ AcademicYear ─ Term
         │           ├─ AttendanceRecord
         │           └─ Invoice ─┬─ InvoiceItem ─ FeeType
         │                       └─ Payment
-        ├─ Lecturer ─ ClassCourse
+        ├─ Staff ─ ClassCourse
         └─ FeeType ─ FeeStructure
 ```
 
@@ -719,7 +720,7 @@ A change is done when the gates for **both** sides it touches pass and the match
 
 | Item | Detail |
 | --- | --- |
-| Suite | `BackendWorkflowTests` (workflow scenarios, including a school's zone round-trip: bare `zoneId` in, `Reference` out, an omitted id keeps the stored zone, and an omitted `status` defaulting to `ACTIVE` on create but keeping the stored one on update), `SecurityWorkflowTests` (login, `/me`, CSRF cookie/header, every column of the writer matrix (an empty body is `400` for an allowed role and `403` for a refused one, the super administrator included), delegated provisioning, sign-out for every role, session revocation), `RolePermissionTests` (every `WriteArea` has a writer and `permissions()` matches `mayWrite`), `BootstrapAdminWorkflowTests` (the `dev` seed, one login per role), `ImportWorkflowTests` (dry run writes nothing, a commit keeps the good rows, references resolve by name), `BulkBillingWorkflowTests` (a dry run writes nothing, a commit bills at the price-list amount on the caller's own campus, another campus is a `403`, a re-run is `SKIPPED`), `MigrationMergeTests` (a scratch H2 migrated to `V2`, seeded, then to `V3`), `SchoolManagementSystemApplicationTests` (context load) and `ApiExceptionHandlerTests` — 72 tests today |
+| Suite | `BackendWorkflowTests` (workflow scenarios, including a school's zone round-trip: bare `zoneId` in, `Reference` out, an omitted id keeps the stored zone, and an omitted `status` defaulting to `ACTIVE` on create but keeping the stored one on update; plus the `staff` half of D20: a `staffType` facet, an unknown type is a `400`, only a `LECTURER` may teach), `SecurityWorkflowTests` (login, `/me`, CSRF cookie/header, every column of the writer matrix (an empty body is `400` for an allowed role and `403` for a refused one, the super administrator included), delegated provisioning, sign-out for every role, session revocation), `RolePermissionTests` (every `WriteArea` has a writer and `permissions()` matches `mayWrite`), `BootstrapAdminWorkflowTests` (the `dev` seed, one login per role), `ImportWorkflowTests` (dry run writes nothing, a commit keeps the good rows, references resolve by name, a `staff` row is a lecturer with a lecturer account), `BulkBillingWorkflowTests` (a dry run writes nothing, a commit bills at the price-list amount on the caller's own campus, another campus is a `403`, a re-run is `SKIPPED`), `MigrationMergeTests` (a scratch H2 migrated to `V2`, seeded, then to `V3`), `SchoolManagementSystemApplicationTests` (context load) and `ApiExceptionHandlerTests` — 74 tests today |
 | Command | `mvn -B test` |
 | Database | In-memory H2 in `MODE=MariaDB`, migrations replayed by Flyway, `ddl-auto=validate`, no external DB |
 | Style | `@SpringBootTest` workflow tests over real HTTP paths; assert status codes plus the `fields`/`audit` envelope, not internal classes |
@@ -769,8 +770,8 @@ in. Before calling a change finished, grep your diff for the four drift points �
 | Area | Today | Intended |
 | --- | --- | --- |
 | Authentication | Session-cookie login/`me`/logout/CSRF with one writer column per resource (`security/`, [§8.8](#88-authentication-and-csrf)), `/sign-in` in the SPA, a guard on every screen and one role-aware shell (`visibleNavSections`, `useCan`, `<Can>`, `PageHeading permission`); seven roles in four offices, one `dev` login per administrator level and per school person | Row-level scoping per actor (`ROADMAP` T1c) — until then any session reads every resource, except the billing run, which already refuses another campus (`POST /api/invoices/bulk`) |
-| Roles and offices | `SUPER_ADMIN`, `NATIONAL_ADMIN`, `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT` (`ROADMAP` D16), with `/api/zones` as the level between national and school; `/system/users-and-roles` shows the role and the zone/school of each account | A zone screen in the SPA, and row-level scoping so an office only sees its own slice |
-| Frontend modules | `/academics/*` (schools, programmes, courses + offerings, academic years + terms, classes + class years), `/people/*` (`/people/students`, `/people/lecturers`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams), `/finance/*` (`/finance/fees` + structures, `/finance/invoices` + billing run, `/finance/payments`), `/system/users-and-roles` + roles and `/system/imports` (CSV bulk import) are real screens inside the one shell, each shown only to the roles that can use it | Every sidebar entry is a real screen; only `/system/help-center` still renders the template page |
+| Roles and offices | `SUPER_ADMIN`, `NATIONAL_ADMIN`, `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT` (`ROADMAP` D16), with `/api/zones` as the level between national and school, and `/academics/zones` to manage it; `/system/users-and-roles` shows the role and the zone/school of each account | Row-level scoping so an office only sees its own slice |
+| Frontend modules | `/academics/*` (zones, schools, programmes, courses + offerings, academic years + terms, classes + class years), `/people/*` (`/people/students`, `/people/staff`, `/people/enrollments`, `/people/attendance` + records, `/people/results` + annual exams), `/finance/*` (`/finance/fees` + structures, `/finance/invoices` + billing run, `/finance/payments`), `/system/users-and-roles` + roles and `/system/imports` (CSV bulk import) are real screens inside the one shell, each shown only to the roles that can use it | Every sidebar entry is a real screen; only `/system/help-center` still renders the template page |
 | Dashboard | `/` is the home dashboard — one card per group the signed-in role can reach; each group dashboard counts real rows through `countResource` and every card drills into its list | Aggregates for enrolments, attendance and outstanding balances (`ROADMAP` T2) |
 | Invoice response | `/api/invoices` returns `InvoiceResponse`, everything else the envelope — settled in `ROADMAP` D3: the frontend models the flat shape explicitly; `POST /api/invoices/bulk` answers `BulkInvoiceReport` (§8.10) | Unchanged unless an items projection is ever needed |
 | Restore / bulk / cursor paging | Row import exists (§8.9: CSV in the browser, dry run then commit, per-row report) and so does the invoice billing run (§8.10, `ROADMAP` D19) | Restore soft-deleted rows, other bulk operations, cursor pagination |

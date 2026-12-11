@@ -23,6 +23,24 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   role rows, retires `GUARDIAN` with the accounts that held it and adds
   `student_enrollments.class_representative`; `RolesBootstrap` retires a role row the enum dropped and
   promotes the configured bootstrap account to `SUPER_ADMIN`. (`25a8da2`)
+- Backend: the campus staff table (D20) - `V5__staff_and_staff_type.sql` renames `lecturers` to `staff`
+  and adds `type ENUM('ACCOUNTANT','ADMINISTRATOR','LECTURER','LIBRARIAN','SUPPORT') NOT NULL DEFAULT
+  'LECTURER'`, so the school office, an accountant, a librarian and the support staff get a profile
+  beside the lecturers instead of a table of their own. `Staff`/`StaffRequest`/`StaffService`/
+  `StaffController` replace the five `Lecturer*` classes at `/api/staff`, `?staffType=` joins the shared
+  filter signature and `type` the sort allow-list, and `ClassCourseService` answers `400` for any
+  `lecturerId` that is not a `LECTURER` (marks belong to whoever teaches the course, D16). The import
+  target is `staff` and still creates `LECTURER` rows only; `GET /api/auth/me` returns `staffId`
+  instead of `lecturerId` (`serialVersionUID` 4). (`pending`)
+- Frontend: the staff screen (D20) - `api/staff.ts` (`STAFF_TYPES`, `STAFF_TYPE_LABELS`, `type` on the
+  read and the write), `features/staff/` with a required Type select in the dialog, a Type facet and a
+  `type` sort, `/people/staff` in the one nav registry, the People dashboard card and chart, and
+  `listStaffOptions()` filtering `staffType=LECTURER` so the offering form offers lecturers and nothing
+  else. (`pending`)
+- Frontend: the Zones screen - `/academics/zones` (`api/zones.ts`, `features/zones/`) manages the zonal
+  offices `/api/zones` already exposed: no filter, `name`/`status` sort, the status select only while
+  editing, `zones:write` on the "Add" and the row actions, and `alsoInvalidate: [['schools']]` because
+  a school row shows its zone. (`pending`)
 - Backend: the class representative (D17) - a student that fills the attendance register of the class
   year its enrolment marks, at most one active representative per class year (`409` from
   `StudentEnrollmentService`), with `CurrentUser` carrying `studentId`/`lecturerId`/`classRepOf`
@@ -480,7 +498,7 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   that says nothing keeps the stored status — so a create form never has to ask. The schools form
   shows its Status select only while editing and sends no status on create (`SchoolInput.status` is
   optional). `specs/11` records the default and
-  `BackendWorkflowTests.defaultsAnOmittedStatusAndKeepsTheStoredOne` pins both halves. (`pending`)
+  `BackendWorkflowTests.defaultsAnOmittedStatusAndKeepsTheStoredOne` pins both halves. (`12e31ed`)
 - Backend: the writer matrix has one source of truth — `enums/WriteArea.java` names its ten columns
   with the `area:write` strings the SPA receives, `RoleEnum.mayWrite(WriteArea)` says who fills each,
   and `RoleEnum.permissions()` is derived from it, so `GET /api/auth/me` and the filter chain cannot
@@ -488,19 +506,19 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   is listed in each column, because Spring's `AuthorizationFilter` *grants* a rule that abstains — and
   derives `OFFICES` from `RoleEnum.isOfficeRole`, so no role is named by hand. `RolePermissionTests`
   covers every column and `SecurityWorkflowTests.theSuperAdministratorWritesEveryColumnOfTheMatrix`
-  proves the top row; `specs/10` §7 follows. (`pending`)
+  proves the top row; `specs/10` §7 follows. (`12e31ed`)
 - Frontend: `DatePicker` browses a real window (`startMonth`/`endMonth`, a century back by default
   because the picker is used for birth dates) instead of the calendar's default range, fed by
   `lib/dates.ts#calendarWindow({ yearsBack, yearsForward })`; the academic-year and term forms pass
   `calendarWindow({ yearsForward: 10 })`, so the future is no longer hidden and the grid opens on a
-  useful year. `dates.test.ts` covers the window. (`pending`)
+  useful year. `dates.test.ts` covers the window. (`12e31ed`)
 - Dev only: the `dev` profile seeds a `nationaladmin` login too (`app.seed.national-admin`,
   `DevSeedRunner`), so all seven roles of D16 now have a demo account and the national column of the
   matrix can be tried in the SPA without provisioning one first; it carries no zone and no school, like
   the system account. `BootstrapAdminWorkflowTests` demands all seven roles plus the national
   `permissions` (`zones:write`, `catalogue:write`), and the first-start wording that still called the
   bootstrap administrator "national" (`specs/40`, `README`, `ROADMAP`) names the super administrator.
-  (`pending`)
+  (`12e31ed`)
 
 ### Removed
 

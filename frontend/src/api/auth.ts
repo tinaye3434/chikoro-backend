@@ -92,7 +92,7 @@ type AuthUser = {
   zone: Reference | null
   school: Reference | null
   studentId: number | null
-  lecturerId: number | null
+  staffId: number | null
   classRepOf: Reference[]
   permissions: Permission[]
   provisionableRoles: RoleName[]

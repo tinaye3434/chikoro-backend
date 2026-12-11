@@ -2,7 +2,14 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { normalizeApiError } from '@/api/client'
-import type { Lecturer, LecturerGender, LecturerInput } from '@/api/lecturers'
+import {
+  STAFF_GENDERS,
+  STAFF_TYPES,
+  STAFF_TYPE_LABELS,
+  type Staff,
+  type StaffGender,
+  type StaffInput,
+} from '@/api/staff'
 import type { Reference } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,6 +23,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -29,71 +37,73 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { lecturerSchema, type LecturerFormValues } from './schema'
+import { staffSchema, type StaffFormValues } from './schema'
 
 type Props = {
   open: boolean
-  lecturer: Lecturer | null
+  staff: Staff | null
   users: Reference[]
   schools: Reference[]
   onOpenChange: (open: boolean) => void
-  onSubmit: (values: LecturerInput) => Promise<unknown>
+  onSubmit: (values: StaffInput) => Promise<unknown>
 }
 
 /** Radix forbids an empty `SelectItem` value, so "no gender" needs a sentinel. */
 const NO_GENDER = 'none'
 
-const emptyValues: LecturerFormValues = {
+const emptyValues: StaffFormValues = {
   firstName: '',
   lastName: '',
   gender: null,
   email: '',
   phoneNumber: '',
+  type: 'LECTURER',
   userId: 0,
   schoolId: 0,
 }
 
-export function LecturerFormDialog({
+export function StaffFormDialog({
   open,
-  lecturer,
+  staff,
   users,
   schools,
   onOpenChange,
   onSubmit,
 }: Props) {
-  const form = useForm<LecturerFormValues>({
-    resolver: zodResolver(lecturerSchema),
+  const form = useForm<StaffFormValues>({
+    resolver: zodResolver(staffSchema),
     defaultValues: emptyValues,
   })
 
   useEffect(() => {
     if (!open) return
     form.reset(
-      lecturer
+      staff
         ? {
-            firstName: lecturer.fields.firstName,
-            lastName: lecturer.fields.lastName,
-            gender: lecturer.fields.gender,
-            email: lecturer.fields.email,
-            phoneNumber: lecturer.fields.phoneNumber ?? '',
-            userId: lecturer.fields.user.id,
-            schoolId: lecturer.fields.school.id,
+            firstName: staff.fields.firstName,
+            lastName: staff.fields.lastName,
+            gender: staff.fields.gender,
+            email: staff.fields.email,
+            phoneNumber: staff.fields.phoneNumber ?? '',
+            type: staff.fields.type,
+            userId: staff.fields.user.id,
+            schoolId: staff.fields.school.id,
           }
         : emptyValues
     )
-  }, [form, lecturer, open])
+  }, [form, staff, open])
 
-  async function submit(values: LecturerFormValues) {
+  async function submit(values: StaffFormValues) {
     try {
       await onSubmit(values)
       onOpenChange(false)
     } catch (error) {
-      // "User already belongs to a lecturer" (409) is a message, not a field
+      // "User already belongs to a staff member" (409) is a message, not a field
       // error, so it lands in the root slot.
       const normalized = normalizeApiError(error)
       for (const [field, message] of Object.entries(normalized.fieldErrors)) {
         if (field in values)
-          form.setError(field as keyof LecturerFormValues, { message })
+          form.setError(field as keyof StaffFormValues, { message })
       }
       if (!Object.keys(normalized.fieldErrors).length) {
         form.setError('root', { message: normalized.message })
@@ -106,12 +116,12 @@ export function LecturerFormDialog({
       <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-2xl'>
         <DialogHeader>
           <DialogTitle>
-            {lecturer ? 'Edit lecturer' : 'Add lecturer'}
+            {staff ? 'Edit staff member' : 'Add staff member'}
           </DialogTitle>
           <DialogDescription>
-            {lecturer
-              ? 'Update the lecturer record.'
-              : 'Create a lecturer record. One user account can back at most one lecturer.'}
+            {staff
+              ? 'Update the staff record.'
+              : 'Create a staff record. One user account can back at most one staff member.'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -150,7 +160,7 @@ export function LecturerFormDialog({
                     value={field.value ?? NO_GENDER}
                     onValueChange={(value) =>
                       field.onChange(
-                        value === NO_GENDER ? null : (value as LecturerGender)
+                        value === NO_GENDER ? null : (value as StaffGender)
                       )
                     }
                   >
@@ -161,10 +171,40 @@ export function LecturerFormDialog({
                     </FormControl>
                     <SelectContent>
                       <SelectItem value={NO_GENDER}>Not specified</SelectItem>
-                      <SelectItem value='M'>Male</SelectItem>
-                      <SelectItem value='F'>Female</SelectItem>
+                      {STAFF_GENDERS.map((gender) => (
+                        <SelectItem key={gender} value={gender}>
+                          {gender === 'M' ? 'Male' : 'Female'}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name='type'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Type</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder='Select a staff type' />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {STAFF_TYPES.map((type) => (
+                        <SelectItem key={type} value={type}>
+                          {STAFF_TYPE_LABELS[type]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    Only a Lecturer may be assigned to a class course.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -198,7 +238,7 @@ export function LecturerFormDialog({
                 Cancel
               </Button>
               <Button type='submit' disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? 'Saving…' : 'Save lecturer'}
+                {form.formState.isSubmitting ? 'Saving…' : 'Save staff member'}
               </Button>
             </DialogFooter>
           </form>
@@ -209,7 +249,7 @@ export function LecturerFormDialog({
 }
 
 type TextFieldProps = {
-  control: ReturnType<typeof useForm<LecturerFormValues>>['control']
+  control: ReturnType<typeof useForm<StaffFormValues>>['control']
   name: 'firstName' | 'lastName' | 'email' | 'phoneNumber'
   label: string
   type?: string
@@ -234,7 +274,7 @@ function TextField({ control, name, label, type }: TextFieldProps) {
 }
 
 type SelectFieldProps = {
-  control: ReturnType<typeof useForm<LecturerFormValues>>['control']
+  control: ReturnType<typeof useForm<StaffFormValues>>['control']
   name: 'userId' | 'schoolId'
   label: string
   placeholder: string

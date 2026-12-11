@@ -45,7 +45,7 @@ Last verified: 2026-12-11
 
 ## Hard rules
 
-1. Flyway owns the schema. Add `V4__...sql` (etc.); never edit an applied migration; keep
+1. Flyway owns the schema. Add `V5__...sql` (etc.); never edit an applied migration; keep
    `spring.jpa.hibernate.ddl-auto=validate`.
 2. Every REST response is `ResourceResponse` (`id`, `resource`, `fields`, `audit`) unless the
    spec says otherwise. The exceptions are `InvoiceResponse` on `/api/invoices`, `AuthUserResponse`
@@ -73,7 +73,7 @@ Last verified: 2026-12-11
     `SUPER_ADMIN` alone, the national catalogue (`/api/zones/**`, academic years, terms, programmes,
     courses, fee types, fee structures) is `SUPER_ADMIN` or `NATIONAL_ADMIN`, `/api/schools/**` is
     `SUPER_ADMIN` or `ZONAL_ADMIN`, the people and the money of a school (classes, class years,
-    offerings, students, lecturers, enrollments, invoices, payments) are `SUPER_ADMIN` or
+    offerings, students, staff, enrollments, invoices, payments) are `SUPER_ADMIN` or
     `SCHOOL_ADMIN`, `/api/attendance-sessions/**` is those two plus `LECTURER`,
     `/api/attendance-records/**` those three plus `CLASS_REP`, and the marks
     (`/api/coursework-results/**`, `/api/annual-exam-results/**`) are `SUPER_ADMIN` or `LECTURER` — the
@@ -97,19 +97,21 @@ Last verified: 2026-12-11
 
 ## Current status (2026-12-11)
 
-- Backend: 22 resources exposed (`zones` is the newest, decision D12), all CRUD + filters, plus
+- Backend: 22 resources exposed (`staff` is the newest, decision D20: `lecturers` renamed and given a
+  `type`), all CRUD + filters, plus
   `/api/auth/{login,me,logout,csrf}`, `/api/imports` (catalog + row-wise dry run/commit of a pasted
   spreadsheet) and `POST /api/invoices/bulk` (a billing run: roster resolved server-side on the caller's
   own campus, dry run, one `InvoiceService.create` per student, per-student report); session-cookie auth
   with CSRF and the seven-role writer matrix in `SecurityConfig` (`security/`, columns in
   `enums/WriteArea.java`, contract in `specs/10-api-contract.md` §7); bulk import in §8, billing run in
-  §9. 72 tests green (`mvn -B test`), including `RolePermissionTests` (each `WriteArea` has a writer,
+  §9. 74 tests green (`mvn -B test`), including `RolePermissionTests` (each `WriteArea` has a writer,
   the super administrator fills all ten, `permissions()` matches `mayWrite`) and `SecurityWorkflowTests`
   (every column of the matrix, proved with an empty body: `400` for an allowed role, `403` for a
   refused one, the whole top row for the super administrator, plus delegated provisioning),
   `BootstrapAdminWorkflowTests` (the `dev` profile seed: one login per role, all seven, the national
   office carrying no zone and no school), `ImportWorkflowTests` (dry run writes nothing, a commit keeps
-  the good rows, references resolve by name),
+  the good rows, references resolve by name, a `staff` row is a lecturer with a lecturer account),
+  `BackendWorkflowTests` (the `staffType` facet and the rule that only a `LECTURER` may teach),
   `BulkBillingWorkflowTests` (a dry run writes nothing, a commit bills at the price-list amount, a re-run
   is `SKIPPED`, a missing price is one `400`, the campus from the session: its own without naming it, a
   `403` on another, a `FAILED` row on another campus's student, the school-office matrix) and the
@@ -120,10 +122,10 @@ Last verified: 2026-12-11
   vertical sidebar. Every page lives under one of four group prefixes — `/academics/*`, `/people/*`,
   `/finance/*`, `/system/*` — and each group owns a dashboard (`features/dashboard/groups/`) plus a
   `$module` catch-all that serves `ComingSoonPage` **inside** that shell. Implemented modules:
-  `/academics/schools`,
+  `/academics/zones`, `/academics/schools`,
   `/academics/programmes`, `/academics/courses` (+ `/academics/courses/offerings`),
   `/academics/academic-years` (+ `/academics/academic-years/terms`), `/academics/classes`
-  (+ `/academics/classes/class-years`), `/people/students`, `/people/lecturers`,
+  (+ `/academics/classes/class-years`), `/people/students`, `/people/staff`,
   `/people/enrollments`, `/people/attendance` (+ `/people/attendance/records`),
   `/people/results` (+ `/people/results/annual-exams`), `/finance/fees`
   (+ `/finance/fees/structures`), `/finance/invoices` (+ `/finance/invoices/billing`),
@@ -131,7 +133,10 @@ Last verified: 2026-12-11
   (+ `/system/users-and-roles/roles`) and `/system/imports` (bulk CSV import, no table); settings live
   at `/system/settings/*`. Every sidebar entry is now a real screen — only `/system/help-center` still
   renders `ComingSoonPage` through the `$module` catch-all. `/people/students` stays the richer
-  reference (faceted filter, option lists), `/academics/schools`/`programmes` the plain ones, and
+  reference (faceted filter, option lists), `/people/staff` the one for a **discriminator** (a required
+  `type` select and a `Type` facet over one campus table, D20), `/academics/schools`/`programmes` the
+  plain ones, `/academics/zones` the simplest national one (no filter, `alsoInvalidate: [['schools']]`),
+  and
   `/academics/academic-years` + `/finance/fees/structures` the **national** ones — no school column and
   no filter at all, because the calendar and the price list are the same for every campus (D13),
   `/finance/invoices` the reference for a flat-response row with a nested line-item editor

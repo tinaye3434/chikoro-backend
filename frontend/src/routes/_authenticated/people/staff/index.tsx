@@ -1,19 +1,19 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { LecturersPage } from '@/features/lecturers'
-import { parseLecturerSearch } from '@/features/lecturers/search'
+import { StaffPage } from '@/features/staff'
+import { parseStaffSearch } from '@/features/staff/search'
 
 /* eslint-disable react-refresh/only-export-components */
 
-export const Route = createFileRoute('/_authenticated/people/lecturers/')({
-  validateSearch: parseLecturerSearch,
-  component: LecturersRoute,
+export const Route = createFileRoute('/_authenticated/people/staff/')({
+  validateSearch: parseStaffSearch,
+  component: StaffRoute,
 })
 
-function LecturersRoute() {
+function StaffRoute() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   return (
-    <LecturersPage
+    <StaffPage
       search={search}
       onSearchChange={(next) =>
         navigate({

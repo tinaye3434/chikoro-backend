@@ -9,15 +9,16 @@ import com.schoolmanagementsystem.dto.ImportReport;
 import com.schoolmanagementsystem.dto.ImportReport.RowResult;
 import com.schoolmanagementsystem.dto.ImportReport.Status;
 import com.schoolmanagementsystem.dto.ImportRequest;
-import com.schoolmanagementsystem.dto.LecturerRequest;
 import com.schoolmanagementsystem.dto.ProgrammeRequest;
 import com.schoolmanagementsystem.dto.ResourceResponse;
 import com.schoolmanagementsystem.dto.SchoolRequest;
+import com.schoolmanagementsystem.dto.StaffRequest;
 import com.schoolmanagementsystem.dto.StudentRequest;
 import com.schoolmanagementsystem.dto.UserRequest;
 import com.schoolmanagementsystem.entity.Role;
 import com.schoolmanagementsystem.entity.School;
 import com.schoolmanagementsystem.enums.RoleEnum;
+import com.schoolmanagementsystem.enums.StaffType;
 import com.schoolmanagementsystem.enums.StatusEnum;
 import com.schoolmanagementsystem.exception.BusinessValidationException;
 import com.schoolmanagementsystem.exception.ConflictException;
@@ -77,7 +78,7 @@ public class ImportService {
             ProgrammeService programmes,
             CourseService courses,
             StudentService students,
-            LecturerService lecturers,
+            StaffService staff,
             UserService users,
             SchoolRepository schoolRepository,
             RoleRepository roleRepository) {
@@ -122,7 +123,7 @@ public class ImportService {
                 values -> courses.create(valid(new CourseRequest(
                         values.get("code"),
                         values.get("name")))));
-        // A student or lecturer row brings its own sign-in account: the API's own student/lecturer create
+        // A student or staff row brings its own sign-in account: the API's own student/staff create
         // needs a userId, so the file carries the credentials instead of a database id.
         target("students", "Students",
                 List.of(
@@ -148,7 +149,7 @@ public class ImportService {
                             schoolId,
                             userId)));
                 });
-        target("lecturers", "Lecturers",
+        target("staff", "Staff",
                 List.of(
                         text("firstName", true, "Alan"),
                         text("lastName", true, "Kay"),
@@ -162,12 +163,13 @@ public class ImportService {
                 values -> {
                     Long schoolId = schoolId(values.get("schoolName"));
                     Long userId = account(values.get("username"), values.get("password"), RoleEnum.LECTURER);
-                    return lecturers.create(valid(new LecturerRequest(
+                    return staff.create(valid(new StaffRequest(
                             values.get("firstName"),
                             values.get("lastName"),
                             character(values, "gender"),
                             values.get("email"),
                             values.get("phoneNumber"),
+                            StaffType.LECTURER,
                             userId,
                             schoolId)));
                 });
@@ -359,8 +361,10 @@ public class ImportService {
     }
 
     /**
-     * The account behind a student or lecturer row. The role is fixed per resource and is never a column:
-     * an import can hand out student and lecturer accounts and nothing else.
+     * The account behind a student or staff row. The role is fixed per resource and is never a column:
+     * an import can hand out student and lecturer accounts and nothing else - which is why the staff
+     * target creates {@link StaffType#LECTURER} rows only: an accountant or the school office would need
+     * the role that goes with it, and that is provisioning, not a spreadsheet (D14).
      */
     private Long account(String username, String password, RoleEnum roleName) {
         Role role = roleRepository

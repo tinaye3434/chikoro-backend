@@ -75,7 +75,7 @@ public class SecurityConfig {
         "/api/class-academic-years/**",
         "/api/class-courses/**",
         "/api/students/**",
-        "/api/lecturers/**",
+        "/api/staff/**",
         "/api/student-enrollments/**",
         "/api/invoices/**",
         "/api/payments/**"

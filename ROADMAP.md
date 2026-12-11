@@ -45,6 +45,7 @@ Last updated: 2026-12-11
 | 14 | `/system/imports`: CSV bulk import (dry run → commit) | `[x]` |
 | 17 | National calendar and national price list (D13): `academic_years` and `fee_structure` drop `school_id` | `[x]` |
 | 19 | Invoice billing run (D19): `POST /api/invoices/bulk` and `/finance/invoices/billing` | `[x]` |
+| 20 | `lecturers` → `staff` with a `type` (D20) and the `/academics/zones` screen | `[x]` |
 | T1 | Authentication and role enforcement | `[~]` |
 | T2 | Dashboard aggregates beyond per-resource counts | `[ ]` |
 | T3 | Invoice envelope decision | `[x]` |
@@ -199,6 +200,34 @@ registry (`moduleGroups`, `moduleGroupById`, `navByGroup`, `moduleTitle`) consum
 `api/dashboard.ts#countResource` (`page=0&size=1` → `totalElements`) and render unbuilt modules as
 `planned-card`s; the template's fake-data dashboard components were deleted. No redirects: the old
 flat URLs are gone. Decision D6 records the group map. Commit `5e6844e`.
+
+### Phase 20 — `staff` (the `lecturers` rename) and `/academics/zones` ✅
+
+Two drifts closed in one batch. **Staff (D20):** `lecturers` described teachers only, while the school
+office, the accountant, the librarian and the support staff had nowhere to live — and `specs/10` §7 had
+already promised `/api/staff/**`. `V5__staff_and_staff_type.sql` renames the table (a rename, so every
+id, `user_id` and `class_courses.lecturer_id` follows) and adds
+`type ENUM('ACCOUNTANT','ADMINISTRATOR','LECTURER','LIBRARIAN','SUPPORT') NOT NULL DEFAULT 'LECTURER'`;
+`Staff`/`StaffRequest`/`StaffService`/`StaffController` replace the five `Lecturer*` classes, `staffType`
+joins the shared filter signature, and `ClassCourseService` refuses any row that is not a `LECTURER`
+(`400`) because the marks of a course belong to whoever teaches it (D16). `EntityMapper` emits a `staff`
+row with `type`; `CurrentUser`/`AuthUserResponse` carry `staffId` instead of `lecturerId`
+(`serialVersionUID` 4, so an old session re-logs in); the import target is `staff` and still creates
+`LECTURER` rows only, because the account role is fixed per resource and handing out another one is
+provisioning, not a spreadsheet. The SPA follows: `api/staff.ts` (+`STAFF_TYPES`/`STAFF_TYPE_LABELS`),
+`features/staff/` (a required `type` select, a `Type` facet and a `type` sort), `/people/staff` in the
+nav registry and the People dashboard, and `listStaffOptions()` filtering `staffType=LECTURER` so the
+offering form cannot pick an accountant.
+
+**Zones:** `/api/zones` already existed (D12, national writes it) with no screen, and a school can name
+one. `api/zones.ts` + `features/zones/` copy the plain national module (`/academics/academic-years`
+shape): no filter, `name`/`status` sort, the status select only while editing, `<Can permission='zones:write'>`
+on the row actions and `alsoInvalidate: [['schools']]` on both mutations, because a school row shows its
+zone. The sidebar entry sits in *Academic setup* above Schools.
+
+Gates: `mvn -B test` 74 green (two new tests: the `staffType` facet and the teaching rule, and an
+imported staff row is a lecturer with a lecturer account), `npm run lint`/`format:check`/`test` (319
+tests)/`build`/`knip` green. Specs `00`, `10`, `11`, `20`, `21`, `30`, `31`, `40` and `README` follow.
 
 ## Remaining screens
 
@@ -396,7 +425,7 @@ File map and rules: `specs/30` §Role-aware UI.
 - Row-level scoping (a zonal office only its own zone, a school office only its own school, a lecturer
   only their own class courses) — the design and the open choices are
   [decision D9](#d9--row-level-scoping-t1c). Until then `specs/00` calls the actor model coarse.
-- A zone screen in the SPA: `/api/zones` exists (national writes it) but no sidebar entry renders it.
+- ~~A zone screen in the SPA~~ — done in phase 20: `/academics/zones` renders `/api/zones`.
 
 ### T2 — Dashboard aggregates
 
@@ -523,12 +552,14 @@ can be widened without touching the backend:
 | D11 | Bulk import shape | The server takes **text rows**, never a file: one generic `POST /api/imports/{resource}` over a catalog of importable resources, rows coerced and validated by the same `*Request` + service a typed create uses, each row in its own transaction, and `dryRun` runs the identical path then rolls each row back. Rejected alternatives: a multipart CSV endpoint (duplicates the parser and the file formats), one endpoint per resource (nothing to reuse), and a batch "all or nothing" transaction (one bad row would hide the good ones). Contract in `specs/10` §8, screen rules in `specs/30` §Bulk import. | phase 14 |
 | D12 | Three-office role model | Six roles in three offices: `NATIONAL_ADMIN` (`ZONE`/role/national-catalogue writer), `ZONAL_ADMIN` (writes the schools of its zone), `SCHOOL_ADMIN` (writes its own school's data), plus the read-only `LECTURER`, `STUDENT`, `GUARDIAN`. Every resource has **exactly one** writer office — no cross-level override, reads stay hierarchical — and the matrix lives in `SecurityConfig` (`NATIONAL_CATALOGUE`, the `/api/schools/**` block, `SCHOOL_DATA`), with any unlisted write refused. `roles` gains `office()`, `permissions()` and `canProvision()`, `/api/auth/me` returns `office` + `zone`/`school` + `permissions`, and `zones` becomes a resource (`V2`). Rejected: a single `ADMIN` that outranks everyone (the school office could never be trusted with money), and per-resource permission tables in the database (a second source of truth next to `RoleEnum`). Documented in `specs/10` §7, `specs/11`, `specs/20` §Security, `specs/21`. | this change |
 | D13 | National calendar and price list | `academic_years` and `fee_structure` are **national** reference data: the calendar and the price list are the same for every school, so both dropped `school_id` in `V3` (`academic_years` keeps a unique `name`; `fee_structure` a unique `(fee_type_id, currency)`) and both stayed `NATIONAL_ADMIN` writes like the rest of the catalogue. `V3` merges the per-school rows it inherits — academic years by name (oldest wins), fee structures by `(fee_type, currency)` (newest wins), colliding terms/class-years dropped with their children and invoices repointed to the surviving term — then drops the column; the rule is written up in `specs/21`. The `schoolId` filter disappeared from `academic-years`, `terms` and `fee-structures`, and the cross-school guards that only existed because a year had a school (`ClassAcademicYearService`, `SchoolClassService`, `InvoiceService`) went with it. | phase 17 |
-| D14 | Delegated provisioning | `/api/users` is the one write every office may call, because a school office has to create the lecturer/student/guardian accounts its own records point at (`LecturerRequest.userId` and `StudentRequest.userId` are required). `RoleEnum.canProvision()` caps it: national → any role, zonal → the school-level roles, school → lecturer/student/guardian, and anyone else → `403` (`ForbiddenException`). The *membership* half (this school, this zone) is row-level scoping, T1c. Documented in `specs/10` §7 and `specs/20` §Security. | this change |
+| D14 | Delegated provisioning | `/api/users` is the one write every office may call, because a school office has to create the lecturer/student/guardian accounts its own records point at (`StaffRequest.userId` and `StudentRequest.userId` are required). `RoleEnum.canProvision()` caps it: national → any role, zonal → the school-level roles, school → lecturer/student/guardian, and anyone else → `403` (`ForbiddenException`). The *membership* half (this school, this zone) is row-level scoping, T1c. Documented in `specs/10` §7 and `specs/20` §Security. | this change |
 | D15 | One dev login per role | The `dev` profile seeds one working account per role — `zonaladmin`, `schooladmin`, `lecturer1`, `student1`, `guardian1` beside `superadmin` — so every column of the writer matrix can be tried in the SPA, hanging off a seeded `Demo Zone` / `Demo Campus`. Configured as `username:password` under `app.seed.*`, blank seeds nothing, idempotent per username, and `dev`-only (a packaged jar never sees it). Documented in `specs/10` §7 and `README.md` §6.3. | this change |
 | D16 | Seven roles, two narrow columns | The model grows to seven - `SUPER_ADMIN`, `NATIONAL_ADMIN`, `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT` - and `GUARDIAN` is retired (`V4__super_admin_and_class_rep.sql` soft-deletes the role row and deactivates its accounts; `RolesBootstrap.retireObsoleteRoles()` keeps a stale row gone on every boot). `SUPER_ADMIN` is the break-glass administrator: only it writes `/api/roles/**`, and only it may act in every writer column of `SecurityConfig`. Two columns were narrowed rather than widened: marks (`/api/coursework-results`, `/api/annual-exam-results`) belong to the lecturer - the school office **lost** its override - and `/api/attendance-sessions` to the office or the lecturer. `RoleEnum` gains `Office.SYSTEM`, `isStudentLike()` and `provisionableRoles()`, `/api/auth/me` returns `provisionableRoles`, and `CurrentUser` bumps `serialVersionUID` to `3L` so a session from the previous build re-logs in instead of deserialising a principal with missing components. Documented in `specs/10` §7, `specs/11`, `specs/20`, `specs/21`, `specs/30`. | phase 18a |
 | D17 | Class representative | `CLASS_REP` is a student with one extra duty: filling the attendance register of the class year it represents. *Which* year is data, not role - `student_enrollments.class_representative` (new in `V4`, `NOT NULL DEFAULT FALSE`) marks it, at most one active enrolment per class year may carry it (`StudentEnrollmentService` answers `409`), and the login flattens the represented years into `CurrentUser.classRepOf` / `AuthUserResponse.classRepOf`. A representative writes `/api/attendance-records/**` and nothing else; opening a session stays with the office or the lecturer, so no register exists for a class nobody opened. Rejected: a second role for the duty, or a user-to-year table (the enrolment already knows the year). | phase 18a |
 | D18 | One dashboard shell for every role | The four group shells collapse into one vertical shell that every role sees, built from the same registry (`sidebar-data.ts`) filtered by `roles` and `permissions`: a national administrator, a lecturer and a student differ by what their sidebar and command palette show, not by the layout around them. `visibleNavSections(role)` flattens the groups for the one `AppSidebar`, `PageHeading` names the write area of its own "Add …", and the shell mounts once in `routes/_authenticated/route.tsx`. Row-level scoping (T1c) stays open. | phase 18b |
 | D19 | Invoice billing run | One term's invoices for a **selection**, not a page: `POST /api/invoices/bulk` takes `termId` + `currency` + the fee lines + a `selector` (the campus — taken from the session for a school office, which cannot name another — optionally a few of its class years) and an optional `studentIds` that narrows it, because a page holds 100 rows and a school is bigger — so the server resolves the roster from the enrollments of the term's academic year. Every student goes through `InvoiceService.create` in its own `REQUIRES_NEW` transaction behind a `SELECT … FOR UPDATE` on the student row (the `ImportService`/D11 argument: a batch may not be a second, laxer write path), a line without `amount` is priced from the national price list (D13) once up front so a missing price is one `400`, and `dryRun` runs the same statements then rolls each row back. No Flyway migration and no `SecurityConfig` change (`/api/invoices/**` was already the school office's column), and no unique `(student, term)` index: "already billed" is `onExisting: SKIP \| FAIL`, which makes a re-run idempotent. Rejected: a client-side loop over `POST /api/invoices` (the browser cannot enumerate a school), one endpoint per cohort (nothing to resolve), and silently dropping a student the caller named. Contract in `specs/10` §9, screen in `specs/30` §Billing run. | phase 19 |
+
+| D20 | Campus staff with a `type` | `lecturers` described teachers only, but a campus also employs the school office, the accountant, the librarian and the support staff, and all of them need the same profile and one sign-in account. `V5__staff_and_staff_type.sql` renames the table to `staff` (a rename, not a copy: ids, `user_id`s and `class_courses.lecturer_id` follow, and MariaDB/H2 carry the foreign keys) and adds `type ENUM('ACCOUNTANT','ADMINISTRATOR','LECTURER','LIBRARIAN','SUPPORT') NOT NULL DEFAULT 'LECTURER'` — the default is the backfill, since every existing row *was* a lecturer. `/api/staff` filters on `schoolId` and `staffType` and replaces `/api/lecturers`; `ClassCourseRequest.lecturerId` and the `class_courses.lecturer_id` column keep their names (the field is still the teacher, not any staff member) and `ClassCourseService` refuses a row whose `type` is not `LECTURER` (`400`). `AuthUserResponse.lecturerId` became `staffId` (`CurrentUser.serialVersionUID` 4). Rejected: a second table per trade (four profiles with the same columns), and a nullable `type` (a new row must say what it is). Documented in `specs/10` §2/§5/§8, `specs/11`, `specs/20`, `specs/21`, `specs/30`. | phase 20 |
 
 ## Per-phase exit criteria
 

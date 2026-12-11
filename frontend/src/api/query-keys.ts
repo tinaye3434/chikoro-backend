@@ -9,6 +9,12 @@ export const queryKeys = {
   schools: (params?: unknown) => ['schools', params] as const,
   schoolOptions: ['schools', 'options'] as const,
   /**
+   * Zonal offices (D12). Under the `zoneOptions` key as well: the schools form's zone `Select`
+   * reads the options, so a zone write refreshes every list that names one.
+   */
+  zones: (params?: unknown) => ['zones', params] as const,
+  zone: (id: number) => ['zones', id] as const,
+  /**
    * Under the `zones` prefix: the schools form's zone `Select` reads it, so a zone
    * write refreshes every option list that names one.
    */
@@ -33,8 +39,8 @@ export const queryKeys = {
   schoolClassOptions: ['school-classes', 'options'] as const,
   classAcademicYears: (params?: unknown) =>
     ['class-academic-years', params] as const,
-  lecturers: (params?: unknown) => ['lecturers', params] as const,
-  lecturerOptions: ['lecturers', 'options'] as const,
+  staff: (params?: unknown) => ['staff', params] as const,
+  staffOptions: ['staff', 'options'] as const,
   courseOptions: ['courses', 'options'] as const,
   classYearOptions: ['class-academic-years', 'options'] as const,
   classCourses: (params?: unknown) => ['class-courses', params] as const,

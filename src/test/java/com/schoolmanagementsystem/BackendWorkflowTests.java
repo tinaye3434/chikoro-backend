@@ -56,7 +56,7 @@ class BackendWorkflowTests {
     @Autowired CourseService courses;
     @Autowired SchoolClassService classes;
     @Autowired ClassAcademicYearService classYears;
-    @Autowired LecturerService lecturers;
+    @Autowired StaffService staff;
     @Autowired StudentService students;
     @Autowired StudentEnrollmentService enrollments;
     @Autowired ClassCourseService classCourses;
@@ -129,9 +129,9 @@ class BackendWorkflowTests {
                 "Class " + suffix, school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
                 new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
-        ResourceResponse lecturer = lecturers.create(new LecturerRequest(
+        ResourceResponse lecturer = staff.create(new StaffRequest(
                 "John", "Smith", 'M', "lecturer" + suffix + "@example.com", null,
-                lecturerUser.id(), school.id()));
+                StaffType.LECTURER, lecturerUser.id(), school.id()));
         enrollments.create(new StudentEnrollmentRequest(
                 student.id(), classYear.id(), LocalDate.of(2026, 1, 2), null));
         ResourceResponse classCourse = classCourses.create(
@@ -330,7 +330,7 @@ class BackendWorkflowTests {
         for (String route : List.of(
                 "/api/schools", "/api/roles", "/api/users", "/api/academic-years",
                 "/api/terms", "/api/programmes", "/api/courses", "/api/school-classes",
-                "/api/class-academic-years", "/api/lecturers", "/api/students",
+                "/api/class-academic-years", "/api/staff", "/api/students",
                 "/api/student-enrollments", "/api/class-courses", "/api/attendance-sessions",
                 "/api/attendance-records", "/api/coursework-results", "/api/annual-exam-results",
                 "/api/fee-types", "/api/fee-structures", "/api/invoices", "/api/payments")) {
@@ -559,7 +559,7 @@ class BackendWorkflowTests {
                 secondStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null, true));
         assertEquals(Boolean.TRUE, second.fields().get("classRepresentative"));
     }    @Test
-    void filtersAndSortsClassCoursesByYearCourseAndLecturer() throws Exception {
+    void filtersAndSortsClassCoursesByYearCourseAndStaff() throws Exception {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Offering School", null, null, null, StatusEnum.ACTIVE));
         Long role = roleId(RoleEnum.LECTURER);
@@ -575,10 +575,12 @@ class BackendWorkflowTests {
                 "Class OFF", school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
                 new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
-        ResourceResponse lecturerA = lecturers.create(new LecturerRequest(
-                "Grace", "Hopper", 'F', "grace@example.com", null, firstUser.id(), school.id()));
-        ResourceResponse lecturerB = lecturers.create(new LecturerRequest(
-                "Alan", "Turing", 'M', "alan@example.com", null, secondUser.id(), school.id()));
+        ResourceResponse lecturerA = staff.create(new StaffRequest(
+                "Grace", "Hopper", 'F', "grace@example.com", null,
+                StaffType.LECTURER, firstUser.id(), school.id()));
+        ResourceResponse lecturerB = staff.create(new StaffRequest(
+                "Alan", "Turing", 'M', "alan@example.com", null,
+                StaffType.LECTURER, secondUser.id(), school.id()));
         ResourceResponse zoology = courses.create(new CourseRequest("ZOO", "Zoology"));
         ResourceResponse algebra = courses.create(new CourseRequest("ALG", "Algebra"));
         ResourceResponse algebraOffering = classCourses.create(
@@ -616,6 +618,58 @@ class BackendWorkflowTests {
                 .andExpect(status().isBadRequest());
     }
 
+    /** D20: the campus is one staff table, and only the teaching rows may be given a class course. */
+    @Test
+    void typesStaffAndOnlyALecturerMayTeach() throws Exception {
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Staff Type School", null, null, null, StatusEnum.ACTIVE));
+        Long role = roleId(RoleEnum.LECTURER);
+        ResourceResponse lecturerUser =
+                users.create(new UserRequest("typed_lecturer", "password1", role));
+        ResourceResponse officeUser =
+                users.create(new UserRequest("typed_office", "password1", role));
+        ResourceResponse lecturer = staff.create(new StaffRequest(
+                "Kathleen", "Booth", 'F', "kathleen.typed@example.com", null,
+                StaffType.LECTURER, lecturerUser.id(), school.id()));
+        ResourceResponse registrar = staff.create(new StaffRequest(
+                "Grace", "Murray", 'F', "grace.typed@example.com", null,
+                StaffType.ADMINISTRATOR, officeUser.id(), school.id()));
+        assertEquals(StaffType.LECTURER, lecturer.fields().get("type"));
+        assertEquals("staff", lecturer.resource());
+
+        MockMvc mvc = mvc();
+        mvc.perform(adminGet("/api/staff").param("schoolId", school.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(adminGet("/api/staff")
+                        .param("schoolId", school.id().toString())
+                        .param("staffType", "administrator"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(registrar.id()));
+        mvc.perform(adminGet("/api/staff").param("staffType", "TEACHER"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(adminGet("/api/staff").param("sort", "type,asc"))
+                .andExpect(status().isOk());
+
+        ResourceResponse programme =
+                programmes.create(new ProgrammeRequest("TYP", "Programme TYP", 3));
+        ResourceResponse year = years.create(new AcademicYearRequest(
+                "2026-TYP", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
+                "Class TYP", school.id(), programme.id(), year.id(), year.id()));
+        ResourceResponse classYear = classYears.create(
+                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+        ResourceResponse course = courses.create(new CourseRequest("TYP1", "Course TYP 1"));
+        BusinessValidationException refused = assertThrows(
+                BusinessValidationException.class,
+                () -> classCourses.create(new ClassCourseRequest(
+                        classYear.id(), course.id(), registrar.id())));
+        assertEquals("Class course lecturer must be a LECTURER", refused.getMessage());
+        assertNotNull(classCourses.create(new ClassCourseRequest(
+                classYear.id(), course.id(), lecturer.id())).id());
+    }
+
     @Test
     void filtersAttendanceSessionsByTermAndClassCourse() throws Exception {
         ResourceResponse school = schools.create(new SchoolRequest(
@@ -631,9 +685,9 @@ class BackendWorkflowTests {
                 "Class SEF", school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
                 new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
-        ResourceResponse lecturer = lecturers.create(new LecturerRequest(
+        ResourceResponse lecturer = staff.create(new StaffRequest(
                 "Ada", "Byron", 'F', "ada.session@example.com", null,
-                lecturerUser.id(), school.id()));
+                StaffType.LECTURER, lecturerUser.id(), school.id()));
         ResourceResponse firstCourse = courses.create(new CourseRequest("SEF1", "Course SEF 1"));
         ResourceResponse secondCourse = courses.create(new CourseRequest("SEF2", "Course SEF 2"));
         ResourceResponse firstOffering = classCourses.create(
@@ -706,9 +760,9 @@ class BackendWorkflowTests {
                 "Class REC", school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
                 new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
-        ResourceResponse lecturer = lecturers.create(new LecturerRequest(
+        ResourceResponse lecturer = staff.create(new StaffRequest(
                 "Alan", "Kay", 'M', "alan.record@example.com", null,
-                lecturerUser.id(), school.id()));
+                StaffType.LECTURER, lecturerUser.id(), school.id()));
         ResourceResponse course = courses.create(new CourseRequest("REC1", "Course REC 1"));
         ResourceResponse offering = classCourses.create(
                 new ClassCourseRequest(classYear.id(), course.id(), lecturer.id()));

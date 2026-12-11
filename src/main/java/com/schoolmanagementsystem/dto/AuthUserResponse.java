@@ -9,7 +9,7 @@ import java.util.List;
  *
  * <p>{@code role} and {@code office} say which level of the seven-role model the caller sits at
  * ({@code SYSTEM}, {@code NATIONAL}, {@code ZONAL} or {@code SCHOOL}), {@code zone}/{@code school} say
- * which slice of it ({@code null} where it does not apply). {@code studentId} and {@code lecturerId}
+ * which slice of it ({@code null} where it does not apply). {@code studentId} and {@code staffId}
  * name the person row behind the account and {@code classRepOf} the class years a representative fills
  * the register for (D17). {@code permissions} lists the {@code area:write} strings the SPA may show
  * buttons for and {@code provisionableRoles} the roles this account may hand out (D14/D16) - the server
@@ -23,7 +23,7 @@ public record AuthUserResponse(
         Reference zone,
         Reference school,
         Long studentId,
-        Long lecturerId,
+        Long staffId,
         List<Reference> classRepOf,
         List<String> permissions,
         List<String> provisionableRoles) {
@@ -37,7 +37,7 @@ public record AuthUserResponse(
                 user.zoneId() == null ? null : new Reference(user.zoneId(), user.zoneName()),
                 user.schoolId() == null ? null : new Reference(user.schoolId(), user.schoolName()),
                 user.studentId(),
-                user.lecturerId(),
+                user.staffId(),
                 user.classRepOf().stream()
                         .map(year -> new Reference(year.id(), year.label()))
                         .toList(),

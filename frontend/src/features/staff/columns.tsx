@@ -1,31 +1,31 @@
 import type { ColumnDef } from '@tanstack/react-table'
 import { Eye, Pencil, Trash2 } from 'lucide-react'
-import type { Lecturer } from '@/api/lecturers'
+import { STAFF_TYPE_LABELS, type Staff } from '@/api/staff'
 import { Button } from '@/components/ui/button'
 import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 
-type LecturerColumnActions = {
-  onView: (lecturer: Lecturer) => void
-  onEdit: (lecturer: Lecturer) => void
-  onDelete: (lecturer: Lecturer) => void
+type StaffColumnActions = {
+  onView: (staff: Staff) => void
+  onEdit: (staff: Staff) => void
+  onDelete: (staff: Staff) => void
 }
 
 /**
- * Column definitions for the lecturers table. Column ids **are** the backend
- * sort field names: `useServerSort` writes them straight into `?sort=`. Only
- * `firstName`, `lastName` and `email` are sortable (see `LECTURER_SORT_FIELDS`);
- * `school` is the faceted filter column.
+ * Column definitions for the staff table. Column ids **are** the backend sort
+ * field names: `useServerSort` writes them straight into `?sort=`. Only
+ * `firstName`, `lastName`, `email` and `type` are sortable (see
+ * `STAFF_SORT_FIELDS`); `school` and `type` are also the faceted filter columns.
  */
-export function lecturerColumns({
+export function staffColumns({
   onView,
   onEdit,
   onDelete,
-}: LecturerColumnActions): ColumnDef<Lecturer>[] {
+}: StaffColumnActions): ColumnDef<Staff>[] {
   return [
     {
       id: 'lastName',
-      accessorFn: (lecturer) => lecturer.fields.lastName,
+      accessorFn: (staff) => staff.fields.lastName,
       enableHiding: false,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Last name' />
@@ -36,35 +36,43 @@ export function lecturerColumns({
     },
     {
       id: 'firstName',
-      accessorFn: (lecturer) => lecturer.fields.firstName,
+      accessorFn: (staff) => staff.fields.firstName,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='First name' />
       ),
     },
     {
+      id: 'type',
+      accessorFn: (staff) => staff.fields.type,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title='Type' />
+      ),
+      cell: ({ row }) => STAFF_TYPE_LABELS[row.original.fields.type],
+    },
+    {
       id: 'email',
-      accessorFn: (lecturer) => lecturer.fields.email,
+      accessorFn: (staff) => staff.fields.email,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Email' />
       ),
     },
     {
       id: 'phoneNumber',
-      accessorFn: (lecturer) => lecturer.fields.phoneNumber,
+      accessorFn: (staff) => staff.fields.phoneNumber,
       enableSorting: false,
       header: () => <span>Phone</span>,
       cell: ({ row }) => row.original.fields.phoneNumber || '—',
     },
     {
       id: 'school',
-      accessorFn: (lecturer) => lecturer.fields.school.label,
+      accessorFn: (staff) => staff.fields.school.label,
       enableSorting: false,
       enableHiding: false,
       header: () => <span>School</span>,
     },
     {
       id: 'updatedAt',
-      accessorFn: (lecturer) => lecturer.audit.updatedAt,
+      accessorFn: (staff) => staff.audit.updatedAt,
       enableSorting: false,
       header: () => <span>Updated</span>,
       cell: ({ row }) =>
@@ -77,14 +85,14 @@ export function lecturerColumns({
       header: () => <div className='text-right'>Actions</div>,
       meta: { tdClassName: 'text-right' },
       cell: ({ row }) => {
-        const lecturer = row.original
+        const staff = row.original
         return (
           <div className='flex justify-end gap-1'>
             <Button
               size='icon'
               variant='ghost'
-              aria-label='View lecturer'
-              onClick={() => onView(lecturer)}
+              aria-label='View staff member'
+              onClick={() => onView(staff)}
             >
               <Eye />
             </Button>
@@ -92,8 +100,8 @@ export function lecturerColumns({
               <Button
                 size='icon'
                 variant='ghost'
-                aria-label='Edit lecturer'
-                onClick={() => onEdit(lecturer)}
+                aria-label='Edit staff member'
+                onClick={() => onEdit(staff)}
               >
                 <Pencil />
               </Button>
@@ -102,8 +110,8 @@ export function lecturerColumns({
               <Button
                 size='icon'
                 variant='ghost'
-                aria-label='Delete lecturer'
-                onClick={() => onDelete(lecturer)}
+                aria-label='Delete staff member'
+                onClick={() => onDelete(staff)}
               >
                 <Trash2 />
               </Button>

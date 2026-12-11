@@ -26,8 +26,9 @@ public class ClassCourse extends BaseEntity {
     @JoinColumn(name = "course_id", nullable = false)
     private Course course;
 
+    /** The staff member who teaches it; only a {@code StaffType.LECTURER} row may be assigned (D20). */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "lecturer_id", nullable = false)
-    private Lecturer lecturer;
+    private Staff lecturer;
 
 }

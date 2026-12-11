@@ -14,13 +14,13 @@ import org.springframework.security.core.userdetails.UserDetails;
  * it deliberately carries no lazy JPA state - the scope of a login (decisions D12 and D16) is flattened
  * to ids and labels, which is all a controller or the SPA ever needs.
  *
- * <p>{@code studentId} and {@code lecturerId} are the person rows behind the account: a student, a class
- * representative and a lecturer each have one, and the self-service screens are filtered by them.
+ * <p>{@code studentId} and {@code staffId} are the person rows behind the account: a student, a class
+ * representative and a member of staff each have one, and the self-service screens are filtered by them.
  * {@code classRepOf} lists the class years this account represents (D17) - empty for everyone else.
  *
- * <p>The serial form changed in D16 (three components), hence {@code serialVersionUID = 3L}: a session
- * written by the previous build fails to deserialize and the browser is asked to sign in again, which is
- * a better answer than a principal with a {@code null} class-year list.
+ * <p>The serial form changed in D20 ({@code lecturerId} became {@code staffId}), hence
+ * {@code serialVersionUID = 4L}: a session written by the previous build fails to deserialize and the
+ * browser is asked to sign in again, which is a better answer than a principal that lost its person.
  */
 public record CurrentUser(
         Long id,
@@ -32,12 +32,12 @@ public record CurrentUser(
         Long schoolId,
         String schoolName,
         Long studentId,
-        Long lecturerId,
+        Long staffId,
         List<ClassYear> classRepOf)
         implements UserDetails, Serializable {
 
     @Serial
-    private static final long serialVersionUID = 3L;
+    private static final long serialVersionUID = 4L;
 
     /** A class year this account represents; only the label is needed, and only by the SPA. */
     public record ClassYear(Long id, String label) implements Serializable {
@@ -51,7 +51,7 @@ public record CurrentUser(
      */
     public CurrentUser withoutPassword() {
         return new CurrentUser(id, username, null, role, zoneId, zoneName, schoolId, schoolName,
-                studentId, lecturerId, classRepOf);
+                studentId, staffId, classRepOf);
     }
 
     @Override

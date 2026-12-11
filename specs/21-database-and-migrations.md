@@ -40,7 +40,7 @@ Consequences you must respect:
 | FKs | Named explicitly and **without any `ON DELETE` clause**: nothing cascades, because rows are soft-deleted instead. |
 
 23 tables exist today: `zones`, `schools`, `roles`, `users`, `academic_years`, `terms`, `programmes`,
-`courses`, `classes`, `class_academic_years`, `lecturers`, `students`, `student_enrollments`,
+`courses`, `classes`, `class_academic_years`, `staff`, `students`, `student_enrollments`,
 `class_courses`, `attendance_sessions`, `attendance_record`, `coursework_results`,
 `annual_exam_results`, `fee_types`, `fee_structure`, `invoices`, `invoice_items`, `payments`.
 Hibernate `validate` is the check that entities and the schema agree — no entity is added without a
@@ -91,6 +91,15 @@ could use, so dropping it first failed with `1553 Cannot drop index … needed i
 constraint`. The migration therefore drops the `school_id` foreign key, creates
 `uk_fee_structure_type_currency`, and only then drops the old key and the column. Check that order
 whenever a migration replaces a key an FK leans on.
+
+`V5__staff_and_staff_type.sql` (decision D20) turns `lecturers` into `staff`: `ALTER TABLE lecturers
+RENAME TO staff` plus `type ENUM('ACCOUNTANT','ADMINISTRATOR','LECTURER','LIBRARIAN','SUPPORT') NOT NULL
+DEFAULT 'LECTURER'`. The rename (not a copy) is what keeps every id, every `user_id` and every
+`class_courses.lecturer_id` row pointing where it did — a rename carries the foreign keys on both
+MariaDB and H2, so that column and its constraint keep their names. Neither engine can rename a
+constraint, so `uk_lecturer_user` stays as it is; `validate` does not care about names, only about the
+mapping the entity declares. The `DEFAULT 'LECTURER'` is the backfill: it is exactly what every existing
+row was, and it is also why an ordinary create can still omit nothing (the API requires `type`).
 
 ## Migration policy
 
