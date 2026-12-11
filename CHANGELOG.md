@@ -475,6 +475,32 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
   consumer, its own `api/<enum>.ts` when shared) and the order to edit when a value changes, with the
   enum invariant row and the *Never do this* list following; `specs/30` names the one `RoleEnum` list
   in `api/auth.ts`, and `specs/40` lists the new roles schema test. (`a0fbc77`)
+- Backend + UI: `status` is optional on the `zones` and `schools` requests — `SchoolRequest`/`ZoneRequest`
+  lose their `@NotNull`, and `DomainSupport.statusOrDefault` gives a new row `ACTIVE` while an update
+  that says nothing keeps the stored status — so a create form never has to ask. The schools form
+  shows its Status select only while editing and sends no status on create (`SchoolInput.status` is
+  optional). `specs/11` records the default and
+  `BackendWorkflowTests.defaultsAnOmittedStatusAndKeepsTheStoredOne` pins both halves. (`pending`)
+- Backend: the writer matrix has one source of truth — `enums/WriteArea.java` names its ten columns
+  with the `area:write` strings the SPA receives, `RoleEnum.mayWrite(WriteArea)` says who fills each,
+  and `RoleEnum.permissions()` is derived from it, so `GET /api/auth/me` and the filter chain cannot
+  disagree. `SecurityConfig` builds every rule with `writers(WriteArea.X)` — the super administrator
+  is listed in each column, because Spring's `AuthorizationFilter` *grants* a rule that abstains — and
+  derives `OFFICES` from `RoleEnum.isOfficeRole`, so no role is named by hand. `RolePermissionTests`
+  covers every column and `SecurityWorkflowTests.theSuperAdministratorWritesEveryColumnOfTheMatrix`
+  proves the top row; `specs/10` §7 follows. (`pending`)
+- Frontend: `DatePicker` browses a real window (`startMonth`/`endMonth`, a century back by default
+  because the picker is used for birth dates) instead of the calendar's default range, fed by
+  `lib/dates.ts#calendarWindow({ yearsBack, yearsForward })`; the academic-year and term forms pass
+  `calendarWindow({ yearsForward: 10 })`, so the future is no longer hidden and the grid opens on a
+  useful year. `dates.test.ts` covers the window. (`pending`)
+- Dev only: the `dev` profile seeds a `nationaladmin` login too (`app.seed.national-admin`,
+  `DevSeedRunner`), so all seven roles of D16 now have a demo account and the national column of the
+  matrix can be tried in the SPA without provisioning one first; it carries no zone and no school, like
+  the system account. `BootstrapAdminWorkflowTests` demands all seven roles plus the national
+  `permissions` (`zones:write`, `catalogue:write`), and the first-start wording that still called the
+  bootstrap administrator "national" (`specs/40`, `README`, `ROADMAP`) names the super administrator.
+  (`pending`)
 
 ### Removed
 

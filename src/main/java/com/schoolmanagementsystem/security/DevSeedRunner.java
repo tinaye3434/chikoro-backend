@@ -30,6 +30,10 @@ import org.springframework.util.StringUtils;
  * {@code mvn spring-boot:run} activates that profile, a packaged jar does not, so these public passwords
  * cannot reach a deployment.
  *
+ * <p>The national office is seeded like the system one - carrying neither a zone nor a school - because
+ * that is the invariant {@code UserService} enforces for the API as well: only a zonal account belongs to
+ * a zone and only a school-level one to a school (decision D12).
+ *
  * <p>It also creates the one zone and one school the demo accounts hang off ({@code Demo Zone},
  * {@code Demo Campus}). Everything is idempotent per username: a second boot adds nothing, and an account
  * an operator has since renamed or deleted is not resurrected.
@@ -50,6 +54,7 @@ public class DevSeedRunner implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final String zoneName;
     private final String schoolName;
+    private final String nationalAdmin;
     private final String zonalAdmin;
     private final String schoolAdmin;
     private final String lecturer;
@@ -64,6 +69,7 @@ public class DevSeedRunner implements ApplicationRunner {
             PasswordEncoder passwordEncoder,
             @Value("${app.seed.zone-name:}") String zoneName,
             @Value("${app.seed.school-name:}") String schoolName,
+            @Value("${app.seed.national-admin:}") String nationalAdmin,
             @Value("${app.seed.zonal-admin:}") String zonalAdmin,
             @Value("${app.seed.school-admin:}") String schoolAdmin,
             @Value("${app.seed.lecturer:}") String lecturer,
@@ -76,6 +82,7 @@ public class DevSeedRunner implements ApplicationRunner {
         this.passwordEncoder = passwordEncoder;
         this.zoneName = zoneName;
         this.schoolName = schoolName;
+        this.nationalAdmin = nationalAdmin;
         this.zonalAdmin = zonalAdmin;
         this.schoolAdmin = schoolAdmin;
         this.lecturer = lecturer;
@@ -86,13 +93,15 @@ public class DevSeedRunner implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (!StringUtils.hasText(zonalAdmin) && !StringUtils.hasText(schoolAdmin)
+        if (!StringUtils.hasText(nationalAdmin) && !StringUtils.hasText(zonalAdmin)
+                && !StringUtils.hasText(schoolAdmin)
                 && !StringUtils.hasText(lecturer) && !StringUtils.hasText(student)
                 && !StringUtils.hasText(classRep)) {
             return;
         }
         Zone zone = ensureZone();
         School school = ensureSchool(zone);
+        seed(RoleEnum.NATIONAL_ADMIN, nationalAdmin, null, null);
         seed(RoleEnum.ZONAL_ADMIN, zonalAdmin, zone, null);
         seed(RoleEnum.SCHOOL_ADMIN, schoolAdmin, null, school);
         seed(RoleEnum.LECTURER, lecturer, null, school);
@@ -127,8 +136,8 @@ public class DevSeedRunner implements ApplicationRunner {
 
     /**
      * Creates one login if its {@code username:password} is configured and the username is still free.
-     * The zonal account carries the zone, every account below it carries the school, and neither carries
-     * both - the invariant {@code UserService} enforces for the API (decision D12).
+     * The zonal account carries the zone, every account below it carries the school, and the national one
+     * carries neither - the invariant {@code UserService} enforces for the API (decision D12).
      */
     private void seed(RoleEnum role, String spec, Zone zone, School school) {
         if (!StringUtils.hasText(spec)) {

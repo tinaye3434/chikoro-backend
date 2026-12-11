@@ -1,6 +1,6 @@
 # 10 — API contract
 
-Last verified: 2026-12-10
+Last verified: 2026-12-11
 
 Applies to every endpoint under `/api`. Backend source of truth:
 `src/main/java/com/schoolmanagementsystem/controller/BaseCrudController.java` and
@@ -240,16 +240,17 @@ every rule below is enforced on the server. The password is never returned anywh
 | Rule | Matches |
 | --- | --- |
 | public | `POST /api/auth/login`, `GET /api/auth/csrf`, `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html`, `/error` |
-| any signed-in role | `GET /api/auth/me`, `POST /api/auth/logout` — the session, not a resource, so the write rule below does not apply |
+| any signed-in role | `GET /api/auth/me`, `POST /api/auth/logout` — the session, not a resource, so the write rules below do not apply |
 | office only (any write) | `/api/users/**` — delegated: the super administrator may hand out every role except another super, national the zonal and school-level ones, zonal the school-level ones, school the lecturer/class-rep/student ones (`UserService`, D14/D16) |
 | office only (any write) | `POST /api/imports/{resource}` — the rows are then checked per resource |
-| `SUPER_ADMIN` only | `POST`/`PUT`/`DELETE` on `/api/roles/**` — the security perimeter itself (D16) |
-| `SUPER_ADMIN` or `NATIONAL_ADMIN` | `POST`/`PUT`/`DELETE` on the national catalogue: `/api/zones/**`, `/api/academic-years/**`, `/api/terms/**`, `/api/programmes/**`, `/api/courses/**`, `/api/fee-types/**`, `/api/fee-structures/**` |
-| `SUPER_ADMIN` or `ZONAL_ADMIN` | `POST`/`PUT`/`DELETE` on `/api/schools/**` |
-| `SUPER_ADMIN` or `SCHOOL_ADMIN` | `POST`/`PUT`/`DELETE` on `/api/school-classes/**`, `/api/class-academic-years/**`, `/api/class-courses/**`, `/api/students/**`, `/api/lecturers/**`, `/api/student-enrollments/**`, `/api/invoices/**`, `/api/payments/**` — the people, the classes and the money |
-| `SUPER_ADMIN`, `SCHOOL_ADMIN` or `LECTURER` | `POST`/`PUT`/`DELETE` on `/api/attendance-sessions/**` — a register is opened by the office or by the lecturer teaching the course |
-| `SUPER_ADMIN`, `SCHOOL_ADMIN`, `LECTURER` or `CLASS_REP` | `POST`/`PUT`/`DELETE` on `/api/attendance-records/**` — those three, or the class representative of that class year (D17) |
-| `SUPER_ADMIN` or `LECTURER` | `POST`/`PUT`/`DELETE` on `/api/coursework-results/**`, `/api/annual-exam-results/**` — marks are the lecturer's own (D16) |
+| **`SUPER_ADMIN` and the column's own roles** | **every** `POST`/`PUT`/`DELETE` under `/api/**` that belongs to a column — the break-glass administrator acts in every column of the matrix (D16, `enums/WriteArea.java`); the roles of each column are read off `RoleEnum.mayWrite(area)` in `SecurityConfig`, so no rule states them by hand and no column can forget the super administrator |
+| `SUPER_ADMIN` only | `POST`/`PUT`/`DELETE` on `/api/roles/**` — the security perimeter itself: no column grants role writes to anyone else (D16) |
+| `NATIONAL_ADMIN` | `POST`/`PUT`/`DELETE` on the national catalogue: `/api/zones/**`, `/api/academic-years/**`, `/api/terms/**`, `/api/programmes/**`, `/api/courses/**`, `/api/fee-types/**`, `/api/fee-structures/**` |
+| `ZONAL_ADMIN` | `POST`/`PUT`/`DELETE` on `/api/schools/**` |
+| `SCHOOL_ADMIN` | `POST`/`PUT`/`DELETE` on `/api/school-classes/**`, `/api/class-academic-years/**`, `/api/class-courses/**`, `/api/students/**`, `/api/staff/**`, `/api/student-enrollments/**`, `/api/invoices/**`, `/api/payments/**` — the people, the classes and the money |
+| `SCHOOL_ADMIN` or `LECTURER` | `POST`/`PUT`/`DELETE` on `/api/attendance-sessions/**` — a register is opened by the office or by the lecturer teaching the course |
+| those two or `CLASS_REP` | `POST`/`PUT`/`DELETE` on `/api/attendance-records/**` — those three, or the class representative of that class year (D17) |
+| `LECTURER` | `POST`/`PUT`/`DELETE` on `/api/coursework-results/**`, `/api/annual-exam-results/**` — marks are the lecturer's own (D16) |
 | nobody (`403`) | any other write under `/api/**` — a new resource must be given a writer office in `SecurityConfig`; there is no "signed in may write" fallback |
 | any signed-in role | `GET` on every other `/api/**` path, `/api/imports` and `/api/imports/{resource}` included |
 
@@ -258,6 +259,11 @@ national office cannot edit a school's students, and the school office can no lo
 (D16). The attendance columns are the exception that proves the rule — they name the lecturer and the
 class representative beside the office, because whoever holds a register is not whoever administers the
 school (D17). Reads stay open so the lower levels can work against the upper level's reference data.
+
+The columns are modelled once, in `enums/WriteArea.java`: `RoleEnum.mayWrite(area)` says who fills one,
+`RoleEnum.permissions()` is derived from it (so `/api/auth/me` and the chain can never disagree), and the
+super administrator writes all of them by definition. `RolePermissionTests` fails when a column arrives
+without a writer or without the super administrator.
 
 Row-level scoping — *which rows* of a resource a caller may touch (this school, this zone) — is **not**
 implemented yet: that is the open half of track T1c in `ROADMAP.md`. Today an office of a level sees and
@@ -301,6 +307,7 @@ decision D15), so every column of the writer matrix above can be tried in the SP
 | Account | Role | Scope | May write |
 | --- | --- | --- | --- |
 | `superadmin` / `Superadmin@123` | `SUPER_ADMIN` | — | every column, the roles and the accounts included |
+| `nationaladmin` / `Nationaladmin@123` | `NATIONAL_ADMIN` | — | the national catalogue, its zones, accounts and imports |
 | `zonaladmin` / `Zonaladmin@123` | `ZONAL_ADMIN` | Demo Zone | schools, school-level accounts |
 | `schooladmin` / `Schooladmin@123` | `SCHOOL_ADMIN` | Demo Campus | the school's data, its people, the register |
 | `lecturer1` / `Lecturer1@123` | `LECTURER` | Demo Campus | marks, attendance sessions and records |

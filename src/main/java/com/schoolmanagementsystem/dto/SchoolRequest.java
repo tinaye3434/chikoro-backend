@@ -3,14 +3,17 @@ package com.schoolmanagementsystem.dto;
 import com.schoolmanagementsystem.enums.StatusEnum;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 
+/**
+ * `status` is optional: a new school is created `ACTIVE` and an edited one keeps the status it
+ * already had, so the create form never has to ask.
+ */
 public record SchoolRequest(
         @NotBlank String name,
         @Email String email,
         String phoneNumber,
         String address,
-        @NotNull StatusEnum status,
+        StatusEnum status,
         Long zoneId) {
 
     /** A school without a zone; the service fills in the caller's zone for a zonal administrator. */

@@ -1,6 +1,6 @@
 # 20 — Backend architecture
 
-Last verified: 2026-12-09
+Last verified: 2026-12-11
 
 Spring Boot 4.1, Java 25, Spring Data JPA, Lombok, springdoc. Root package
 `com.schoolmanagementsystem`.
@@ -64,12 +64,15 @@ HTTP
   exists under another role, and leaves its password alone). The `dev`
   profile adds `DevSeedRunner` (`@Order(2)`), one login per role. Never add a default password to the
   default profile.
-- A new endpoint usually needs no security annotation: write the resource into the right column of the
-  writer matrix in `SecurityConfig` (`ROLE_ADMINISTRATION`, `NATIONAL_CATALOGUE`, the `/api/schools/**`
-  block, `SCHOOL_DATA`, `ATTENDANCE_SESSIONS`, `ATTENDANCE_RECORDS` or `RESULTS`). A path that is in none
-  of them is **refused**, not allowed — reads stay open to any session. The two attendance columns name
-  the person beside the office on purpose (D17), so a resource can have more than one writer as long as
-  each is named.
+- A new endpoint usually needs no security annotation: give it the right column of the writer matrix —
+  the constants of `enums/WriteArea.java` (`ZONES`, `ROLES`, `USERS`, `CATALOGUE`, `SCHOOLS`,
+  `SCHOOL_DATA`, `ATTENDANCE_SESSIONS`, `ATTENDANCE_RECORDS`, `RESULTS`, `IMPORTS`) — by adding its
+  matcher to the matching `hasAnyRole(writers(WriteArea.X))` block in `SecurityConfig`. The writers of a
+  column are read from `RoleEnum.mayWrite(area)`, so no role is named in the chain and the super
+  administrator sits in every column without a rule of its own; a column nobody writes fails
+  `RolePermissionTests`, and a path that is in none of them is **refused**, not allowed — reads stay
+  open to any session. The two attendance columns name the person beside the office on purpose (D17), so
+  a resource can have more than one writer as long as each one's `mayWrite` says so.
 - `CurrentUsers` is how a service sees who is writing (`CurrentUsers.role()`, `principal()`); the
   filter chain has already guaranteed that a real request has a session.
 
@@ -83,7 +86,7 @@ HTTP
 | `BaseCrudController<E, Q, O>` | `controller/BaseCrudController.java` | `POST 201`, `GET`, `GET/{id}`, `PUT`, `DELETE 204`, page/size/sort parsing and clamping, the 7 shared filters, `parseEnum`/`parseBoolean` helpers |
 | `QueryParameters` | `controller/QueryParameters.java` | Package-private record of the 7 filter values |
 | `Specifications` | `controller/Specifications.java` | `equal("path.with.dots", value)` (null-safe) and `all(...)` (AND, drops nulls) |
-| `DomainSupport` | `service/DomainSupport.java` | `require`, `list`, `delete`, `ordered`, `sameSchool`, `normalizedText/Code/Email` |
+| `DomainSupport` | `service/DomainSupport.java` | `require`, `list`, `delete`, `ordered`, `sameSchool`, `statusOrDefault` (an omitted `status` is `ACTIVE` on create, unchanged on update), `normalizedText/Code/Email` |
 | `ResultSupport`, `InvoiceTotals` | `service/` | Mark validation; invoice totals/status derivation |
 | `EntityMapper` | `dto/EntityMapper.java` | `map(entity)` → `ResourceResponse`, `invoice(invoice)` → `InvoiceResponse`, `ref`, `audit` |
 | `ApiExceptionHandler` | `exception/ApiExceptionHandler.java` | Maps exceptions to the error body in `10-api-contract.md`; a catch-all keeps that body for framework errors (`404`/`405`/`415`, …) and reports anything unexpected as a logged `500` |

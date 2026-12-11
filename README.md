@@ -119,7 +119,7 @@ Status legend: **API** = complete and tested REST endpoints · **UI** = a real s
 | Bulk import from a CSV — parsed in the browser, dry run then commit, per-row report and download | **done** (`/system/imports`, `/api/imports`) |
 | Invoice billing run — the server resolves the roster, dry run then commit, per-student report | **done** (`/finance/invoices/billing`, `/api/invoices/bulk`) |
 | OpenAPI docs (`/swagger-ui.html`, `/v3/api-docs`) | **done** |
-| H2-backed integration tests that replay the real migrations | **done** (64 tests) |
+| H2-backed integration tests that replay the real migrations | **done** (72 tests) |
 | Row-level scoping (lecturer → own classes, student → own invoices), outstanding-balance aggregates, reports | **not built yet** — see [section 12](#12-roadmap-and-known-limitations) |
 
 ## 3. Architecture
@@ -260,7 +260,7 @@ mvn -B test
 
 # Needs MariaDB. `mvn spring-boot:run` starts the local `dev` profile, which seeds one account per
 # role (src/main/resources/application-dev.properties); the seven roles are always seeded and the
-# national administrator is created only while none exists yet.
+# super administrator is created only while none exists yet.
 mvn spring-boot:run
 
 # A packaged jar carries no profile, so there the first admin comes from the environment:
@@ -286,14 +286,16 @@ it exists) creates one login for each administrator level and each of a school's
 | Account | Role | Scope | May write |
 | --- | --- | --- | --- |
 | `superadmin` / `Superadmin@123` | `SUPER_ADMIN` | — | every column, the roles and the accounts included |
+| `nationaladmin` / `Nationaladmin@123` | `NATIONAL_ADMIN` | — | the national catalogue, its zones, accounts and imports |
 | `zonaladmin` / `Zonaladmin@123` | `ZONAL_ADMIN` | Demo Zone | schools, school-level accounts |
 | `schooladmin` / `Schooladmin@123` | `SCHOOL_ADMIN` | Demo Campus | the school's data, its lecturers, students and representatives |
 | `lecturer1` / `Lecturer1@123` | `LECTURER` | Demo Campus | marks, attendance sessions and records |
 | `classrep1` / `Classrep1@123` | `CLASS_REP` | Demo Campus | attendance records only |
 | `student1` / `Student1@123` | `STUDENT` | Demo Campus | nothing — reads only |
 
-The five extra accounts come from `app.seed.*` properties in the form `username:password`; blank seeds
-nothing for that role. They are `dev`-profile only, like `superadmin`.
+The six extra accounts come from `app.seed.*` properties in the form `username:password`; blank seeds
+nothing for that role. They are `dev`-profile only, like `superadmin`, and the national one carries no
+zone and no school, like the system account.
 
 ### 6.4 Frontend
 
@@ -382,7 +384,7 @@ is the only profile override, and it is local-development only (`mvn spring-boot
 | `server.servlet.session.cookie.secure` | `${SESSION_COOKIE_SECURE:false}` | Set `SESSION_COOKIE_SECURE=true` over HTTPS |
 | `app.security.bootstrap-admin-username` / `-password` | `${APP_BOOTSTRAP_ADMIN_USERNAME:}` / `${APP_BOOTSTRAP_ADMIN_PASSWORD:}` | Optional first administrator; never put a real password in this file. The `dev` profile fills both (`superadmin` / `Superadmin@123`) |
 | `dev` profile: the two properties above | `${APP_BOOTSTRAP_ADMIN_USERNAME:superadmin}` / `${APP_BOOTSTRAP_ADMIN_PASSWORD:Superadmin@123}` | Local convenience only. It seeds a super administrator while none exists — never activate `dev` on a server |
-| `dev` profile: `app.seed.zone-name`, `school-name`, `zonal-admin`, `school-admin`, `lecturer`, `class-rep`, `student` | `Demo Zone`, `Demo Campus`, and `username:password` per role | One login per role for local demos (`security/DevSeedRunner`); blank seeds nothing, and nothing is created twice |
+| `dev` profile: `app.seed.zone-name`, `school-name`, `national-admin`, `zonal-admin`, `school-admin`, `lecturer`, `class-rep`, `student` | `Demo Zone`, `Demo Campus`, and `username:password` per role | One login per role — all seven, the national office included (`security/DevSeedRunner`); blank seeds nothing, and nothing is created twice |
 
 `src/test/resources/application.properties` swaps the datasource for in-memory H2
 (`jdbc:h2:mem:school_management_test;MODE=MariaDB;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE`) and
@@ -717,7 +719,7 @@ A change is done when the gates for **both** sides it touches pass and the match
 
 | Item | Detail |
 | --- | --- |
-| Suite | `BackendWorkflowTests` (workflow scenarios, including a school's zone round-trip: bare `zoneId` in, `Reference` out, an omitted id keeps the stored zone), `SecurityWorkflowTests` (login, `/me`, CSRF cookie/header, every column of the writer matrix (an empty body is `400` for an allowed role and `403` for a refused one), delegated provisioning, sign-out for every role, session revocation), `BootstrapAdminWorkflowTests` (the `dev` seed, one login per role), `ImportWorkflowTests` (dry run writes nothing, a commit keeps the good rows, references resolve by name), `BulkBillingWorkflowTests` (a dry run writes nothing, a commit bills at the price-list amount on the caller's own campus, another campus is a `403`, a re-run is `SKIPPED`), `MigrationMergeTests` (a scratch H2 migrated to `V2`, seeded, then to `V3`), `SchoolManagementSystemApplicationTests` (context load) and `ApiExceptionHandlerTests` — 64 tests today |
+| Suite | `BackendWorkflowTests` (workflow scenarios, including a school's zone round-trip: bare `zoneId` in, `Reference` out, an omitted id keeps the stored zone, and an omitted `status` defaulting to `ACTIVE` on create but keeping the stored one on update), `SecurityWorkflowTests` (login, `/me`, CSRF cookie/header, every column of the writer matrix (an empty body is `400` for an allowed role and `403` for a refused one, the super administrator included), delegated provisioning, sign-out for every role, session revocation), `RolePermissionTests` (every `WriteArea` has a writer and `permissions()` matches `mayWrite`), `BootstrapAdminWorkflowTests` (the `dev` seed, one login per role), `ImportWorkflowTests` (dry run writes nothing, a commit keeps the good rows, references resolve by name), `BulkBillingWorkflowTests` (a dry run writes nothing, a commit bills at the price-list amount on the caller's own campus, another campus is a `403`, a re-run is `SKIPPED`), `MigrationMergeTests` (a scratch H2 migrated to `V2`, seeded, then to `V3`), `SchoolManagementSystemApplicationTests` (context load) and `ApiExceptionHandlerTests` — 72 tests today |
 | Command | `mvn -B test` |
 | Database | In-memory H2 in `MODE=MariaDB`, migrations replayed by Flyway, `ddl-auto=validate`, no external DB |
 | Style | `@SpringBootTest` workflow tests over real HTTP paths; assert status codes plus the `fields`/`audit` envelope, not internal classes |

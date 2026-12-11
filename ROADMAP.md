@@ -6,7 +6,7 @@ Sequence and progress for the remaining build. This file owns **order and status
 - what landed when → [`CHANGELOG.md`](CHANGELOG.md)
 - how to build a phase → [`specs/playbooks/add-frontend-module.md`](specs/playbooks/add-frontend-module.md) and [`specs/playbooks/add-backend-resource.md`](specs/playbooks/add-backend-resource.md)
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 ## How to use this file
 
@@ -367,10 +367,15 @@ resource has exactly one writer office (decision D12) — national writes the zo
 national catalogue, zonal writes the schools, the school office writes its own data, `/api/users` is
 delegated (D14) — and unsafe methods need the `X-XSRF-TOKEN` header; a soft delete, password reset or
 role change ends the account's live sessions. `User`, `Role` and `Zone` are load-bearing now (roles are
-seeded from `RoleEnum`, the first national administrator from
+seeded from `RoleEnum`, the first super administrator from
 `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD`, and the local `dev` profile seeds one
-login per role, D15). `SecurityWorkflowTests` and `BootstrapAdminWorkflowTests` cover the contract;
-`specs/10-api-contract.md` §7 is the reference.
+login per role — all seven, the national office included, D15). `SecurityWorkflowTests` and
+`BootstrapAdminWorkflowTests` cover the contract;
+`specs/10-api-contract.md` §7 is the reference. Since the 2026-12-11 hardening pass the columns
+themselves are `enums/WriteArea.java`: `RoleEnum.mayWrite(area)` names the writers, `RoleEnum.permissions()`
+is derived from it, and `SecurityConfig` reads it through `writers(WriteArea.X)` instead of restating any
+role, so the chain and `GET /api/auth/me` cannot drift. `RolePermissionTests` fails a column nobody writes
+and `SecurityWorkflowTests` proves the top row by posting an empty body to every column — 72 tests green.
 
 **SPA: done** — `/sign-in` (CSRF token, then login), the `GET /api/auth/me` probe in
 `features/auth/queries.ts`, a guard in `frontend/src/routes/_authenticated/route.tsx` that redirects an
@@ -418,6 +423,17 @@ invoice billing run (`specs/10` §9) — which is deliberately not a general bat
 resource, per student, through the CRUD service, and reports per student. Still out of scope per `specs/00`: soft-delete restore endpoints,
 other bulk operations and cursor pagination; those would touch `BaseCrudController`. Revisit only if
 the product asks.
+
+### T7 — Request ergonomics (done, 2026-12-11)
+
+Two loose ends where a form asked a question the server could answer, closed together. `status` is no
+longer required on `POST`/`PUT /api/zones` and `/api/schools`: `DomainSupport.statusOrDefault` creates
+`ACTIVE` and keeps the stored status on an update that omits it, so a create form never asks and an
+edited row round-trips as it came (the schools screen shows the select only while editing). The shared
+`DatePicker` browses a window instead of the calendar's default range — `startMonth`/`endMonth`, a
+century back for birth dates, `calendarWindow({ yearsForward: 10 })` on the academic-year and term
+forms — because `react-day-picker`'s year dropdown only lists those months, which used to hide a
+next-year start date. `specs/11` and `specs/30` follow.
 
 ## Operational
 

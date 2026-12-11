@@ -183,6 +183,28 @@ class BackendWorkflowTests {
         assertNull(unscoped.fields().get("zone"));
     }
 
+    /**
+     * `status` is optional on create (`DomainSupport.statusOrDefault`): a new school or zone is
+     * `ACTIVE`, and an edit that says nothing about it keeps the status the row already had.
+     */
+    @Test
+    @Transactional
+    void defaultsAnOmittedStatusAndKeepsTheStoredOne() {
+        ResourceResponse zone = zones.create(new ZoneRequest("Status Zone", null, null, null, null));
+        assertEquals(StatusEnum.ACTIVE, zone.fields().get("status"));
+        ResourceResponse school = schools.create(
+                new SchoolRequest("Status School", null, null, null, null));
+        assertEquals(StatusEnum.ACTIVE, school.fields().get("status"));
+
+        zones.update(zone.id(), new ZoneRequest("Status Zone", null, null, null, StatusEnum.INACTIVE));
+        ResourceResponse keptZone = zones.update(
+                zone.id(), new ZoneRequest("Status Zone", null, null, null, null));
+        assertEquals(StatusEnum.INACTIVE, keptZone.fields().get("status"));
+        ResourceResponse keptSchool = schools.update(
+                school.id(), new SchoolRequest("Status School", null, null, null, null));
+        assertEquals(StatusEnum.ACTIVE, keptSchool.fields().get("status"));
+    }
+
     @Test
     @Transactional
     void enforcesAcademicAttendanceAndResultRules() {

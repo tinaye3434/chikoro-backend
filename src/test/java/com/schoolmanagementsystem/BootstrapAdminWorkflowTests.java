@@ -31,10 +31,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * The {@code dev} profile seed ({@code application-dev.properties}, decisions D12/D15/D16): a fresh
  * database gets one working login per role - the super administrator from {@link RolesBootstrap} and the
- * zonal, school, lecturer, class representative and student accounts from {@link DevSeedRunner} - each
- * with the scope of its office, and a second boot adds nothing. It runs on its own H2 database because the
- * administrator seed is skipped as soon as an active super administrator exists and another test context
- * shares the default one.
+ * national, zonal, school, lecturer, class representative and student accounts from
+ * {@link DevSeedRunner} - each with the scope of its office, and a second boot adds nothing. It runs on
+ * its own H2 database because the administrator seed is skipped as soon as an active super administrator
+ * exists and another test context shares the default one.
  */
 @SpringBootTest(properties =
         "spring.datasource.url=jdbc:h2:mem:bootstrap_admin;MODE=MariaDB;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE")
@@ -58,6 +58,9 @@ class BootstrapAdminWorkflowTests {
 
     @Value("${app.seed.school-name}")
     String schoolName;
+
+    @Value("${app.seed.national-admin}")
+    String nationalAdmin;
 
     @Value("${app.seed.zonal-admin}")
     String zonalAdmin;
@@ -111,6 +114,20 @@ class BootstrapAdminWorkflowTests {
         assertNull(superAdmin.getZone(), "a system account belongs to no zone");
         assertNull(superAdmin.getSchool(), "a system account belongs to no school");
         login(username, password, RoleEnum.SUPER_ADMIN);
+
+        User national = userRepository.findByUsernameIgnoreCase(user(nationalAdmin)).orElseThrow();
+        assertEquals(RoleEnum.NATIONAL_ADMIN.name(), national.getRole().getName());
+        assertNull(national.getZone(), "the national office belongs to no zone");
+        assertNull(national.getSchool(), "the national office belongs to no school");
+        login(user(nationalAdmin), secret(nationalAdmin), RoleEnum.NATIONAL_ADMIN);
+        mvc.perform(post("/api/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + user(nationalAdmin) + "\",\"password\":\""
+                                + secret(nationalAdmin) + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.permissions",
+                        org.hamcrest.Matchers.hasItems("zones:write", "catalogue:write")));
 
         User zonal = userRepository.findByUsernameIgnoreCase(user(zonalAdmin)).orElseThrow();
         assertEquals(RoleEnum.ZONAL_ADMIN.name(), zonal.getRole().getName());
@@ -172,6 +189,7 @@ class BootstrapAdminWorkflowTests {
                 "every seeded account carries a canonical role: " + roles);
         assertTrue(roles.containsAll(List.of(
                         RoleEnum.SUPER_ADMIN.name(),
+                        RoleEnum.NATIONAL_ADMIN.name(),
                         RoleEnum.ZONAL_ADMIN.name(),
                         RoleEnum.SCHOOL_ADMIN.name(),
                         RoleEnum.LECTURER.name(),

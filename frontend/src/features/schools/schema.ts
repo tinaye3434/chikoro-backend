@@ -8,8 +8,9 @@ export const SCHOOL_STATUS_LABELS: Record<SchoolStatus, string> = {
 }
 
 /**
- * `name` is `@NotBlank` and `status` `@NotNull` on the backend; `email` is
- * optional but must be a valid address when present (a blank one is allowed).
+ * `name` is `@NotBlank` on the backend. `email` is optional but must be a valid address when
+ * present (a blank one is allowed). `status` is optional on the backend — a new school is
+ * created `ACTIVE` — so the form only offers it when editing.
  */
 export const schoolSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),

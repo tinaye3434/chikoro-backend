@@ -1,6 +1,7 @@
 package com.schoolmanagementsystem.service;
 
 import com.schoolmanagementsystem.entity.BaseEntity;
+import com.schoolmanagementsystem.enums.StatusEnum;
 import com.schoolmanagementsystem.exception.BusinessValidationException;
 import com.schoolmanagementsystem.exception.NotFoundException;
 import com.schoolmanagementsystem.repository.ActiveRepository;
@@ -24,6 +25,14 @@ public final class DomainSupport {
     }
     public static void sameSchool(Long expected, Long actual, String label) {
         if (!expected.equals(actual)) throw new BusinessValidationException(label + " belongs to another school");
+    }
+
+    /**
+     * A `status` the request may omit: a new row is `ACTIVE`, an edited one keeps what it had.
+     */
+    public static StatusEnum statusOrDefault(StatusEnum requested, StatusEnum current) {
+        if (requested != null) return requested;
+        return current == null ? StatusEnum.ACTIVE : current;
     }
 
     public static String normalizedText(String value) {

@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { AcademicYear, AcademicYearInput } from '@/api/academic-years'
 import { normalizeApiError } from '@/api/client'
-import { fromIsoDate, toIsoDate } from '@/lib/dates'
+import { calendarWindow, fromIsoDate, toIsoDate } from '@/lib/dates'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -34,6 +34,9 @@ type Props = {
 
 /** A year may start or end in the future, so the calendar disables nothing. */
 const allowAnyDate = () => false
+
+/** Ten years either way: last year's calendar is still readable, next year's is pickable. */
+const calendarRange = calendarWindow({ yearsForward: 10 })
 
 const emptyValues: AcademicYearFormValues = {
   name: '',
@@ -170,6 +173,7 @@ function DateField({ control, name, label, placeholder }: DateFieldProps) {
             onSelect={(date) => field.onChange(date ? toIsoDate(date) : '')}
             placeholder={placeholder}
             disabled={allowAnyDate}
+            {...calendarRange}
           />
           <FormMessage />
         </FormItem>

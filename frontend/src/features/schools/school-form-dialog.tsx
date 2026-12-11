@@ -99,7 +99,9 @@ export function SchoolFormDialog({
 
   async function submit(values: SchoolFormValues) {
     try {
-      await onSubmit(values)
+      // A new school is created `ACTIVE` server-side, so the create form never sends a status
+      // and an edit keeps the one it shows.
+      await onSubmit(school ? values : { ...values, status: undefined })
       onOpenChange(false)
     } catch (error) {
       const normalized = normalizeApiError(error)
@@ -203,30 +205,33 @@ export function SchoolFormDialog({
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name='status'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Status</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder='Select a status' />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {SCHOOL_STATUSES.map((status) => (
-                        <SelectItem key={status} value={status}>
-                          {SCHOOL_STATUS_LABELS[status]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* A new school is created `ACTIVE`, so status is an edit-only question. */}
+            {school && (
+              <FormField
+                control={form.control}
+                name='status'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Status</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder='Select a status' />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {SCHOOL_STATUSES.map((status) => (
+                          <SelectItem key={status} value={status}>
+                            {SCHOOL_STATUS_LABELS[status]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name='address'

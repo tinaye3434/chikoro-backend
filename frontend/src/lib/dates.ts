@@ -24,3 +24,30 @@ export function formatIsoDate(value: string): string {
   const date = fromIsoDate(value)
   return date ? format(date, 'd MMM yyyy') : value
 }
+
+export type CalendarWindowOptions = {
+  /** Whole years the calendar may go back from `today`'s year. */
+  yearsBack?: number
+  /** Whole years the calendar may go forward from `today`'s year. */
+  yearsForward?: number
+  /** Injectable so the window is testable without freezing the clock. */
+  today?: Date
+}
+
+/**
+ * The browsable month range a `DatePicker` needs. `react-day-picker`'s year dropdown only lists
+ * the years between `startMonth` and `endMonth`, so a picker that may hold a birth date needs a
+ * century behind it and one that holds an academic year needs the future open (`yearsForward`).
+ * Both bounds are month boundaries: the grid is limited to whole months.
+ */
+export function calendarWindow({
+  yearsBack = 10,
+  yearsForward = 0,
+  today = new Date(),
+}: CalendarWindowOptions = {}) {
+  const year = today.getFullYear()
+  return {
+    startMonth: new Date(year - yearsBack, 0, 1),
+    endMonth: new Date(year + yearsForward, 11, 1),
+  }
+}

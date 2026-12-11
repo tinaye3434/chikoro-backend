@@ -1,6 +1,6 @@
 # 30 — Frontend architecture
 
-Last verified: 2026-12-10
+Last verified: 2026-12-11
 
 `frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with sixteen real
 feature modules under `src/features/` — `schools`, `programmes`, `courses`, `class-courses`,
@@ -376,8 +376,11 @@ fields — `/programmes` and `/courses` are the reference for that path, because
   client-side sum the server recomputes — see [Nested collections](#nested-collections).
 - Dates are `LocalDate` on the backend and `yyyy-MM-dd` strings in the schema: render
   `components/date-picker.tsx` and convert with `lib/dates.ts` (`toIsoDate`/`fromIsoDate`). The picker
-  refuses future days by default (birth dates); academic calendars pass
-  `disabled={() => false}`. Never `new Date('2026-01-01')` — it parses as UTC and shifts the day.
+  refuses future days by default (birth dates) and lists a century of years behind them; a field that
+  may hold a future date passes `disabled={() => false}` and spreads
+  `{...calendarWindow({ yearsForward: 10 })}`, because `react-day-picker`'s year dropdown only lists
+  the months between `startMonth` and `endMonth` (see `features/academic-years` and
+  `features/terms`). Never `new Date('2026-01-01')` — it parses as UTC and shifts the day.
 - Deletes use an `AlertDialog` with `event.preventDefault()` before `onConfirm` so the dialog stays
   open while the mutation runs.
 

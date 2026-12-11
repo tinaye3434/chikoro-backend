@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { normalizeApiError } from '@/api/client'
 import type { Term, TermInput } from '@/api/terms'
 import type { Reference } from '@/api/types'
-import { fromIsoDate, toIsoDate } from '@/lib/dates'
+import { calendarWindow, fromIsoDate, toIsoDate } from '@/lib/dates'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -44,6 +44,9 @@ type Props = {
 
 /** Terms live in the past or the future, so the calendar disables nothing. */
 const allowAnyDate = () => false
+
+/** Ten years either way: a term follows its academic year into the future. */
+const calendarRange = calendarWindow({ yearsForward: 10 })
 
 const emptyValues: TermFormValues = {
   name: '',
@@ -238,6 +241,7 @@ function DateField({ control, name, label, placeholder }: DateFieldProps) {
             onSelect={(date) => field.onChange(date ? toIsoDate(date) : '')}
             placeholder={placeholder}
             disabled={allowAnyDate}
+            {...calendarRange}
           />
           <FormMessage />
         </FormItem>

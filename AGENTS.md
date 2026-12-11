@@ -3,7 +3,7 @@
 Orientation for AI agents (and humans) working in this repo. Read this file first, then the
 `specs/` files it points to. `specs/` holds the contract; this file is only the map.
 
-Last verified: 2026-12-10
+Last verified: 2026-12-11
 
 ## What is in this repo
 
@@ -24,7 +24,7 @@ Last verified: 2026-12-10
 | Task | Command |
 | --- | --- |
 | Backend tests (H2, no external DB needed) | `mvn -B test` |
-| Run backend | `mvn spring-boot:run` (needs local MariaDB database `school_management_system`; no `spring-boot-devtools`, so **restart it after backend changes** — a stale process answers new routes with `500`). It starts the `dev` profile, which seeds the local super administrator `superadmin` / `Superadmin@123` while no active admin exists plus one login per role (`zonaladmin`, `schooladmin`, `lecturer1`, `classrep1`, `student1`, on a seeded `Demo Zone` / `Demo Campus`), so you can try every column of the writer matrix at once; a packaged jar has no profile and needs `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD` |
+| Run backend | `mvn spring-boot:run` (needs local MariaDB database `school_management_system`; no `spring-boot-devtools`, so **restart it after backend changes** — a stale process answers new routes with `500`). It starts the `dev` profile, which seeds the local super administrator `superadmin` / `Superadmin@123` while no active admin exists plus one login per role (`nationaladmin`, `zonaladmin`, `schooladmin`, `lecturer1`, `classrep1`, `student1` — the national one on no zone, the rest on a seeded `Demo Zone` / `Demo Campus`), so you can try every column of the writer matrix at once; a packaged jar has no profile and needs `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD` |
 | Frontend dev server | `cd frontend` then `npm run dev` |
 | Frontend gates | `cd frontend` then `npm run lint` / `npm run format:check` / `npm run test` / `npm run build` / `npm run knip` |
 | OpenAPI UI (backend running) | http://localhost:8080/swagger-ui.html · JSON at `/v3/api-docs` |
@@ -85,26 +85,31 @@ Last verified: 2026-12-10
     `403`.
     `GET /api/auth/me` and `POST /api/auth/logout` need nothing more than a session, whatever the role;
     unsafe methods also need the `X-XSRF-TOKEN` header echoing the `XSRF-TOKEN` cookie. Contract:
-    `specs/10-api-contract.md` §7. Do not add per-endpoint security annotations or a second chain.
+    `specs/10-api-contract.md` §7. The columns are the constants of `enums/WriteArea.java` and every
+    rule is `hasAnyRole(writers(WriteArea.X))` read from `RoleEnum.mayWrite` (the super administrator
+    is in each of them), so a new area means the enum constant, its writer in `RoleEnum` and its §7 row —
+    never a role list in the chain. Do not add per-endpoint security annotations or a second chain.
 11. Never commit a credential or a default password for a deployed environment. The first
     administrator is created only from `APP_BOOTSTRAP_ADMIN_USERNAME`/`APP_BOOTSTRAP_ADMIN_PASSWORD`
     (`security/RolesBootstrap`). The one exception is the local-only `dev` profile
     (`application-dev.properties`, activated by `mvn spring-boot:run`), whose `superadmin` seed must
     never be reachable from a packaged jar — do not add a profile default anywhere else.
 
-## Current status (2026-12-10)
+## Current status (2026-12-11)
 
 - Backend: 22 resources exposed (`zones` is the newest, decision D12), all CRUD + filters, plus
   `/api/auth/{login,me,logout,csrf}`, `/api/imports` (catalog + row-wise dry run/commit of a pasted
   spreadsheet) and `POST /api/invoices/bulk` (a billing run: roster resolved server-side on the caller's
   own campus, dry run, one `InvoiceService.create` per student, per-student report); session-cookie auth
-  with CSRF and the seven-role writer matrix in `SecurityConfig`
-  (`security/`, contract in `specs/10-api-contract.md` §7); bulk import in §8, billing run in §9. 64
-  tests green
-  (`mvn -B test`), including `SecurityWorkflowTests` (every column of the matrix, proved with an empty
-  body: `400` for an allowed role, `403` for a refused one, plus delegated provisioning),
-  `BootstrapAdminWorkflowTests` (the `dev` profile seed, one login per role), `ImportWorkflowTests` (dry
-  run writes nothing, a commit keeps the good rows, references resolve by name),
+  with CSRF and the seven-role writer matrix in `SecurityConfig` (`security/`, columns in
+  `enums/WriteArea.java`, contract in `specs/10-api-contract.md` §7); bulk import in §8, billing run in
+  §9. 72 tests green (`mvn -B test`), including `RolePermissionTests` (each `WriteArea` has a writer,
+  the super administrator fills all ten, `permissions()` matches `mayWrite`) and `SecurityWorkflowTests`
+  (every column of the matrix, proved with an empty body: `400` for an allowed role, `403` for a
+  refused one, the whole top row for the super administrator, plus delegated provisioning),
+  `BootstrapAdminWorkflowTests` (the `dev` profile seed: one login per role, all seven, the national
+  office carrying no zone and no school), `ImportWorkflowTests` (dry run writes nothing, a commit keeps
+  the good rows, references resolve by name),
   `BulkBillingWorkflowTests` (a dry run writes nothing, a commit bills at the price-list amount, a re-run
   is `SKIPPED`, a missing price is one `400`, the campus from the session: its own without naming it, a
   `403` on another, a `FAILED` row on another campus's student, the school-office matrix) and the

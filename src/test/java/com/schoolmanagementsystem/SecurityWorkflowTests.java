@@ -436,6 +436,25 @@ class SecurityWorkflowTests {
         assertPost("/api/annual-exam-results", CLASS_REP, 403);
     }
 
+    /**
+     * The super administrator writes every column through the one leading rule (D16 and
+     * {@code WriteArea}): each request carries an empty body, so a granted caller reaches bean
+     * validation (400) while a refused one is stopped by the chain before the body is read (403).
+     */
+    @Test
+    void theSuperAdministratorWritesEveryColumnOfTheMatrix() throws Exception {
+        for (String path : List.of(
+                "/api/roles", "/api/users", "/api/zones", "/api/academic-years", "/api/terms",
+                "/api/programmes", "/api/courses", "/api/fee-types", "/api/fee-structures",
+                "/api/schools", "/api/school-classes", "/api/class-academic-years",
+                "/api/class-courses", "/api/students", "/api/lecturers", "/api/student-enrollments",
+                "/api/invoices", "/api/payments", "/api/attendance-sessions",
+                "/api/attendance-records", "/api/coursework-results", "/api/annual-exam-results")) {
+            assertPost(path, SUPER, 400);
+        }
+    }
+
+
     /** One request, one expected status: the body is only ever read by a caller the column allows. */
     private void assertPost(String path, RequestPostProcessor caller, int expectedStatus)
             throws Exception {

@@ -26,7 +26,12 @@ export type SchoolInput = {
   email: string
   phoneNumber: string
   address: string
-  status: SchoolStatus
+  /**
+   * Optional on the wire: a new school is created `ACTIVE`
+   * (`DomainSupport.statusOrDefault`), and an edit that omits it keeps the stored status. The
+   * form shows the field only when editing.
+   */
+  status?: SchoolStatus
   /**
    * The zone is written as a bare id, the read carries a `Reference` (like
    * `StudentRequest.schoolId`). `null` means "no zone named": a zonal administrator's own

@@ -1,6 +1,8 @@
 package com.schoolmanagementsystem.security;
 
 import com.schoolmanagementsystem.enums.RoleEnum;
+import com.schoolmanagementsystem.enums.WriteArea;
+import java.util.Arrays;
 import java.util.List;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -33,7 +35,9 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
  *   <li>Reads are open to every signed-in role: a school office reads the national calendar, it just
  *       cannot change it.</li>
  *   <li>The national office keeps the national reference data, the zonal office the schools, the school
- *       office the people and the money. The super administrator may act in every column.</li>
+ *       office the people and the money. The super administrator writes every column by definition:
+ *       the columns are {@code WriteArea} and each rule below takes its roles from
+ *       {@code RoleEnum.mayWrite}, never from a hand-written list.</li>
  *   <li>Two columns are narrower than the office that sits over them (D16): marks belong to the lecturer
  *       who teaches the course, and the register to the lecturer or the class representative of that
  *       class year - the school office can no longer override a mark.</li>
@@ -48,14 +52,11 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-    private static final String SUPER = RoleEnum.SUPER_ADMIN.name();
-    private static final String NATIONAL = RoleEnum.NATIONAL_ADMIN.name();
-    private static final String ZONAL = RoleEnum.ZONAL_ADMIN.name();
-    private static final String SCHOOL = RoleEnum.SCHOOL_ADMIN.name();
-    private static final String LECTURER = RoleEnum.LECTURER.name();
-    private static final String CLASS_REP = RoleEnum.CLASS_REP.name();
     /** Every administrator login: never a lecturer, a class representative or a student. */
-    private static final String[] OFFICES = {SUPER, NATIONAL, ZONAL, SCHOOL};
+    private static final String[] OFFICES = Arrays.stream(RoleEnum.values())
+            .filter(RoleEnum::isOfficeRole)
+            .map(RoleEnum::name)
+            .toArray(String[]::new);
     /** A role row <em>is</em> the security perimeter (D16): only the break-glass account defines one. */
     private static final String[] ROLE_ADMINISTRATION = {"/api/roles/**"};
     /** Reference data of the whole country, written by the national office. */
@@ -97,6 +98,18 @@ public class SecurityConfig {
         "/error"
     };
 
+    /**
+     * The roles that may write one column, read off {@link RoleEnum#mayWrite(WriteArea)}: the matrix
+     * lives in the enum, not in this file, so a column can never be widened here without saying so
+     * there. The super administrator is in every column by definition (D16).
+     */
+    private static String[] writers(WriteArea area) {
+        return Arrays.stream(RoleEnum.values())
+                .filter(role -> role.mayWrite(area))
+                .map(RoleEnum::name)
+                .toArray(String[]::new);
+    }
+
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
@@ -122,38 +135,55 @@ public class SecurityConfig {
                         .hasAnyRole(OFFICES)
                         // Delegated provisioning (D14): every office reaches the endpoint, UserService
                         // decides which roles it may hand out.
-                        .requestMatchers("/api/users/**").hasAnyRole(OFFICES)
+                        .requestMatchers("/api/users/**").hasAnyRole(writers(WriteArea.USERS))
                         // The importer writes several resources at once: gated by office here, by
                         // ownership in the service. Reading its catalogue stays open to every role.
                         .requestMatchers(HttpMethod.GET, "/api/imports/**").authenticated()
-                        .requestMatchers("/api/imports/**").hasAnyRole(OFFICES)
-                        .requestMatchers(HttpMethod.POST, ROLE_ADMINISTRATION).hasRole(SUPER)
-                        .requestMatchers(HttpMethod.PUT, ROLE_ADMINISTRATION).hasRole(SUPER)
-                        .requestMatchers(HttpMethod.DELETE, ROLE_ADMINISTRATION).hasRole(SUPER)
-                        .requestMatchers(HttpMethod.POST, NATIONAL_CATALOGUE).hasAnyRole(SUPER, NATIONAL)
-                        .requestMatchers(HttpMethod.PUT, NATIONAL_CATALOGUE).hasAnyRole(SUPER, NATIONAL)
-                        .requestMatchers(HttpMethod.DELETE, NATIONAL_CATALOGUE).hasAnyRole(SUPER, NATIONAL)
-                        .requestMatchers(HttpMethod.POST, "/api/schools/**").hasAnyRole(SUPER, ZONAL)
-                        .requestMatchers(HttpMethod.PUT, "/api/schools/**").hasAnyRole(SUPER, ZONAL)
-                        .requestMatchers(HttpMethod.DELETE, "/api/schools/**").hasAnyRole(SUPER, ZONAL)
-                        .requestMatchers(HttpMethod.POST, SCHOOL_DATA).hasAnyRole(SUPER, SCHOOL)
-                        .requestMatchers(HttpMethod.PUT, SCHOOL_DATA).hasAnyRole(SUPER, SCHOOL)
-                        .requestMatchers(HttpMethod.DELETE, SCHOOL_DATA).hasAnyRole(SUPER, SCHOOL)
+                        .requestMatchers("/api/imports/**").hasAnyRole(writers(WriteArea.IMPORTS))
+                        // The writer matrix (D16): each column names exactly the roles that
+                        // RoleEnum.mayWrite grants it, so the super administrator is in all of them.
+                        .requestMatchers(HttpMethod.POST, ROLE_ADMINISTRATION)
+                        .hasAnyRole(writers(WriteArea.ROLES))
+                        .requestMatchers(HttpMethod.PUT, ROLE_ADMINISTRATION)
+                        .hasAnyRole(writers(WriteArea.ROLES))
+                        .requestMatchers(HttpMethod.DELETE, ROLE_ADMINISTRATION)
+                        .hasAnyRole(writers(WriteArea.ROLES))
+                        .requestMatchers(HttpMethod.POST, NATIONAL_CATALOGUE)
+                        .hasAnyRole(writers(WriteArea.CATALOGUE))
+                        .requestMatchers(HttpMethod.PUT, NATIONAL_CATALOGUE)
+                        .hasAnyRole(writers(WriteArea.CATALOGUE))
+                        .requestMatchers(HttpMethod.DELETE, NATIONAL_CATALOGUE)
+                        .hasAnyRole(writers(WriteArea.CATALOGUE))
+                        .requestMatchers(HttpMethod.POST, "/api/schools/**")
+                        .hasAnyRole(writers(WriteArea.SCHOOLS))
+                        .requestMatchers(HttpMethod.PUT, "/api/schools/**")
+                        .hasAnyRole(writers(WriteArea.SCHOOLS))
+                        .requestMatchers(HttpMethod.DELETE, "/api/schools/**")
+                        .hasAnyRole(writers(WriteArea.SCHOOLS))
+                        .requestMatchers(HttpMethod.POST, SCHOOL_DATA)
+                        .hasAnyRole(writers(WriteArea.SCHOOL_DATA))
+                        .requestMatchers(HttpMethod.PUT, SCHOOL_DATA)
+                        .hasAnyRole(writers(WriteArea.SCHOOL_DATA))
+                        .requestMatchers(HttpMethod.DELETE, SCHOOL_DATA)
+                        .hasAnyRole(writers(WriteArea.SCHOOL_DATA))
                         .requestMatchers(HttpMethod.POST, ATTENDANCE_SESSIONS)
-                        .hasAnyRole(SUPER, SCHOOL, LECTURER)
+                        .hasAnyRole(writers(WriteArea.ATTENDANCE_SESSIONS))
                         .requestMatchers(HttpMethod.PUT, ATTENDANCE_SESSIONS)
-                        .hasAnyRole(SUPER, SCHOOL, LECTURER)
+                        .hasAnyRole(writers(WriteArea.ATTENDANCE_SESSIONS))
                         .requestMatchers(HttpMethod.DELETE, ATTENDANCE_SESSIONS)
-                        .hasAnyRole(SUPER, SCHOOL, LECTURER)
+                        .hasAnyRole(writers(WriteArea.ATTENDANCE_SESSIONS))
                         .requestMatchers(HttpMethod.POST, ATTENDANCE_RECORDS)
-                        .hasAnyRole(SUPER, SCHOOL, LECTURER, CLASS_REP)
+                        .hasAnyRole(writers(WriteArea.ATTENDANCE_RECORDS))
                         .requestMatchers(HttpMethod.PUT, ATTENDANCE_RECORDS)
-                        .hasAnyRole(SUPER, SCHOOL, LECTURER, CLASS_REP)
+                        .hasAnyRole(writers(WriteArea.ATTENDANCE_RECORDS))
                         .requestMatchers(HttpMethod.DELETE, ATTENDANCE_RECORDS)
-                        .hasAnyRole(SUPER, SCHOOL, LECTURER, CLASS_REP)
-                        .requestMatchers(HttpMethod.POST, RESULTS).hasAnyRole(SUPER, LECTURER)
-                        .requestMatchers(HttpMethod.PUT, RESULTS).hasAnyRole(SUPER, LECTURER)
-                        .requestMatchers(HttpMethod.DELETE, RESULTS).hasAnyRole(SUPER, LECTURER)
+                        .hasAnyRole(writers(WriteArea.ATTENDANCE_RECORDS))
+                        .requestMatchers(HttpMethod.POST, RESULTS)
+                        .hasAnyRole(writers(WriteArea.RESULTS))
+                        .requestMatchers(HttpMethod.PUT, RESULTS)
+                        .hasAnyRole(writers(WriteArea.RESULTS))
+                        .requestMatchers(HttpMethod.DELETE, RESULTS)
+                        .hasAnyRole(writers(WriteArea.RESULTS))
                         // No catch-all "signed in may write": a new resource must be placed in a column
                         // of this matrix, and until it is, its writes are refused.
                         .requestMatchers(HttpMethod.POST, "/api/**").denyAll()

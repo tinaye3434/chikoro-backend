@@ -102,31 +102,42 @@ public enum RoleEnum {
     }
 
     /**
+     * Which columns of the writer matrix this role may act in. The super administrator writes every
+     * column by definition, which is why each {@code hasAnyRole(writers(WriteArea.X))} rule of
+     * {@code SecurityConfig} ends up listing it without a rule of its own.
+     */
+    public boolean mayWrite(WriteArea area) {
+        return switch (this) {
+            case SUPER_ADMIN -> true;
+            case NATIONAL_ADMIN -> area == WriteArea.ZONES || area == WriteArea.CATALOGUE
+                    || area == WriteArea.USERS || area == WriteArea.IMPORTS;
+            case ZONAL_ADMIN -> area == WriteArea.SCHOOLS || area == WriteArea.USERS
+                    || area == WriteArea.IMPORTS;
+            case SCHOOL_ADMIN -> area == WriteArea.SCHOOL_DATA
+                    || area == WriteArea.ATTENDANCE_SESSIONS || area == WriteArea.ATTENDANCE_RECORDS
+                    || area == WriteArea.USERS || area == WriteArea.IMPORTS;
+            case LECTURER -> area == WriteArea.ATTENDANCE_SESSIONS
+                    || area == WriteArea.ATTENDANCE_RECORDS || area == WriteArea.RESULTS;
+            case CLASS_REP -> area == WriteArea.ATTENDANCE_RECORDS;
+            case STUDENT -> false;
+        };
+    }
+
+    /**
      * What this role may write, as {@code area:write} strings handed to the SPA by
      * {@code GET /api/auth/me}. Reads are open to every signed-in role, so they need no entry here.
      *
-     * <p>The two narrow areas of D16 are what moved: marks belong to the lecturer who teaches the
-     * course ({@code results:write}), the register to whoever teaches it or represents the class
+     * <p>Derived from {@link #mayWrite(WriteArea)}, so the two can never disagree. The two narrow
+     * areas of D16 are what moved: marks belong to the lecturer who teaches the course
+     * ({@code results:write}), the register to whoever teaches it or represents the class
      * ({@code attendance-records:write}), and the people and the money stayed with the school office
      * ({@code school-data:write}).
      */
     public List<String> permissions() {
-        return switch (this) {
-            case SUPER_ADMIN -> List.of(
-                    "zones:write", "roles:write", "users:write", "catalogue:write",
-                    "schools:write", "school-data:write", "attendance-sessions:write",
-                    "attendance-records:write", "results:write", "imports:write");
-            case NATIONAL_ADMIN -> List.of(
-                    "zones:write", "users:write", "catalogue:write", "imports:write");
-            case ZONAL_ADMIN -> List.of("schools:write", "users:write", "imports:write");
-            case SCHOOL_ADMIN -> List.of(
-                    "school-data:write", "attendance-sessions:write", "attendance-records:write",
-                    "users:write", "imports:write");
-            case LECTURER -> List.of(
-                    "attendance-sessions:write", "attendance-records:write", "results:write");
-            case CLASS_REP -> List.of("attendance-records:write");
-            case STUDENT -> List.of();
-        };
+        return Arrays.stream(WriteArea.values())
+                .filter(this::mayWrite)
+                .map(WriteArea::permission)
+                .toList();
     }
 
     /** Case- and whitespace-insensitive lookup; empty when the name is not a canonical role. */

@@ -1,6 +1,6 @@
 # 11 — Resource fields and request payloads
 
-Last verified: 2026-12-10
+Last verified: 2026-12-11
 
 Source of truth: `src/main/java/com/schoolmanagementsystem/dto/EntityMapper.java` (responses) and
 `src/main/java/com/schoolmanagementsystem/dto/*Request.java` (requests). If you add/remove a key
@@ -59,8 +59,8 @@ a `field → message` object. Unannotated fields are optional; strings often acc
 
 | Endpoint | Payload |
 | --- | --- |
-| `/api/zones` | `name`*, `email` (valid email), `phoneNumber`, `address`, `status`* (`ACTIVE`/`INACTIVE`) |
-| `/api/schools` | `name`*, `email` (valid email), `phoneNumber`, `address`, `status`* (`ACTIVE`/`INACTIVE`), `zoneId` (optional: a zonal administrator's own zone is filled in) |
+| `/api/zones` | `name`*, `email` (valid email), `phoneNumber`, `address`, `status` (`ACTIVE`/`INACTIVE`, optional — see below) |
+| `/api/schools` | `name`*, `email` (valid email), `phoneNumber`, `address`, `status` (`ACTIVE`/`INACTIVE`, optional — see below), `zoneId` (optional: a zonal administrator's own zone is filled in) |
 | `/api/roles` | `name`* — one of the seven `RoleEnum` names |
 | `/api/users` | `username`*, `password` (min 8 — required on create, optional on update, write-only), `roleId`*, `zoneId`, `schoolId` |
 | `/api/academic-years` | `name`*, `startDate`*, `endDate`* |
@@ -93,6 +93,11 @@ had.
 `studentNumber` (auto), `invoiceNumber` (auto `INV-…`), `invoice.totalAmount`/`amountPaid`/
 `balance`/`status`, result `status`, `payment.school`, `payment.currency`,
 `attendanceRecord.present`, and every `audit` field.
+
+`status` on `/api/zones` and `/api/schools` is the one status that is not a hard requirement: a create
+without it stores `ACTIVE` and an update without it keeps the status the row already had
+(`DomainSupport.statusOrDefault`), so a create form never has to ask and an edited row can be sent back
+as it came.
 
 The billing run of `10-api-contract.md` §9 is the one request whose answer is a report, not a record:
 `BulkInvoiceReport` = `{ dryRun, termId, currency, total, valid, created, skipped, failed,

@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static com.schoolmanagementsystem.service.DomainSupport.normalizedEmail;
 import static com.schoolmanagementsystem.service.DomainSupport.normalizedText;
 import static com.schoolmanagementsystem.service.DomainSupport.require;
+import static com.schoolmanagementsystem.service.DomainSupport.statusOrDefault;
 
 @Service
 public class SchoolService extends BaseCrudService<School, ResourceResponse> {
@@ -42,7 +43,7 @@ public class SchoolService extends BaseCrudService<School, ResourceResponse> {
         school.setEmail(request.email() == null ? null : normalizedEmail(request.email()));
         school.setPhoneNumber(request.phoneNumber());
         school.setAddress(request.address());
-        school.setStatus(request.status());
+        school.setStatus(statusOrDefault(request.status(), school.getStatus()));
         school.setZone(resolveZone(request.zoneId(), school.getZone()));
         return toResponse(schoolRepository.save(school));
     }

@@ -47,8 +47,9 @@ export const OFFICE_LABELS: Record<OfficeName, string> = {
 }
 
 /**
- * `RoleEnum.permissions()` — the write areas the server allows for this session.
- * They mirror the writer matrix in `SecurityConfig`: the super administrator
+ * `RoleEnum.permissions()` — the write areas the server allows for this session,
+ * the `area:write` strings of `enums/WriteArea.java`, whose writers
+ * `RoleEnum.mayWrite(area)` decides: the super administrator
  * writes every column, national writes the national catalogue, zonal writes the
  * schools, the school office writes the people and the money, a lecturer owns
  * the marks and the register, and a class representative only the register
