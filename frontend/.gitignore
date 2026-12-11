@@ -32,6 +32,8 @@ dist-ssr
 # Vitest artifacts (browser screenshots/attachments)
 **/__screenshots__/
 .vitest-attachments/
+# Scratch log of a `vitest` run with its output redirected to a file
+pw.txt
 
 # TanStack Router/Devtools cache
 .tanstack/
