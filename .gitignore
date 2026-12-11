@@ -4,6 +4,10 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+### Local run logs ###
+# Output of `mvn spring-boot:run` / `npm run dev` redirected to a file while testing.
+*.log
+
 ### STS ###
 .apt_generated
 .classpath
