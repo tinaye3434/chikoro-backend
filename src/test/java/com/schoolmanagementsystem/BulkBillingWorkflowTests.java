@@ -137,7 +137,7 @@ class BulkBillingWorkflowTests {
         ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
                 "Class " + suffix, school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
         List<Long> studentIds = new ArrayList<>();
         List<Long> enrollmentIds = new ArrayList<>();
         for (int index = 0; index < studentCount; index++) {
@@ -182,7 +182,7 @@ class BulkBillingWorkflowTests {
                 schoolId,
                 account.id()));
         ResourceResponse enrollment = enrollments.create(
-                new StudentEnrollmentRequest(student.id(), classYearId, enrollmentDate, null));
+                new StudentEnrollmentRequest(student.id(), classYearId, 1, enrollmentDate, null));
         enrollmentIds.add(enrollment.id());
         return student.id();
     }
@@ -337,6 +337,7 @@ class BulkBillingWorkflowTests {
                 new StudentEnrollmentRequest(
                         withdrawn,
                         fixture.classYearId(),
+                        1,
                         LocalDate.of(2030, 1, 2),
                         EnrollmentStatus.WITHDRAWN));
 
@@ -381,7 +382,7 @@ class BulkBillingWorkflowTests {
                 fixture.yearId(),
                 fixture.yearId()));
         ResourceResponse otherClassYear = classYears.create(
-                new ClassAcademicYearRequest(1, otherClass.id(), fixture.yearId()));
+                new ClassAcademicYearRequest(otherClass.id(), fixture.yearId()));
         Long other = enrolled(
                 "outside_twin",
                 5,
@@ -506,7 +507,7 @@ class BulkBillingWorkflowTests {
                 fixture.yearId(),
                 nextYear.id()));
         ResourceResponse laterClassYear = classYears.create(
-                new ClassAcademicYearRequest(1, laterClass.id(), nextYear.id()));
+                new ClassAcademicYearRequest(laterClass.id(), nextYear.id()));
         enrolled(
                 "years_twin",
                 7,

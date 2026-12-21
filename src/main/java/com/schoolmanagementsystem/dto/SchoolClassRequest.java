@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 
 public record SchoolClassRequest(
         @NotBlank String name,
-        @NotNull Long schoolId,
+        Long schoolId,
         @NotNull Long programmeId,
         @NotNull Long startAcademicYearId,
         @NotNull Long endAcademicYearId) {}

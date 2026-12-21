@@ -98,7 +98,6 @@ public final class EntityMapper {
         if (value instanceof ClassAcademicYear classYear) {
             return response(
                     classYear.getId(), "classAcademicYear", classYear,
-                    "studyYear", classYear.getStudyYear(),
                     "schoolClass", ref(
                             classYear.getSchoolClass().getId(),
                             classYear.getSchoolClass().getName()),
@@ -139,6 +138,7 @@ public final class EntityMapper {
                     "classAcademicYear", ref(
                             enrollment.getClassAcademicYear().getId(),
                             enrollment.getClassAcademicYear().getSchoolClass().getName()),
+                    "studyYear", enrollment.getStudyYear(),
                     "enrollmentDate", enrollment.getEnrollmentDate(),
                     "status", enrollment.getStatus(),
                     "classRepresentative", enrollment.isClassRepresentative());

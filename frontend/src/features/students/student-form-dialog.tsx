@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { normalizeApiError } from '@/api/client'
 import type { Student, StudentInput } from '@/api/students'
 import type { Reference } from '@/api/types'
+import { PERSON_INITIAL_PASSWORD } from '@/api/users'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -16,6 +17,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -30,13 +32,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useOwnSchool } from '@/features/auth/queries'
 import { studentSchema, type StudentFormValues } from './schema'
 
 type Props = {
   open: boolean
   student: Student | null
   schools: Reference[]
-  users: Reference[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: StudentInput) => Promise<unknown>
 }
@@ -48,17 +50,18 @@ const emptyValues: StudentFormValues = {
   address: '',
   phoneNumber: '',
   schoolId: 0,
-  userId: 0,
 }
 
 export function StudentFormDialog({
   open,
   student,
   schools,
-  users,
   onOpenChange,
   onSubmit,
 }: Props) {
+  // A school office writes its own campus (D19): the server takes the school from the session, so the
+  // field is a read-only line for that office and a picker only for an office without a campus.
+  const ownSchool = useOwnSchool()
   const form = useForm<StudentFormValues>({
     resolver: zodResolver(studentSchema),
     defaultValues: emptyValues,
@@ -74,12 +77,11 @@ export function StudentFormDialog({
             email: student.fields.email,
             address: student.fields.address ?? '',
             phoneNumber: student.fields.phoneNumber ?? '',
-            schoolId: student.fields.school.id,
-            userId: student.fields.user.id,
+            schoolId: ownSchool?.id ?? student.fields.school.id,
           }
-        : emptyValues
+        : { ...emptyValues, schoolId: ownSchool?.id ?? 0 }
     )
-  }, [form, open, student])
+  }, [form, open, ownSchool, student])
 
   async function submit(values: StudentFormValues) {
     try {
@@ -105,7 +107,7 @@ export function StudentFormDialog({
           <DialogDescription>
             {student
               ? 'Update the student record.'
-              : 'Create a student record. The student number is generated automatically.'}
+              : 'Create a student record. The student number and the sign-in account are created automatically.'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -136,54 +138,52 @@ export function StudentFormDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>School</FormLabel>
-                  <Select
-                    value={field.value ? String(field.value) : ''}
-                    onValueChange={(value) => field.onChange(Number(value))}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder='Select a school' />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {schools.map((option) => (
-                        <SelectItem key={option.id} value={String(option.id)}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  {ownSchool ? (
+                    <>
+                      <p className='py-2 text-sm font-medium'>
+                        {ownSchool.label}
+                      </p>
+                      <FormDescription>
+                        Your office writes its own campus.
+                      </FormDescription>
+                    </>
+                  ) : (
+                    <Select
+                      value={field.value ? String(field.value) : ''}
+                      onValueChange={(value) => field.onChange(Number(value))}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder='Select a school' />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {schools.map((option) => (
+                          <SelectItem key={option.id} value={String(option.id)}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name='userId'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>User account</FormLabel>
-                  <Select
-                    value={field.value ? String(field.value) : ''}
-                    onValueChange={(value) => field.onChange(Number(value))}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder='Select a user' />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {users.map((option) => (
-                        <SelectItem key={option.id} value={String(option.id)}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {student ? (
+              <p className='text-sm text-muted-foreground sm:col-span-2'>
+                Signs in as{' '}
+                <span className='font-medium'>{student.fields.user.label}</span>
+                . Reset the password from Users &amp; roles.
+              </p>
+            ) : (
+              <p className='text-sm text-muted-foreground sm:col-span-2'>
+                The sign-in account is created with the student: first initial +
+                surname (e.g. <code>jsmith</code>) and the initial password{' '}
+                <code>{PERSON_INITIAL_PASSWORD}</code>, reset from Users &amp;
+                roles when the student picks their own.
+              </p>
+            )}
             <FormField
               control={form.control}
               name='address'

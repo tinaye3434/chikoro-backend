@@ -13,4 +13,5 @@ record QueryParameters(
         Long classAcademicYearId,
         Long courseId,
         Long lecturerId,
-        String staffType) {}
+        String staffType,
+        Long zoneId) {}

@@ -104,7 +104,7 @@ export function AcademicsDashboard() {
           />
           <CountBarChart
             title='Class years per academic year'
-            description='Study years created for each academic year.'
+            description='Class years created for each academic year.'
             data={classYearsPerYear.data}
             isLoading={classYearsPerYear.isLoading}
             isError={classYearsPerYear.isError}

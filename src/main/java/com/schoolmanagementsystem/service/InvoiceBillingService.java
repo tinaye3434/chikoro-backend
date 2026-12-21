@@ -28,8 +28,7 @@ import com.schoolmanagementsystem.repository.SchoolRepository;
 import com.schoolmanagementsystem.repository.StudentEnrollmentRepository;
 import com.schoolmanagementsystem.repository.StudentRepository;
 import com.schoolmanagementsystem.repository.TermRepository;
-import com.schoolmanagementsystem.security.CurrentUser;
-import com.schoolmanagementsystem.security.CurrentUsers;
+import com.schoolmanagementsystem.security.SessionCampus;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -415,22 +414,17 @@ public class InvoiceBillingService {
      * a silently ignored field. An office with no school of its own - the system administrator - has to give
      * one, and a request with no selector at all needs none ({@code null}).
      *
-     * <p>Read from {@link CurrentUsers} and not from the payload, because a request body cannot say who is
+     * <p>Read from {@link SessionCampus} and not from the payload, because a request body cannot say who is
      * asking. Tests and internal calls without a session fall back to the selector.
      */
     private Long campus(BulkInvoiceRequest.Selector selector) {
-        Long own = CurrentUsers.principal().map(CurrentUser::schoolId).orElse(null);
-        Long requested = selector == null ? null : selector.schoolId();
-        if (own == null) {
-            if (selector != null && requested == null) {
-                throw new BusinessValidationException("A billing run needs a school");
-            }
-            return requested;
+        Long campus = SessionCampus.resolve(
+                selector == null ? null : selector.schoolId(),
+                "A school office bills its own school");
+        if (selector != null && campus == null) {
+            throw new BusinessValidationException("A billing run needs a school");
         }
-        if (requested != null && !requested.equals(own)) {
-            throw new ForbiddenException("A school office bills its own school");
-        }
-        return own;
+        return campus;
     }
 
     /**

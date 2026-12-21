@@ -53,6 +53,7 @@ import {
   type ZoneSearch,
 } from './search'
 import { ZoneFormDialog } from './zone-form-dialog'
+import { ZoneSchoolsDialog } from './zone-schools-dialog'
 
 type Props = {
   search: ZoneSearch
@@ -63,6 +64,7 @@ export function ZonesPage({ search, onSearchChange }: Props) {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Zone | null>(null)
   const [viewing, setViewing] = useState<Zone | null>(null)
+  const [assigning, setAssigning] = useState<Zone | null>(null)
   const [deleting, setDeleting] = useState<Zone | null>(null)
 
   const zonesQuery = useQuery({
@@ -124,6 +126,7 @@ export function ZonesPage({ search, onSearchChange }: Props) {
     () =>
       zoneColumns({
         onView: setViewing,
+        onSchools: setAssigning,
         onEdit: (zone) => {
           setEditing(zone)
           setFormOpen(true)
@@ -294,6 +297,11 @@ export function ZonesPage({ search, onSearchChange }: Props) {
         description='Full zone and audit information.'
         rows={detailRows}
         onOpenChange={(open) => !open && setViewing(null)}
+      />
+      <ZoneSchoolsDialog
+        open={!!assigning}
+        zone={assigning}
+        onOpenChange={(open) => !open && setAssigning(null)}
       />
       <DeleteRecordDialog
         open={!!deleting}

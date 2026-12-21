@@ -241,6 +241,7 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
     ? [
         { label: 'Student number', value: viewing.fields.student.label },
         { label: 'Class', value: viewing.fields.classAcademicYear.label },
+        { label: 'Study year', value: viewing.fields.studyYear },
         {
           label: 'Enrolled on',
           value: formatIsoDate(viewing.fields.enrollmentDate),
@@ -275,7 +276,7 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
         <PageHeading
           permission='school-data:write'
           title='Enrollments'
-          description='Which student sits in which class year, and where that stands.'
+          description='Which student sits in which class year, at which level, and where that stands.'
         >
           <Button
             onClick={() => {

@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { fetchCurrentUser, type Permission } from '@/api/auth'
 import { queryKeys } from '@/api/query-keys'
+import type { Reference } from '@/api/types'
 
 /**
  * Shared by the `_authenticated` guard, the sign-in page and the user menu.
@@ -32,4 +33,14 @@ export function useCurrentUser() {
 export function useCan(permission: Permission) {
   const { data } = useCurrentUser()
   return data?.permissions.includes(permission) ?? false
+}
+
+/**
+ * The campus this session belongs to (`AuthUserResponse.school`), or `null` for an office without
+ * one — the system, national and zonal offices. A school office writes its own campus and never
+ * chooses one (D19, `SessionCampus` on the server): the forms show it as a read-only line, and the
+ * picker is only rendered when this is `null`.
+ */
+export function useOwnSchool(): Reference | null {
+  return useCurrentUser().data?.school ?? null
 }

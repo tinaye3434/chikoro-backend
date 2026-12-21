@@ -31,5 +31,5 @@ public class ClassAcademicYearController
                 Specifications.equal("schoolClass.id", filter.schoolClassId()),
                 Specifications.equal("academicYear.id", filter.academicYearId()));
     }
-    @Override protected Set<String> sortableFields() { return sortableFields("studyYear"); }
+    @Override protected Set<String> sortableFields() { return sortableFields("academicYear.startDate"); }
 }

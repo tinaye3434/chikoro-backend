@@ -1,6 +1,6 @@
 # 21 — Database and migrations
 
-Last verified: 2026-12-09
+Last verified: 2026-12-21
 
 ## Runtime configuration
 
@@ -100,6 +100,19 @@ MariaDB and H2, so that column and its constraint keep their names. Neither engi
 constraint, so `uk_lecturer_user` stays as it is; `validate` does not care about names, only about the
 mapping the entity declares. The `DEFAULT 'LECTURER'` is the backfill: it is exactly what every existing
 row was, and it is also why an ordinary create can still omit nothing (the API requires `type`).
+
+`V6__enrollment_study_year.sql` (decision D23) moves the study year from the class year down to each
+enrolment, because two students of one class year can sit at different levels (a repeater, a transfer):
+`class_academic_years.study_year` and its `uk_class_study_year` (one level per class) go,
+`student_enrollments.study_year` arrives. It is a two-step add in one file, the pattern rule 4 of the
+migration policy asks for: `ADD COLUMN study_year INTEGER NOT NULL DEFAULT 1`, then
+`UPDATE … SET study_year = (SELECT study_year FROM class_academic_years WHERE id = class_academic_year_id)`
+backfills every existing enrolment losslessly (the class year was the only place a level lived), then
+`ALTER TABLE student_enrollments ALTER COLUMN study_year DROP DEFAULT` removes the temporary default so a
+future insert must name the level, and `ADD CONSTRAINT ck_student_enrollment_study_year CHECK (study_year >= 1)`
+carries the `@Min(1)` rule into the schema. `ALTER COLUMN … DROP DEFAULT` is one of the few DDL
+statements MariaDB and H2 `MODE=MariaDB` both accept; `MigrationStudyYearTests` seeds a V5 database,
+migrates it to the latest version and proves the backfill, the dropped default and the check.
 
 ## Migration policy
 

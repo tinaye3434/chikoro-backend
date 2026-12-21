@@ -27,6 +27,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -53,11 +54,12 @@ type Props = {
 /** Enrollments can be backdated or scheduled, so the calendar disables nothing. */
 const allowAnyDate = () => false
 
-/** A new enrollment defaults to today and `ENROLLED`, exactly like the server. */
+/** A new enrollment starts at study year 1, today and `ENROLLED`. */
 function emptyValues(): EnrollmentFormValues {
   return {
     studentId: 0,
     classAcademicYearId: 0,
+    studyYear: 1,
     enrollmentDate: toIsoDate(new Date()),
     status: 'ENROLLED',
   }
@@ -83,6 +85,7 @@ export function EnrollmentFormDialog({
         ? {
             studentId: enrollment.fields.student.id,
             classAcademicYearId: enrollment.fields.classAcademicYear.id,
+            studyYear: enrollment.fields.studyYear,
             enrollmentDate: enrollment.fields.enrollmentDate,
             status: enrollment.fields.status,
           }
@@ -95,8 +98,9 @@ export function EnrollmentFormDialog({
       await onSubmit(values)
       onOpenChange(false)
     } catch (error) {
-      // A date outside the academic year (400) and a second ENROLLED row in the
-      // same year (409) are messages, not field errors, so they land in the root.
+      // A study year past the programme duration (400), a date outside the
+      // academic year (400) and a second ENROLLED row in the same year (409) are
+      // messages, not field errors, so they land in the root.
       const normalized = normalizeApiError(error)
       for (const [field, message] of Object.entries(normalized.fieldErrors)) {
         if (field in values)
@@ -139,6 +143,36 @@ export function EnrollmentFormDialog({
               label='Class year'
               placeholder='Select a class year'
               options={classYears}
+            />
+            <FormField
+              control={form.control}
+              name='studyYear'
+              render={({ field }) => (
+                <FormItem className='sm:col-span-2'>
+                  <FormLabel>Study year</FormLabel>
+                  <FormControl>
+                    <Input
+                      type='number'
+                      min={1}
+                      step={1}
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      value={field.value ?? ''}
+                      onChange={(event) => {
+                        const raw = event.target.value
+                        field.onChange(raw === '' ? undefined : Number(raw))
+                      }}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Which year of the programme the student sits at. Two
+                    students of one class year can sit at different levels; it
+                    cannot exceed the programme duration.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
             <DateField
               control={form.control}

@@ -13,6 +13,7 @@ export type EnrollmentStatus = (typeof ENROLLMENT_STATUSES)[number]
 type StudentEnrollmentFields = {
   student: Reference
   classAcademicYear: Reference
+  studyYear: number
   enrollmentDate: string
   status: EnrollmentStatus
 }
@@ -20,13 +21,16 @@ type StudentEnrollmentFields = {
 export type StudentEnrollment = ResourceResponse<StudentEnrollmentFields>
 
 /**
- * `status` defaults to `ENROLLED` and `enrollmentDate` to today on the server.
- * The date must fall inside the class year's academic year (`400`) and a student
- * can hold only one `ENROLLED` row per academic year (`409`).
+ * `studyYear` is the level the student sits at (D23): required, `@Min(1)` and at
+ * most the programme's `durationYears` (`400`). `status` defaults to `ENROLLED`
+ * and `enrollmentDate` to today on the server; the date must fall inside the
+ * class year's academic year (`400`) and a student can hold only one `ENROLLED`
+ * row per academic year (`409`).
  */
 export type StudentEnrollmentInput = {
   studentId: number
   classAcademicYearId: number
+  studyYear: number
   enrollmentDate: string
   status: EnrollmentStatus
 }

@@ -61,14 +61,10 @@ public class ClassAcademicYearService
                 require(classRepository, request.schoolClassId(), "School class");
         AcademicYear academicYear =
                 require(academicYearRepository, request.academicYearId(), "Academic year");
-        if (request.studyYear() > schoolClass.getProgramme().getDurationYears()) {
-            throw new BusinessValidationException("Study year exceeds programme duration");
-        }
         if (academicYear.getStartDate().isBefore(schoolClass.getStartAcademicYear().getStartDate())
                 || academicYear.getEndDate().isAfter(schoolClass.getEndAcademicYear().getEndDate())) {
             throw new BusinessValidationException("Academic year is outside class duration");
         }
-        classAcademicYear.setStudyYear(request.studyYear());
         classAcademicYear.setSchoolClass(schoolClass);
         classAcademicYear.setAcademicYear(academicYear);
         return toResponse(classYearRepository.save(classAcademicYear));

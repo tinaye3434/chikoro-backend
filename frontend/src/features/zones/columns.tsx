@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table'
-import { Eye, Pencil, Trash2 } from 'lucide-react'
+import { Eye, Pencil, School, Trash2 } from 'lucide-react'
 import type { Zone } from '@/api/zones'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { ZONE_STATUS_LABELS } from './schema'
 
 type ZoneColumnActions = {
   onView: (zone: Zone) => void
+  onSchools: (zone: Zone) => void
   onEdit: (zone: Zone) => void
   onDelete: (zone: Zone) => void
 }
@@ -18,9 +19,14 @@ type ZoneColumnActions = {
  * field names: `useServerSort` writes them straight into `?sort=`. Only `name` and
  * `status` are sortable (see `ZONE_SORT_FIELDS`); `/api/zones` has no filters, so
  * there is no facet column either.
+ *
+ * The "Schools in this zone" button is not wrapped in `<Can>`: every signed-in
+ * role may read which schools a zone supervises, and the dialog itself shows the
+ * assignment form only to a holder of `zone-schools:write` (D21).
  */
 export function zoneColumns({
   onView,
+  onSchools,
   onEdit,
   onDelete,
 }: ZoneColumnActions): ColumnDef<Zone>[] {
@@ -94,6 +100,14 @@ export function zoneColumns({
         const zone = row.original
         return (
           <div className='flex justify-end gap-1'>
+            <Button
+              size='icon'
+              variant='ghost'
+              aria-label='Schools in this zone'
+              onClick={() => onSchools(zone)}
+            >
+              <School />
+            </Button>
             <Button
               size='icon'
               variant='ghost'

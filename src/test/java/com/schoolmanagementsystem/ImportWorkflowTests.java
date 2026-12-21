@@ -269,7 +269,7 @@ class ImportWorkflowTests {
 
     @Test
     void aStudentRowCreatesASignInAccountWithTheStudentRole() throws Exception {
-        school("Import Account Campus");
+        Long campus = school("Import Account Campus");
         MvcResult result = imports("students", body(false,
                         row(2, "{\"firstName\":\"Mary\",\"surname\":\"Moyo\","
                                 + "\"email\":\"mary.moyo@example.com\","
@@ -291,12 +291,14 @@ class ImportWorkflowTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"import_mary\",\"password\":\"password1\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("STUDENT"));
+                .andExpect(jsonPath("$.role").value("STUDENT"))
+                // The account belongs to the row's school (T1c), so its session carries the campus.
+                .andExpect(jsonPath("$.school.id").value(campus.intValue()));
     }
 
     @Test
     void aStaffRowIsALecturerWithALecturerAccount() throws Exception {
-        school("Import Staff Campus");
+        Long campus = school("Import Staff Campus");
         MvcResult result = imports("staff", body(false,
                         row(2, "{\"firstName\":\"Eli\",\"lastName\":\"Moyo\","
                                 + "\"email\":\"eli.moyo@example.com\","
@@ -316,7 +318,8 @@ class ImportWorkflowTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"import_eli\",\"password\":\"password1\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("LECTURER"));
+                .andExpect(jsonPath("$.role").value("LECTURER"))
+                .andExpect(jsonPath("$.school.id").value(campus.intValue()));
     }
 
     @Test

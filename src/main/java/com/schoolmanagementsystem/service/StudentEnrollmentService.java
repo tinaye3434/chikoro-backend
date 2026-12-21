@@ -73,6 +73,9 @@ public class StudentEnrollmentService
                 student.getSchool().getId(),
                 classYear.getSchoolClass().getSchool().getId(),
                 "Class");
+        if (request.studyYear() > classYear.getSchoolClass().getProgramme().getDurationYears()) {
+            throw new BusinessValidationException("Study year exceeds programme duration");
+        }
 
         EnrollmentStatus status =
                 request.status() == null ? EnrollmentStatus.ENROLLED : request.status();
@@ -87,6 +90,7 @@ public class StudentEnrollmentService
 
         enrollment.setStudent(student);
         enrollment.setClassAcademicYear(classYear);
+        enrollment.setStudyYear(request.studyYear());
         enrollment.setEnrollmentDate(enrollmentDate);
         enrollment.setStatus(status);
         enrollment.setClassRepresentative(classRepresentative);

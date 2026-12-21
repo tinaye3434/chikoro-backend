@@ -1,4 +1,5 @@
 import { apiClient } from './client'
+import type { School } from './schools'
 import type { ResourceResponse, SpringPage } from './types'
 
 /** `StatusEnum` on the backend; `zones.status` is never null. */
@@ -53,4 +54,16 @@ export async function updateZone(id: number, input: ZoneInput) {
 
 export async function deleteZone(id: number) {
   await apiClient.delete(`/zones/${id}`)
+}
+
+/**
+ * `PUT /api/zones/{zoneId}/schools/{schoolId}` (decision D21): a body-less,
+ * idempotent command that puts a school in a zone and answers with the updated
+ * school. The national office and the zonal office share it (`zone-schools:write`).
+ */
+export async function assignSchoolToZone(zoneId: number, schoolId: number) {
+  const response = await apiClient.put<School>(
+    `/zones/${zoneId}/schools/${schoolId}`
+  )
+  return response.data
 }

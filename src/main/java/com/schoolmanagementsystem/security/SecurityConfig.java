@@ -41,6 +41,9 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
  *   <li>Two columns are narrower than the office that sits over them (D16): marks belong to the lecturer
  *       who teaches the course, and the register to the lecturer or the class representative of that
  *       class year - the school office can no longer override a mark.</li>
+ *   <li>The zone-to-school mapping is a column of its own (D21): the national office and the zonal office
+ *       share {@code PUT /api/zones/{zoneId}/schools/{schoolId}}, the one write both sides of the
+ *       hierarchy own.</li>
  *   <li>{@code /api/users} is the delegated exception: every office may call it and {@code UserService}
  *       caps whom each may provision (D14); {@code /api/roles} is the security perimeter itself, so only
  *       the super administrator writes it.</li>
@@ -142,6 +145,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/imports/**").hasAnyRole(writers(WriteArea.IMPORTS))
                         // The writer matrix (D16): each column names exactly the roles that
                         // RoleEnum.mayWrite grants it, so the super administrator is in all of them.
+                        // The zone-to-school mapping is its own column (D21), shared by the two offices
+                        // that own its sides; it has to precede /api/zones/** below, whose CATALOGUE
+                        // writers would otherwise refuse the zonal office.
+                        .requestMatchers(HttpMethod.PUT, "/api/zones/*/schools/*")
+                        .hasAnyRole(writers(WriteArea.ZONE_SCHOOLS))
                         .requestMatchers(HttpMethod.POST, ROLE_ADMINISTRATION)
                         .hasAnyRole(writers(WriteArea.ROLES))
                         .requestMatchers(HttpMethod.PUT, ROLE_ADMINISTRATION)

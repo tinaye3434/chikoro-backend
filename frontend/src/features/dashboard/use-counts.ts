@@ -52,8 +52,8 @@ export function useResourceCounts(requests: CountRequest[]): KpiValue[] {
 }
 
 /**
- * Counts one resource per option list entry (classes per school, offerings per
- * study year, …) so a chart is always made of real totals.
+ * Counts one resource per option list entry (classes per school, class years per
+ * academic year, …) so a chart is always made of real totals.
  */
 export function useCountsByLabel(
   items: Reference[],

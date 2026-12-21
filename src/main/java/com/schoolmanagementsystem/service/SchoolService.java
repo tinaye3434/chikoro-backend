@@ -38,6 +38,19 @@ public class SchoolService extends BaseCrudService<School, ResourceResponse> {
         return save(requireActive(id), request);
     }
 
+    /**
+     * Puts a school in a zone (decision D21): the one write the national office and the zonal office
+     * share. The zone is resolved first, active-only, so an unknown or soft-deleted zone is a 404;
+     * assigning the zone a school already has is a harmless no-op that still answers the row.
+     */
+    @Transactional
+    public ResourceResponse assignZone(Long zoneId, Long schoolId) {
+        Zone zone = require(zoneRepository, zoneId, "Zone");
+        School school = requireActive(schoolId);
+        school.setZone(zone);
+        return toResponse(schoolRepository.save(school));
+    }
+
     private ResourceResponse save(School school, SchoolRequest request) {
         school.setName(normalizedText(request.name()));
         school.setEmail(request.email() == null ? null : normalizedEmail(request.email()));

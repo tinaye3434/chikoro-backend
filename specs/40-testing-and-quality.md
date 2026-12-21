@@ -1,6 +1,6 @@
 # 40 — Testing and quality gates
 
-Last verified: 2026-12-11
+Last verified: 2026-12-21
 
 A change is done when the gates for **both** sides it touches pass, and the specs are updated.
 
@@ -8,10 +8,10 @@ A change is done when the gates for **both** sides it touches pass, and the spec
 
 | Item | Detail |
 | --- | --- |
-| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios, including a school's zone round-trip: bare `zoneId` in, `Reference` out, an omitted id keeps the stored zone, and an omitted `status` defaulting to `ACTIVE` on create but keeping the stored one on update; and the staff half of D20: a `staffType` facet, an unknown type is a `400`, and only a `LECTURER` row may be assigned to a class course), `SecurityWorkflowTests.java` (the session/CSRF/role contract and every column of the writer matrix in `10-api-contract.md` §7, proved with an empty body: `400` for an allowed role, `403` for a refused one, plus the super administrator's whole top row), `RolePermissionTests.java` (the `WriteArea` ↔ `RoleEnum` invariants the chain is built from: every column has a writer, the super administrator fills all of them, `permissions()` matches `mayWrite`), `ImportWorkflowTests.java` (the bulk import of §8: dry run writes nothing, a commit keeps the good rows, references resolve by name, and a staff row is a `LECTURER` with a lecturer account), `BulkBillingWorkflowTests.java` (the billing run of §9: a dry run writes nothing, a commit bills the roster at the price-list amount, a withdrawn student stays off it, `studentIds` narrow and report the ids they exclude, a re-run is `SKIPPED` so nothing is billed twice, `onExisting: FAIL` refuses the same collision, a missing price is one batch `400`, 501 students is a `400`, the campus comes from the session of a school office — it bills its own without naming it, another campus is a `403`, an id of another campus is a `FAILED` row, a selector that names no campus for an unscoped office is a `400` — and the school-office/CSRF matrix), `BootstrapAdminWorkflowTests.java` (the `dev` profile seed, one login per role — all seven), `SchoolManagementSystemApplicationTests.java` (context load) and `exception/ApiExceptionHandlerTests.java` (`MockMvc` standalone, catch-all advice) and `MigrationMergeTests.java` (a scratch H2 database migrated to `V2`, seeded with per-school calendars/prices, then migrated to `V3` to prove the merge rule). 74 tests today. |
+| Suite | `src/test/java/com/schoolmanagementsystem/BackendWorkflowTests.java` (workflow scenarios, including a school's zone round-trip: bare `zoneId` in, `Reference` out, an omitted id keeps the stored zone, and an omitted `status` defaulting to `ACTIVE` on create but keeping the stored one on update; and the zone-to-school mapping of D21: `PUT /api/zones/{zoneId}/schools/{schoolId}` is idempotent, moves a school, is a `404` for an unknown or soft-deleted zone or school, and `?zoneId=` on `/api/schools` lists one zone; plus the staff half of D20: a `staffType` facet, an unknown type is a `400`, and only a `LECTURER` row may be assigned to a class course; plus the study year on the enrolment of D23: two students of one class year at different levels, a level past the programme duration is one `400`, a missing or zero level is a bean-validation `400`, and the list sorts by `studyYear`), `SecurityWorkflowTests.java` (the session/CSRF/role contract and every column of the writer matrix in `10-api-contract.md` §7, proved with an empty body: `400` for an allowed role, `403` for a refused one, plus the super administrator's whole top row; the zone-to-school mapping, which has no body, is proved with `404` for its three writers and `403` for the rest), `RolePermissionTests.java` (the `WriteArea` ↔ `RoleEnum` invariants the chain is built from: every column has a writer, the super administrator fills all of them, `permissions()` matches `mayWrite`), `ImportWorkflowTests.java` (the bulk import of §8: dry run writes nothing, a commit keeps the good rows, references resolve by name, and a staff row is a `LECTURER` with a lecturer account), `BulkBillingWorkflowTests.java` (the billing run of §9: a dry run writes nothing, a commit bills the roster at the price-list amount, a withdrawn student stays off it, `studentIds` narrow and report the ids they exclude, a re-run is `SKIPPED` so nothing is billed twice, `onExisting: FAIL` refuses the same collision, a missing price is one batch `400`, 501 students is a `400`, the campus comes from the session of a school office — it bills its own without naming it, another campus is a `403`, an id of another campus is a `FAILED` row, a selector that names no campus for an unscoped office is a `400` — and the school-office/CSRF matrix), `SchoolScopeWorkflowTests.java` (the campus from the session for every school-office write of D19: a real school-office login posts and edits a student, a staff member and a school class without `schoolId` and lands on its own campus, another campus is a `403` and a row of another campus is refused, an office above a school that names none is a `400`, `/api/users` provisioning is pinned to the office's campus, and an import row naming a foreign school is one `FAILED` row while a kept row's account carries the row's school; and the account a person record provisions for itself, D22: `jsmith` derived from the names with a `2` suffix on collision, the stored hash matching `password@123`, the password never echoed, the profile's campus on the account, and a `403`/`400` refused write leaving no account), `BootstrapAdminWorkflowTests.java` (the `dev` profile seed, one login per role — all seven), `SchoolManagementSystemApplicationTests.java` (context load) and `exception/ApiExceptionHandlerTests.java` (`MockMvc` standalone, catch-all advice) and `MigrationMergeTests.java` (a scratch H2 database migrated to `V2`, seeded with per-school calendars/prices, then migrated to the latest version to prove the merge rule and that `class_academic_years.study_year` is gone) and `MigrationStudyYearTests.java` (a scratch H2 database migrated to `V5`, seeded with one class across three academic years and four enrolments, then migrated to `V6` to prove the backfill of `student_enrollments.study_year`, the dropped default and the `CHECK (study_year >= 1)`). 84 tests today. |
 | Command | `mvn -B test` |
 | Database | In-memory H2 in `MODE=MariaDB`, migrations replayed by Flyway, `ddl-auto=validate`, `open-in-view=false`. No external DB required. |
-| Style | `@SpringBootTest` + `MockMvc`-style workflow tests against real HTTP paths; assert status codes and the `fields`/`audit` envelope, not internal classes. `SecurityWorkflowTests` also signs in for real (`POST /api/auth/login` → `MockHttpSession`) and asserts **at most one** `XSRF-TOKEN` `Set-Cookie` on `GET /api/auth/csrf`, sent through the real chain (`MockMvcBuilders.webAppContextSetup(webContext).addFilters(springSecurityFilterChain)`). |
+| Style | `@SpringBootTest` + `MockMvc`-style workflow tests against real HTTP paths; assert status codes and the `fields`/`audit` envelope, not internal classes. `SecurityWorkflowTests` and `SchoolScopeWorkflowTests` also sign in for real (`POST /api/auth/login` → `MockHttpSession`) and assert **at most one** `XSRF-TOKEN` `Set-Cookie` on `GET /api/auth/csrf`, sent through the real chain (`MockMvcBuilders.webAppContextSetup(webContext).addFilters(springSecurityFilterChain)`). |
 
 `security` notes for test authors: unsafe requests need `.with(csrf())`, a signed-in caller is
 `.with(user("x").roles("NATIONAL_ADMIN"))` — or every administrator role at once,
@@ -31,12 +31,14 @@ super-administrator seed is skipped as soon as *any* active super administrator 
 share the default one), the credentials are read from the profile rather than hard-coded, and the
 assertions are real `POST /api/auth/login` calls — one per role, checking `$.role`, `$.office`, the
 `zone`/`school` scope (none for the system and national accounts) and the permissions each one carries
-(the national `zones:write` + `catalogue:write`, the lecturer's three write areas, the representative's
+(the national `zones:write` + `catalogue:write` + `zone-schools:write`, the zonal `schools:write` +
+`zone-schools:write`, the lecturer's three write areas, the representative's
 register, the student's none). A second run of `RolesBootstrap` and `DevSeedRunner` must add no account.
 
 `SecurityWorkflowTests` is the writer matrix: every writer column of `SecurityConfig` is tried with an
 empty body by each role — the allowed one reaches bean validation (`400`), a refused one is `403` — and
-the super administrator is tried against *every* column (`400` everywhere), plus the delegated
+the super administrator is tried against *every* column (`400` everywhere, and `404` for the body-less
+zone-to-school command), plus the delegated
 provisioning rules of `UserService` (`SCHOOL_ADMIN` may create a lecturer, not a national
 administrator). `RolePermissionTests` is the cheap half above it: it reads `enums/WriteArea.java` and
 `RoleEnum` only, so a column that lost its writer fails without a request being made.
@@ -78,15 +80,23 @@ shared mark fields, status labels and `formatMark`), `src/features/invoices/sche
 line-item schema, the non-empty `items` rule, the status labels and `invoiceTotal()`) and
 `src/features/payments/schema.test.ts` (the payment schema, the blank-receipt rule and
 `PAYMENT_STATUS_LABELS`; `payments/search.test.ts` also proves the drill-down helper
-`invoicePaymentsSearch()` round-trips through `parsePaymentSearch`),
+`invoicePaymentsSearch()` round-trips through `parsePaymentSearch`), `src/features/zones/school-assignment.test.ts`
+(the school picker of the zones dialog, D21: the schools already in the zone are dropped, an unscoped
+school is offered to every zone, and the label names the zone the school currently belongs to),
 `src/features/roles/schema.test.ts` (the one `RoleEnum` list: `roleSchema` accepts every
 `ROLE_NAMES` value and rejects an unknown name, `ROLE_LABELS` words exactly those names),
 `src/features/auth/search.test.ts` (the sign-in `redirect` parser: in-app paths kept, absolute and
 protocol-relative URLs dropped), `src/components/*.test.tsx`, and
 `src/components/layout/data/sidebar-data.test.ts` (nav registry: unique ids, URLs and section
-titles, every URL inside its group prefix, what each role sees, and that no role is left with an empty
+titles, every URL inside its group prefix, what each role sees — the school office's narrowed set
+pinned exactly — and that no role is left with an empty
 sidebar) and `src/features/imports/csv.test.ts` (the bulk-import codec: RFC 4180
-parsing, header mapping and row numbers, the template, the report and the CSV round-trip).
+parsing, header mapping and row numbers, the template, the report and the CSV round-trip). The form
+dialogs are covered too: `src/features/students/student-form-dialog.test.tsx` and
+`src/features/staff/staff-form-dialog.test.tsx` (D22: no account picker and no `userId` field, create
+shows `PERSON_INITIAL_PASSWORD`, edit shows the existing "Signs in as …" and no password hint; the
+campus rule: a school office sees its own campus and no school picker) and
+`src/features/users/user-form-dialog.test.tsx` (the write-only password and the role's office).
 
 Every frontend change must:
 

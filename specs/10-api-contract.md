@@ -1,6 +1,6 @@
 # 10 — API contract
 
-Last verified: 2026-12-11
+Last verified: 2026-12-18
 
 Applies to every endpoint under `/api`. Backend source of truth:
 `src/main/java/com/schoolmanagementsystem/controller/BaseCrudController.java` and
@@ -73,9 +73,16 @@ roster and reports what became of every student in it. Details in §9.
 | Update | `PUT /api/<resource>/{id}` body = `*Request` (full replacement) | `200` + updated resource |
 | Delete | `DELETE /api/<resource>/{id}` | `204`, empty body — **soft delete** |
 | Invoice items | `GET /api/invoices/{invoiceId}/items` | `200` + `ResourceResponse[]` (`invoiceItem`) |
+| Map a school to a zone | `PUT /api/zones/{zoneId}/schools/{schoolId}` — no body | `200` + the school's `ResourceResponse`; idempotent, `404` for an unknown or soft-deleted zone or school |
 
 `PUT` is a full replacement, not a patch. Unknown JSON properties are ignored by Jackson
 defaults. There are no `PATCH` endpoints.
+
+`PUT /api/zones/{zoneId}/schools/{schoolId}` is the one command outside a CRUD update (decision D21):
+it has no body — the two ids are the whole request — assigning the zone a school already holds is a
+no-op answered `200`, and another zone moves it. It is a writer column of its own
+(`zone-schools:write`, §7), because the national office and the zonal office share it although only
+the zonal office writes `/api/schools/**`.
 
 ## 3. List parameters
 
@@ -97,6 +104,7 @@ defaults. There are no `PATCH` endpoints.
 | `lecturerId` | long | — | idem (the class-course teacher; the column keeps its name after the `staff` rename, D20) |
 | `staffType` | string | — | `StaffType` name, case-insensitive (`lecturer`); unknown value → `400`. |
 | `status` | string | — | Enum name, case-insensitive (`paid`), or `true`/`false` for `attendance-records`. Unknown value → `400`. |
+| `zoneId` | long | — | Applied only where the matrix below declares it (`schools`: the schools assigned to one zone, D21). |
 
 Filters a resource does not declare are accepted and **ignored** (they are part of the shared
 base signature). Never rely on a filter the matrix does not list.
@@ -106,7 +114,7 @@ base signature). Never rely on a filter the matrix does not list.
 | Resource | Declared filters | Sortable fields (plus `id`, `createdAt`, `updatedAt`) |
 | --- | --- | --- |
 | `zones` | — | `name`, `status` |
-| `schools` | — | `name`, `status` |
+| `schools` | `zoneId` | `name`, `status` |
 | `roles` | — | `name` |
 | `users` | — | `username` |
 | `academic-years` | — | `name`, `startDate`, `endDate` |
@@ -114,11 +122,11 @@ base signature). Never rely on a filter the matrix does not list.
 | `programmes` | — | `code`, `name`, `durationYears` |
 | `courses` | — | `code`, `name` |
 | `school-classes` | `schoolId` | `name` |
-| `class-academic-years` | `schoolId` (via class), `schoolClassId`, `academicYearId` | `studyYear` |
+| `class-academic-years` | `schoolId` (via class), `schoolClassId`, `academicYearId` | `academicYear.startDate` |
 | `staff` | `schoolId`, `staffType` | `firstName`, `lastName`, `email`, `type` |
 | `students` | `schoolId`, `studentId` (row id) | `firstName`, `surname`, `email`, `studentNumber` |
-| `student-enrollments` | `schoolId` (via student), `studentId`, `classAcademicYearId`, `status` | `enrollmentDate`, `status` |
-| `class-courses` | `schoolId` (via class), `classCourseId` (row id), `classAcademicYearId`, `courseId`, `lecturerId` | `course.name`, `lecturer.lastName`, `classAcademicYear.studyYear` |
+| `student-enrollments` | `schoolId` (via student), `studentId`, `classAcademicYearId`, `status` | `studyYear`, `enrollmentDate`, `status` |
+| `class-courses` | `schoolId` (via class), `classCourseId` (row id), `classAcademicYearId`, `courseId`, `lecturerId` | `course.name`, `lecturer.lastName`, `classAcademicYear.schoolClass.name` |
 | `attendance-sessions` | `schoolId`, `termId`, `classCourseId` | `sessionDate` |
 | `attendance-records` | `schoolId`, `studentId`, `attendanceSessionId`, `status` (`true`/`false`) | `status` |
 | `coursework-results` | `schoolId`, `studentId`, `termId`, `classCourseId`, `status` (`ResultStatus`) | `mark`, `maxMark`, `status` |
@@ -130,7 +138,9 @@ base signature). Never rely on a filter the matrix does not list.
 
 The frontend mirrors the sort allow-lists in the `sort` regex of each route's
 `validateSearch` (see `31-frontend-backend-sync.md`). A sort key may be **dotted** (`course.name`): it
-is a JPA property path on the resource's own entity, so ordering happens on the related row.
+is a JPA property path on the resource's own entity, so ordering happens on the related row. The path
+may cross more than one relation — `classAcademicYear.schoolClass.name` sorts the offerings by class
+name.
 
 ## 4. Errors
 
@@ -229,8 +239,9 @@ lists the class years a class representative fills the register for as `[{id,lab
 other role (D17).
 
 `permissions` lists the write areas this session may act in — `zones:write`, `roles:write`,
-`users:write`, `catalogue:write`, `schools:write`, `school-data:write`, `attendance-sessions:write`,
-`attendance-records:write`, `results:write`, `imports:write`; a student gets an empty list.
+`users:write`, `catalogue:write`, `schools:write`, `zone-schools:write`, `school-data:write`,
+`attendance-sessions:write`, `attendance-records:write`, `results:write`, `imports:write`; a student gets
+an empty list.
 `provisionableRoles` lists the role names this account may hand out through `POST /api/users`
 (`RoleEnum.canProvision`, D14/D16). The SPA uses both only to hide buttons and to fill a role picker;
 every rule below is enforced on the server. The password is never returned anywhere; it is write-only on
@@ -249,6 +260,7 @@ every rule below is enforced on the server. The password is never returned anywh
 | `SUPER_ADMIN` only | `POST`/`PUT`/`DELETE` on `/api/roles/**` — the security perimeter itself: no column grants role writes to anyone else (D16) |
 | `NATIONAL_ADMIN` | `POST`/`PUT`/`DELETE` on the national catalogue: `/api/zones/**`, `/api/academic-years/**`, `/api/terms/**`, `/api/programmes/**`, `/api/courses/**`, `/api/fee-types/**`, `/api/fee-structures/**` |
 | `ZONAL_ADMIN` | `POST`/`PUT`/`DELETE` on `/api/schools/**` |
+| `NATIONAL_ADMIN` or `ZONAL_ADMIN` | `PUT /api/zones/{zoneId}/schools/{schoolId}` — the zone-to-school mapping, a column of its own (`zone-schools:write`, D21): the national office may move a school into a zone although `/api/schools/**` stays the zonal office's, and the school office is refused. Its rule sits **before** the `/api/zones/**` row above in `SecurityConfig`, so a zonal caller reaches it |
 | `SCHOOL_ADMIN` | `POST`/`PUT`/`DELETE` on `/api/school-classes/**`, `/api/class-academic-years/**`, `/api/class-courses/**`, `/api/students/**`, `/api/staff/**`, `/api/student-enrollments/**`, `/api/invoices/**`, `/api/payments/**` — the people, the classes and the money |
 | `SCHOOL_ADMIN` or `LECTURER` | `POST`/`PUT`/`DELETE` on `/api/attendance-sessions/**` — a register is opened by the office or by the lecturer teaching the course |
 | those two or `CLASS_REP` | `POST`/`PUT`/`DELETE` on `/api/attendance-records/**` — those three, or the class representative of that class year (D17) |
@@ -260,7 +272,10 @@ Each resource has exactly one writer column: a school office cannot edit the nat
 national office cannot edit a school's students, and the school office can no longer override a mark
 (D16). The attendance columns are the exception that proves the rule — they name the lecturer and the
 class representative beside the office, because whoever holds a register is not whoever administers the
-school (D17). Reads stay open so the lower levels can work against the upper level's reference data.
+school (D17). The zone-to-school mapping is the one column two offices share (D21): its own write
+(`zone-schools:write`) rather than a widened `schools:write`, because a rule still reads exactly one
+column and widening the schools column would have handed the national office the whole school row.
+Reads stay open so the lower levels can work against the upper level's reference data.
 
 The columns are modelled once, in `enums/WriteArea.java`: `RoleEnum.mayWrite(area)` says who fills one,
 `RoleEnum.permissions()` is derived from it (so `/api/auth/me` and the chain can never disagree), and the
@@ -270,6 +285,27 @@ without a writer or without the super administrator.
 Row-level scoping — *which rows* of a resource a caller may touch (this school, this zone) — is **not**
 implemented yet: that is the open half of track T1c in `ROADMAP.md`. Today an office of a level sees and
 writes the whole level; do not rely on anything finer.
+
+One rule is enforced, and every school-office write shares it (D19, `security/SessionCampus`): the
+**campus comes from the session, not from the body**. A school office has no campus picker: its students,
+staff, classes, accounts and import rows take its own school whether or not the body names one, naming
+another campus is a `403`, and a row that already sits in another campus is refused rather than quietly
+moved. An office above a school — the system, national and zonal offices — still names the campus in the
+body. A call with no session at all (a service call from a test, the dev seed) falls back to what it was
+given. Reads stay open: every campus is still listed to every role and the `School` facet still offers
+every school; narrowing those is the next T1c slice.
+
+A person record **brings its own sign-in account** (D22). `POST /api/students` and `POST /api/staff`
+need no `userId`: left out, the server creates the account in the same transaction and answers it as
+`fields.user` (`Ref` → username) — username `first initial + surname` (`John Smith` → `jsmith`,
+lower-cased, letters and digits only, `2`, `3`, … appended when the name is taken), password
+`password@123` (`UserService.INITIAL_PERSON_PASSWORD`, BCrypt-hashed and never echoed in any response),
+role `STUDENT` for a student and `LECTURER` for every `StaffType` (the importer's rule, D20), on the
+profile's campus. A `userId` that is named still links that existing account, an update that names none
+keeps the account the person already has, and the account is created **after** the campus is resolved so
+a `400`/`403` refused profile leaves none behind (`SchoolScopeWorkflowTests`). The reset stays
+`POST /api/users/{id}/password`. `frontend/src/api/users.ts#PERSON_INITIAL_PASSWORD` mirrors the
+constant for the forms; the importer's `username`/`password` columns (§8) are unaffected.
 
 ### CSRF
 
@@ -309,8 +345,8 @@ decision D15), so every column of the writer matrix above can be tried in the SP
 | Account | Role | Scope | May write |
 | --- | --- | --- | --- |
 | `superadmin` / `Superadmin@123` | `SUPER_ADMIN` | — | every column, the roles and the accounts included |
-| `nationaladmin` / `Nationaladmin@123` | `NATIONAL_ADMIN` | — | the national catalogue, its zones, accounts and imports |
-| `zonaladmin` / `Zonaladmin@123` | `ZONAL_ADMIN` | Demo Zone | schools, school-level accounts |
+| `nationaladmin` / `Nationaladmin@123` | `NATIONAL_ADMIN` | — | the national catalogue, its zones, the zone-to-school mapping, accounts and imports |
+| `zonaladmin` / `Zonaladmin@123` | `ZONAL_ADMIN` | Demo Zone | schools, the zone-to-school mapping, school-level accounts |
 | `schooladmin` / `Schooladmin@123` | `SCHOOL_ADMIN` | Demo Campus | the school's data, its people, the register |
 | `lecturer1` / `Lecturer1@123` | `LECTURER` | Demo Campus | marks, attendance sessions and records |
 | `classrep1` / `Classrep1@123` | `CLASS_REP` | Demo Campus | attendance records only |
@@ -373,8 +409,14 @@ enforce. `{resource}` is a catalog name: `schools`, `programmes`, `courses`, `st
   case-insensitively: no match is `"School not found: <name>"`, several are
   `"Schools named <name> are ambiguous (2); rename one first"` (the schema does not make names unique,
   so a guess is never made).
-- **A person row brings its own account.** A student or staff row carries `username`/`password`
-  because the CRUD create needs a `userId`; the account is created with the role fixed per resource
+- **A school office imports into its own campus.** `schoolName` is still a required column, but for a
+  school office it can only name that office's own school: a row naming another campus is one `FAILED`
+  row (`"A school office imports its own school"`) and leaves no profile and no account behind (D19,
+  §7). The account a kept row creates belongs to the row's school — the same campus as the profile —
+  instead of to no school at all.
+- **A person row brings its own account.** A student or staff row carries `username`/`password` because
+  the importer is the one path that takes the credentials from the caller (a typed create derives them
+  from the names, D22); the account is created with the role fixed per resource
   (`STUDENT` / `LECTURER`) — never a column, so an import can hand out no other role. Account and
   profile share the row's transaction: a rejected profile leaves no user behind. The `staff` target
   therefore carries no `type` column and always creates a `LECTURER` row: an accountant or the school
@@ -448,8 +490,9 @@ one-off cases stay on `POST /api/invoices`, which is unchanged.
 
 **Why the campus comes from the session.** A request body cannot say who is asking, so `schoolId` is a
 hint, never an authority: a school office bills the campus its session carries, and naming another one is
-a `403` rather than a silently ignored field. This is the first enforced slice of the row-level scoping
-the role hierarchy promises (`ROADMAP` T1c); every other resource still trusts the request.
+a `403` rather than a silently ignored field. This was the first enforced slice of the row-level scoping
+the role hierarchy promises (`ROADMAP` T1c); `security/SessionCampus` now applies the same rule to every
+other school-office write (§7), and what is still open is the read side.
 
 ```json
 { "dryRun": true,

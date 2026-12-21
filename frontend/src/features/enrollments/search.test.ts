@@ -44,8 +44,12 @@ describe('parseEnrollmentSearch', () => {
     })
   })
 
-  it('accepts the two sortable columns', () => {
-    for (const sort of ['enrollmentDate,asc', 'status,desc']) {
+  it('accepts the three sortable columns', () => {
+    for (const sort of [
+      'studyYear,desc',
+      'enrollmentDate,asc',
+      'status,desc',
+    ]) {
       expect(parseEnrollmentSearch({ sort }).sort).toBe(sort)
     }
   })

@@ -127,7 +127,8 @@ class BootstrapAdminWorkflowTests {
                                 + secret(nationalAdmin) + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.permissions",
-                        org.hamcrest.Matchers.hasItems("zones:write", "catalogue:write")));
+                        org.hamcrest.Matchers.hasItems(
+                                "zones:write", "catalogue:write", "zone-schools:write")));
 
         User zonal = userRepository.findByUsernameIgnoreCase(user(zonalAdmin)).orElseThrow();
         assertEquals(RoleEnum.ZONAL_ADMIN.name(), zonal.getRole().getName());
@@ -135,6 +136,14 @@ class BootstrapAdminWorkflowTests {
         assertEquals(zoneName, zonal.getZone().getName());
         assertNull(zonal.getSchool(), "a zonal account belongs to no school");
         login(user(zonalAdmin), secret(zonalAdmin), RoleEnum.ZONAL_ADMIN);
+        mvc.perform(post("/api/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + user(zonalAdmin) + "\",\"password\":\""
+                                + secret(zonalAdmin) + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.permissions",
+                        org.hamcrest.Matchers.hasItems("schools:write", "zone-schools:write")));
 
         User schoolOffice = userRepository.findByUsernameIgnoreCase(user(schoolAdmin)).orElseThrow();
         assertEquals(RoleEnum.SCHOOL_ADMIN.name(), schoolOffice.getRole().getName());

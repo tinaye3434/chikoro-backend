@@ -59,11 +59,6 @@ export function listZoneOptions(): Promise<Reference[]> {
   return listOptions('/zones', { sort: 'name,asc', labelField: 'name' })
 }
 
-/** User options for `Select`s, sorted by username. */
-export function listUserOptions(): Promise<Reference[]> {
-  return listOptions('/users', { sort: 'username,asc', labelField: 'username' })
-}
-
 /** Role options for `Select`s, sorted by name; also the user form's role picker. */
 export function listRoleOptions(): Promise<Reference[]> {
   return listOptions('/roles', { sort: 'name,asc', labelField: 'name' })
@@ -118,17 +113,17 @@ export function listStudentOptions(): Promise<Reference[]> {
   })
 }
 
-/** The `Reference` label only carries the class name; the option adds the year and study year. */
+/** The `Reference` label only carries the class name; the option adds the academic year. */
 function classYearLabel(fields: Record<string, unknown>): string {
   const schoolClass = fields.schoolClass as Reference
   const academicYear = fields.academicYear as Reference
-  return `${schoolClass.label} · ${academicYear.label} (study year ${fields.studyYear})`
+  return `${schoolClass.label} · ${academicYear.label}`
 }
 
-/** Class-academic-year options, sorted by study year. */
+/** Class-academic-year options, oldest academic year first. */
 export function listClassYearOptions(): Promise<Reference[]> {
   return listOptions('/class-academic-years', {
-    sort: 'studyYear,asc',
+    sort: 'academicYear.startDate,asc',
     label: classYearLabel,
   })
 }
@@ -144,7 +139,7 @@ export function listClassYearOptionsForSchool(
   academicYearId: number
 ): Promise<Reference[]> {
   return listOptions('/class-academic-years', {
-    sort: 'studyYear,asc',
+    sort: 'id,asc',
     label: classYearLabel,
     filters: { schoolId, academicYearId },
   })

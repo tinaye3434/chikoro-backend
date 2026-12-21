@@ -22,9 +22,11 @@ import com.schoolmanagementsystem.enums.StaffType;
 import com.schoolmanagementsystem.enums.StatusEnum;
 import com.schoolmanagementsystem.exception.BusinessValidationException;
 import com.schoolmanagementsystem.exception.ConflictException;
+import com.schoolmanagementsystem.exception.ForbiddenException;
 import com.schoolmanagementsystem.exception.NotFoundException;
 import com.schoolmanagementsystem.repository.RoleRepository;
 import com.schoolmanagementsystem.repository.SchoolRepository;
+import com.schoolmanagementsystem.security.SessionCampus;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.util.ArrayList;
@@ -123,8 +125,8 @@ public class ImportService {
                 values -> courses.create(valid(new CourseRequest(
                         values.get("code"),
                         values.get("name")))));
-        // A student or staff row brings its own sign-in account: the API's own student/staff create
-        // needs a userId, so the file carries the credentials instead of a database id.
+        // A student or staff row brings its own sign-in account with the credentials the school wants
+        // to hand out; a record created one at a time over the API derives them instead (D22).
         target("students", "Students",
                 List.of(
                         text("firstName", true, "Jane"),
@@ -137,9 +139,11 @@ public class ImportService {
                         password("password", "ChangeMe123")),
                 List.of("email", "username"),
                 values -> {
-                    Long schoolId = schoolId(values.get("schoolName"));
+                    Long schoolId = SessionCampus.resolve(
+                            schoolId(values.get("schoolName")), "A school office imports its own school");
                     // Account and profile share the row's transaction: a rejected profile leaves no user.
-                    Long userId = account(values.get("username"), values.get("password"), RoleEnum.STUDENT);
+                    Long userId = account(
+                            values.get("username"), values.get("password"), RoleEnum.STUDENT, schoolId);
                     return students.create(valid(new StudentRequest(
                             values.get("firstName"),
                             values.get("surname"),
@@ -161,8 +165,10 @@ public class ImportService {
                         password("password", "ChangeMe123")),
                 List.of("username"),
                 values -> {
-                    Long schoolId = schoolId(values.get("schoolName"));
-                    Long userId = account(values.get("username"), values.get("password"), RoleEnum.LECTURER);
+                    Long schoolId = SessionCampus.resolve(
+                            schoolId(values.get("schoolName")), "A school office imports its own school");
+                    Long userId = account(
+                            values.get("username"), values.get("password"), RoleEnum.LECTURER, schoolId);
                     return staff.create(valid(new StaffRequest(
                             values.get("firstName"),
                             values.get("lastName"),
@@ -257,7 +263,7 @@ public class ImportService {
         } catch (InvalidRowException ex) {
             return new RowResult(
                     row.rowNumber(), Status.FAILED, null, "Please correct the highlighted fields.", ex.fieldErrors());
-        } catch (NotFoundException | BusinessValidationException | ConflictException ex) {
+        } catch (NotFoundException | BusinessValidationException | ConflictException | ForbiddenException ex) {
             return failed(row.rowNumber(), ex.getMessage());
         } catch (DataIntegrityViolationException ex) {
             return failed(row.rowNumber(), "The operation conflicts with existing data");
@@ -364,13 +370,14 @@ public class ImportService {
      * The account behind a student or staff row. The role is fixed per resource and is never a column:
      * an import can hand out student and lecturer accounts and nothing else - which is why the staff
      * target creates {@link StaffType#LECTURER} rows only: an accountant or the school office would need
-     * the role that goes with it, and that is provisioning, not a spreadsheet (D14).
+     * the role that goes with it, and that is provisioning, not a spreadsheet (D14). The account belongs
+     * to the row's school, the same campus the profile is written to (T1c).
      */
-    private Long account(String username, String password, RoleEnum roleName) {
+    private Long account(String username, String password, RoleEnum roleName, Long schoolId) {
         Role role = roleRepository
                 .findByNameIgnoreCase(roleName.name())
                 .orElseThrow(() -> new BusinessValidationException("Role " + roleName.name() + " is missing"));
-        return users.create(valid(new UserRequest(username, password, role.getId()))).id();
+        return users.create(valid(new UserRequest(username, password, role.getId(), null, schoolId))).id();
     }
 
     private static ImportColumn text(String name, boolean required, String example) {

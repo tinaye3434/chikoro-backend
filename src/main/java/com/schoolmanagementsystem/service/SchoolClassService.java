@@ -11,6 +11,7 @@ import com.schoolmanagementsystem.repository.AcademicYearRepository;
 import com.schoolmanagementsystem.repository.ProgrammeRepository;
 import com.schoolmanagementsystem.repository.SchoolClassRepository;
 import com.schoolmanagementsystem.repository.SchoolRepository;
+import com.schoolmanagementsystem.security.SessionCampus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,7 +48,7 @@ public class SchoolClassService extends BaseCrudService<SchoolClass, ResourceRes
     }
 
     private ResourceResponse save(SchoolClass schoolClass, SchoolClassRequest request) {
-        School school = require(schoolRepository, request.schoolId(), "School");
+        School school = school(schoolClass, request.schoolId());
         AcademicYear startYear = require(
                 academicYearRepository, request.startAcademicYearId(), "Start academic year");
         AcademicYear endYear = require(
@@ -62,6 +63,18 @@ public class SchoolClassService extends BaseCrudService<SchoolClass, ResourceRes
         schoolClass.setStartAcademicYear(startYear);
         schoolClass.setEndAcademicYear(endYear);
         return toResponse(classRepository.save(schoolClass));
+    }
+
+    /** A school office writes its own classes; an office above a school names the campus (D19, T1c). */
+    private School school(SchoolClass schoolClass, Long requestedSchoolId) {
+        String refusal = "A school office writes its own classes";
+        SessionCampus.requireOwn(
+                schoolClass.getSchool() == null ? null : schoolClass.getSchool().getId(), refusal);
+        Long schoolId = SessionCampus.resolve(requestedSchoolId, refusal);
+        if (schoolId == null) {
+            throw new BusinessValidationException("A class needs a school");
+        }
+        return require(schoolRepository, schoolId, "School");
     }
 
     @Override

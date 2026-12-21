@@ -37,5 +37,5 @@ public class StudentEnrollmentController
                 Specifications.equal("classAcademicYear.id", filter.classAcademicYearId()),
                 Specifications.equal("status", filter.status()));
     }
-    @Override protected Set<String> sortableFields() { return sortableFields("enrollmentDate", "status"); }
+    @Override protected Set<String> sortableFields() { return sortableFields("studyYear", "enrollmentDate", "status"); }
 }

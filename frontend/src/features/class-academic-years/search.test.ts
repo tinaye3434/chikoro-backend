@@ -21,14 +21,14 @@ describe('parseClassYearSearch', () => {
       parseClassYearSearch({
         page: '2',
         size: '50',
-        sort: 'studyYear,desc',
+        sort: 'academicYear.startDate,desc',
         schoolClassId: '6',
         academicYearId: '9',
       })
     ).toEqual({
       page: 2,
       size: 50,
-      sort: 'studyYear,desc',
+      sort: 'academicYear.startDate,desc',
       schoolClassId: 6,
       academicYearId: 9,
     })
@@ -42,12 +42,15 @@ describe('parseClassYearSearch', () => {
   })
 
   it('rejects a sort the backend would refuse', () => {
-    expect(parseClassYearSearch({ sort: 'schoolClass,asc' })).toMatchObject({
-      sort: CLASS_YEAR_DEFAULT_SORT,
-    })
-    expect(parseClassYearSearch({ sort: 'studyYear,up' })).toMatchObject({
-      sort: CLASS_YEAR_DEFAULT_SORT,
-    })
+    for (const sort of [
+      'schoolClass,asc',
+      'studyYear,asc',
+      'academicYear,up',
+    ]) {
+      expect(parseClassYearSearch({ sort })).toMatchObject({
+        sort: CLASS_YEAR_DEFAULT_SORT,
+      })
+    }
   })
 
   it('drops non-positive id filters', () => {

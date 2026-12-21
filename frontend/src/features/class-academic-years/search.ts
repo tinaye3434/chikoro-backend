@@ -19,16 +19,17 @@ export type ClassYearSearch = {
 
 /**
  * The frontend half of `ClassAcademicYearController.sortableFields()`: the base
- * allow-list (`id`, `createdAt`, `updatedAt`) plus `studyYear`.
+ * allow-list (`id`, `createdAt`, `updatedAt`) plus the dotted
+ * `academicYear.startDate`.
  */
 export const CLASS_YEAR_SORT_FIELDS = [
   'id',
   'createdAt',
   'updatedAt',
-  'studyYear',
+  'academicYear.startDate',
 ] as const
 
-export const CLASS_YEAR_DEFAULT_SORT = 'studyYear,asc'
+export const CLASS_YEAR_DEFAULT_SORT = 'academicYear.startDate,asc'
 export const CLASS_YEAR_DEFAULT_PAGE_SIZE = 20
 
 /**

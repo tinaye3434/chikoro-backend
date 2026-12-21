@@ -1,6 +1,6 @@
 # 31 — Frontend ⇄ backend sync
 
-Last verified: 2026-12-09
+Last verified: 2026-12-21
 
 The two halves of this repo are only coupled through `/api`. Nothing is generated from the OpenAPI
 document, so every contract change is a manual, two-sided edit. This file is the checklist; the
@@ -41,6 +41,27 @@ offers it reads a shared option loader from `api/lookups.ts` (`listZoneOptions()
 sits under the parent resource's prefix (`queryKeys.zoneOptions` → `['zones', 'options']`) so a write on
 the parent refreshes every list that names it.
 
+One bare id is not a choice: `schoolId` on `/api/students`, `/api/staff`, `/api/school-classes` and
+`/api/users` is optional for a school office and a `403` when it names another campus (D19,
+`security/SessionCampus`). The SPA therefore locks that field to `useOwnSchool()` — a read-only line with
+the campus id in the form's values, and a `Select` only for an office whose probe carries no `school` —
+rather than hiding the field and leaving the id out; the server takes the session's campus either way.
+
+`userId` on `/api/students` and `/api/staff` is the opposite case: since D22 it is **optional and never
+sent** — the server provisions the account from the two names (first initial + surname, the
+`INITIAL_PERSON_PASSWORD`, role `STUDENT`/`LECTURER`, the profile's campus) and answers it as
+`fields.user`, so the students and staff dialogs show the derived credentials (create) or that account
+(edit) instead of a `Select`. `listUserOptions()` and `queryKeys.userOptions` were deleted with the
+picker, and `PERSON_INITIAL_PASSWORD` in `api/users.ts` mirrors `UserService.INITIAL_PERSON_PASSWORD` for
+the wording. The importer is unchanged: its `username`/`password` columns still carry credentials.
+
+A relationship both sides of the hierarchy may write is its own command rather than a widened role list:
+`PUT /api/zones/{zoneId}/schools/{schoolId}` (D21) is a body-less, idempotent `PUT` under
+`/api/zones/**`, so its `SecurityConfig` rule (`WriteArea.ZONE_SCHOOLS`) has to be declared **before**
+the national-catalogue rules. Frontend: `assignSchoolToZone()` in `api/zones.ts`, `'zone-schools:write'`
+in the `Permission` union of `api/auth.ts`, and the dialog rules in `specs/30` §A command outside the
+CRUD save.
+
 ## A. Add a field to an existing resource
 
 1. `src/main/resources/db/migration/V2__….sql` — only if it is a new column (see `21`).
@@ -61,8 +82,9 @@ the parent refreshes every list that names it.
 ## B. Make a field sortable
 
 1. `*Controller.sortableFields()` — add the field name (must be an entity property path the JPA
-   query can order by, i.e. a real column). A dotted path is allowed and sorts on the related row:
-   `sortableFields("course.name", "lecturer.lastName", "classAcademicYear.studyYear")`.
+   query can order by, i.e. a real column). A dotted path is allowed and sorts on the related row,
+   and it may cross more than one relation:
+   `sortableFields("course.name", "lecturer.lastName", "classAcademicYear.schoolClass.name")`.
 2. Specs: the matrix in `10-api-contract.md`.
 3. `features/<module>/search.ts` — add it to `<MODULE>_SORT_FIELDS` (the `normalizeSort` allow-list).
 4. `features/<module>/columns.tsx` — make the column sortable (id = field name, header via
@@ -73,9 +95,10 @@ If you skip step 3 the UI silently falls back to the default sort; if you skip s
 
 ## C. Add a list filter
 
-The thirteen filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
+The fourteen filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
 `attendanceSessionId`, `invoiceId`, `academicYearId`, `schoolClassId`, `classAcademicYearId`,
-`courseId`, `lecturerId`, `staffType`, `status`) are declared once in `BaseCrudController.list(...)`. So:
+`courseId`, `lecturerId`, `staffType`, `zoneId`, `status`) are declared once in
+`BaseCrudController.list(...)`. So:
 
 1. Reuse an existing param if it fits — only override `specification(QueryParameters)` in the
    controller plus its private `record Filter(...)` and `Specifications.equal(...)` calls.
@@ -85,7 +108,9 @@ The thirteen filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
 3. Specs: the filter/sort matrix in `10-api-contract.md`.
 4. Frontend: add it to `features/<module>/search.ts` (`parsePositiveInt`/`parseOptionalEnum`) and to
    the API params type, then wire a toolbar faceted filter or `Select` that writes it through
-   `onSearchChange`. **Reset `page` to 0 whenever a filter changes.**
+   `onSearchChange`. **Reset `page` to 0 whenever a filter changes.** A filter no table column filters
+   on — the schools' `zoneId`, read only by the zones dialog (D21) — gets the params type and no
+   `search.ts` entry.
 5. Add `SomeResourceListParams` coverage in `src/api/<resource>.test.ts` if you add one.
 
 ## D. Add or change an enum value
@@ -102,7 +127,7 @@ The thirteen filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
      `student-enrollments.ts`); an enum two or more features share gets its own `src/api/<enum>.ts`
      (`currency.ts`, `invoice-status.ts`, `payment-status.ts`, `result-status.ts`). `RoleEnum` is the
      one list with consumers outside a CRUD table: `ROLE_NAMES`, `RoleName`, `ROLE_LABELS`,
-    `OFFICE_ROLES`, `OFFICE_LABELS` and the `Permission` union all live
+    `OFFICE_ROLES`, `ROLE_OFFICES`, `OFFICE_LABELS` and the `Permission` union all live
      in `api/auth.ts`, and `features/roles/schema.ts` imports the array from there.
    - **Then, in this order:** the label map (`Record<X, string>` in `features/<module>/schema.ts`, so
      TypeScript fails on a value without wording), every `z.enum(X_VALUES)` in the module's form

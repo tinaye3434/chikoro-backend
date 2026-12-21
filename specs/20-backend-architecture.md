@@ -1,6 +1,6 @@
 # 20 — Backend architecture
 
-Last verified: 2026-12-11
+Last verified: 2026-12-18
 
 Spring Boot 4.1, Java 25, Spring Data JPA, Lombok, springdoc. Root package
 `com.schoolmanagementsystem`.
@@ -10,7 +10,7 @@ Spring Boot 4.1, Java 25, Spring Data JPA, Lombok, springdoc. Root package
 | Package | Contains | Rule |
 | --- | --- | --- |
 | `config` | `PasswordConfig` (BCrypt `PasswordEncoder` bean) | Only cross-cutting beans |
-| `security` | `SecurityConfig` (the one filter chain), `AppUserDetailsService`, `CurrentUser`, `SpaCsrfTokenRequestHandler`, `ApiErrorWriter`, `RestAuthenticationEntryPoint`, `RestAccessDeniedHandler`, `SessionRevoker`, `RevokedSessionFilter`, `RolesBootstrap` | The only place that knows about sessions, roles and CSRF; no resource logic |
+| `security` | `SecurityConfig` (the one filter chain), `AppUserDetailsService`, `CurrentUser`, `CurrentUsers`, `SessionCampus`, `SpaCsrfTokenRequestHandler`, `ApiErrorWriter`, `RestAuthenticationEntryPoint`, `RestAccessDeniedHandler`, `SessionRevoker`, `RevokedSessionFilter`, `RolesBootstrap` | The only place that knows about sessions, roles and CSRF; no resource logic |
 | `controller` | One `*Controller` per resource, `BaseCrudController`, `QueryParameters`, package-private `Specifications` | No business logic, no `@Transactional` |
 | `service` | One `*Service` per resource, `BaseCrudService`, `DomainSupport`, `ResultSupport`, `InvoiceTotals` | All rules live here |
 | `repository` | One `*Repository` per entity, all extending `ActiveRepository` | Derived queries + locks only, no business logic |
@@ -66,15 +66,34 @@ HTTP
   default profile.
 - A new endpoint usually needs no security annotation: give it the right column of the writer matrix —
   the constants of `enums/WriteArea.java` (`ZONES`, `ROLES`, `USERS`, `CATALOGUE`, `SCHOOLS`,
-  `SCHOOL_DATA`, `ATTENDANCE_SESSIONS`, `ATTENDANCE_RECORDS`, `RESULTS`, `IMPORTS`) — by adding its
-  matcher to the matching `hasAnyRole(writers(WriteArea.X))` block in `SecurityConfig`. The writers of a
-  column are read from `RoleEnum.mayWrite(area)`, so no role is named in the chain and the super
-  administrator sits in every column without a rule of its own; a column nobody writes fails
+  `ZONE_SCHOOLS`, `SCHOOL_DATA`, `ATTENDANCE_SESSIONS`, `ATTENDANCE_RECORDS`, `RESULTS`, `IMPORTS`) — by
+  adding its matcher to the matching `hasAnyRole(writers(WriteArea.X))` block in `SecurityConfig`. The
+  writers of a column are read from `RoleEnum.mayWrite(area)`, so no role is named in the chain and the
+  super administrator sits in every column without a rule of its own; a column nobody writes fails
   `RolePermissionTests`, and a path that is in none of them is **refused**, not allowed — reads stay
   open to any session. The two attendance columns name the person beside the office on purpose (D17), so
-  a resource can have more than one writer as long as each one's `mayWrite` says so.
+  a resource can have more than one writer as long as each one's `mayWrite` says so. One column is
+  narrower than the prefix it lives under: `ZONE_SCHOOLS` matches only `PUT /api/zones/*/schools/*` (the
+  body-less command of D21), so its rule is placed **before** the `/api/zones/**` catalogue blocks —
+  Spring Security takes the first match, and the catalogue writers would refuse the zonal office.
 - `CurrentUsers` is how a service sees who is writing (`CurrentUsers.role()`, `principal()`); the
   filter chain has already guaranteed that a real request has a session.
+- `SessionCampus` is the one rule every school-office write reads its campus through (D19, T1c):
+  `own()` is the session's school (empty for an office above a school and for a session-less call),
+  `resolve(requested, refusal)` yields the session's own campus and answers `403` for another one, and
+  `requireOwn(currentId, refusal)` refuses a row that already sits in another campus. `StudentService`,
+  `StaffService`, `SchoolClassService`, `UserService.applyScope` and `ImportService` call it, and
+  `InvoiceBillingService.campus` delegates to it, so the resources cannot drift apart. Add a new
+  school-level writer by calling it too — not by re-reading `CurrentUsers`.
+- `UserService.createPersonAccount(firstName, lastName, RoleEnum, schoolId)` is the one way a record
+  provisions a sign-in account for itself (D22, `StudentService` and `StaffService`): the username comes
+  from `personUsername` (first initial + surname, lower-cased, letters and digits only, `2`, `3`, …
+  on collision), the password is the `INITIAL_PERSON_PASSWORD` constant (`password@123`) and the role
+  is named by the caller — `STUDENT` for a student, `LECTURER` for every `StaffType`. It runs inside
+  the caller's transaction **after** `SessionCampus` resolved the campus, so a `400`/`403` refused
+  profile leaves no account behind, and it calls `create(...)` like any other account so the BCrypt
+  hash, the username rule and `applyScope` are the same. `StudentService`/`StaffService` keep an
+  explicit `userId` and an edit's existing account (`user(...)`), so no second account is provisioned.
 
 ## Base types
 
@@ -83,8 +102,8 @@ HTTP
 | `BaseEntity` | `entity/BaseEntity.java` | `createdAt`/`updatedAt` via `AuditingEntityListener`, `active` (default `true`), Lombok getters/setters |
 | `ActiveRepository<T>` | `repository/ActiveRepository.java` | `JpaRepository` + `JpaSpecificationExecutor` + `findByIdAndActiveTrue`, `findAllByActiveTrue` |
 | `BaseCrudService<E, O>` | `service/BaseCrudService.java` | `get` (404 when inactive), `list` (always `active = true`), `delete` (soft), `requireActive(id)`, abstract `toResponse(E)` |
-| `BaseCrudController<E, Q, O>` | `controller/BaseCrudController.java` | `POST 201`, `GET`, `GET/{id}`, `PUT`, `DELETE 204`, page/size/sort parsing and clamping, the 7 shared filters, `parseEnum`/`parseBoolean` helpers |
-| `QueryParameters` | `controller/QueryParameters.java` | Package-private record of the 7 filter values |
+| `BaseCrudController<E, Q, O>` | `controller/BaseCrudController.java` | `POST 201`, `GET`, `GET/{id}`, `PUT`, `DELETE 204`, page/size/sort parsing and clamping, the shared filters, `parseEnum`/`parseBoolean` helpers |
+| `QueryParameters` | `controller/QueryParameters.java` | Package-private record of the shared filter values |
 | `Specifications` | `controller/Specifications.java` | `equal("path.with.dots", value)` (null-safe) and `all(...)` (AND, drops nulls) |
 | `DomainSupport` | `service/DomainSupport.java` | `require`, `list`, `delete`, `ordered`, `sameSchool`, `statusOrDefault` (an omitted `status` is `ACTIVE` on create, unchanged on update), `normalizedText/Code/Email` |
 | `ResultSupport`, `InvoiceTotals` | `service/` | Mark validation; invoice totals/status derivation |
@@ -121,9 +140,11 @@ HTTP
   the service.
 - `EntityMapper.map` must cover every entity: an unmapped entity throws
   `IllegalArgumentException("Unsupported entity: …")`, which surfaces as a `400`.
-- Two controllers do not extend `BaseCrudController`, both on purpose: `AuthController` (a session is
-  not a resource, `10-api-contract.md` §7) and `ImportController` (`GET`/`POST /api/imports`, §8). Both
-  are plain `@RestController`s with no security annotations — `SecurityConfig` still gates them.
+- Three controllers do not extend `BaseCrudController`, all on purpose: `AuthController` (a session is
+  not a resource, `10-api-contract.md` §7), `ImportController` (`GET`/`POST /api/imports`, §8) and
+  `ZoneSchoolController` (`PUT /api/zones/{zoneId}/schools/{schoolId}`, the body-less mapping command of
+  D21, §2). All are plain `@RestController`s with no security annotations — `SecurityConfig` still gates
+  them.
 - Bulk import is a service, not a controller concern: `ImportService` holds one `ImportTarget` per
   importable resource (column list → `*Request` → the CRUD service, in the resource's own transaction)
   so a new importable resource adds a target and no endpoint. It reuses the CRUD services, which is why

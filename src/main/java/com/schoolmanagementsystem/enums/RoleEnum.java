@@ -23,9 +23,9 @@ public enum RoleEnum {
      * one that may act in every column of the writer matrix. It belongs to no zone and no school.
      */
     SUPER_ADMIN(Office.SYSTEM),
-    /** National office: the reference data of the whole country. */
+    /** National office: the reference data of the whole country, and its zones' schools (D21). */
     NATIONAL_ADMIN(Office.NATIONAL),
-    /** Zonal office: the schools of its zone. */
+    /** Zonal office: the schools of its zone, and the mapping they sit in (D21). */
     ZONAL_ADMIN(Office.ZONAL),
     /** School office: the people, the classes and the money of its own school. */
     SCHOOL_ADMIN(Office.SCHOOL),
@@ -110,9 +110,10 @@ public enum RoleEnum {
         return switch (this) {
             case SUPER_ADMIN -> true;
             case NATIONAL_ADMIN -> area == WriteArea.ZONES || area == WriteArea.CATALOGUE
-                    || area == WriteArea.USERS || area == WriteArea.IMPORTS;
-            case ZONAL_ADMIN -> area == WriteArea.SCHOOLS || area == WriteArea.USERS
+                    || area == WriteArea.ZONE_SCHOOLS || area == WriteArea.USERS
                     || area == WriteArea.IMPORTS;
+            case ZONAL_ADMIN -> area == WriteArea.SCHOOLS || area == WriteArea.ZONE_SCHOOLS
+                    || area == WriteArea.USERS || area == WriteArea.IMPORTS;
             case SCHOOL_ADMIN -> area == WriteArea.SCHOOL_DATA
                     || area == WriteArea.ATTENDANCE_SESSIONS || area == WriteArea.ATTENDANCE_RECORDS
                     || area == WriteArea.USERS || area == WriteArea.IMPORTS;

@@ -19,7 +19,6 @@ export const queryKeys = {
    * write refreshes every option list that names one.
    */
   zoneOptions: ['zones', 'options'] as const,
-  userOptions: ['users', 'options'] as const,
   users: (params?: unknown) => ['users', params] as const,
   user: (id: number) => ['users', id] as const,
   roles: (params?: unknown) => ['roles', params] as const,

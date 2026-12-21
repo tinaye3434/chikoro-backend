@@ -135,7 +135,7 @@ export function ClassYearsPage({ search, onSearchChange }: Props) {
       filters.push({ id: 'schoolClass', value: [String(search.schoolClassId)] })
     if (search.academicYearId)
       filters.push({
-        id: 'academicYear',
+        id: 'academicYear.startDate',
         value: [String(search.academicYearId)],
       })
     return filters
@@ -151,7 +151,7 @@ export function ClassYearsPage({ search, onSearchChange }: Props) {
         : undefined
     }
     const schoolClassId = readId('schoolClass')
-    const academicYearId = readId('academicYear')
+    const academicYearId = readId('academicYear.startDate')
     onSearchChange({
       schoolClassId: Number.isInteger(schoolClassId)
         ? schoolClassId
@@ -213,7 +213,6 @@ export function ClassYearsPage({ search, onSearchChange }: Props) {
 
   const detailRows: DetailRow[] = viewing
     ? [
-        { label: 'Study year', value: viewing.fields.studyYear },
         { label: 'Class', value: viewing.fields.schoolClass.label },
         { label: 'Academic year', value: viewing.fields.academicYear.label },
         {
@@ -242,7 +241,7 @@ export function ClassYearsPage({ search, onSearchChange }: Props) {
         <PageHeading
           permission='school-data:write'
           title='Class years'
-          description='Each row puts one class into one academic year, carrying its study year.'
+          description='Each row puts one class into one academic year. Offerings and enrolments hang off it; the study year lives on each enrolment.'
         >
           <Button
             onClick={() => {
@@ -280,7 +279,7 @@ export function ClassYearsPage({ search, onSearchChange }: Props) {
                       options: classOptions,
                     },
                     {
-                      columnId: 'academicYear',
+                      columnId: 'academicYear.startDate',
                       title: 'Academic year',
                       options: academicYearOptions,
                     },

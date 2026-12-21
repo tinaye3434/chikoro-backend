@@ -14,6 +14,11 @@ type StudentFields = {
 
 export type Student = ResourceResponse<StudentFields>
 
+/**
+ * `userId` is the account the student signs in with: optional since D22, because the
+ * server provisions one from the two names when it is left out and keeps the student's
+ * existing account on update. The form never sends it.
+ */
 export type StudentInput = {
   firstName: string
   surname: string
@@ -21,7 +26,7 @@ export type StudentInput = {
   address: string
   phoneNumber: string
   schoolId: number
-  userId: number
+  userId?: number
 }
 
 export type StudentListParams = {

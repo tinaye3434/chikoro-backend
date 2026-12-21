@@ -29,7 +29,7 @@ export const CLASS_COURSE_SORT_FIELDS = [
   'updatedAt',
   'course.name',
   'lecturer.lastName',
-  'classAcademicYear.studyYear',
+  'classAcademicYear.schoolClass.name',
 ] as const
 
 export const CLASS_COURSE_DEFAULT_SORT = 'course.name,asc'

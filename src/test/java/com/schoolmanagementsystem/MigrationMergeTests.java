@@ -48,6 +48,7 @@ class MigrationMergeTests {
             // The class linked to both years keeps one link, and every class points at the survivor.
             assertEquals(1, count(connection, "SELECT COUNT(*) FROM class_academic_years"));
             assertEquals(1, id(connection, "SELECT academic_year_id FROM class_academic_years"));
+            assertFalse(hasColumn(connection, "class_academic_years", "study_year"));
             assertEquals(0, count(connection,
                     "SELECT COUNT(*) FROM classes WHERE start_academic_year_id <> 1"));
             assertEquals(0, count(connection,

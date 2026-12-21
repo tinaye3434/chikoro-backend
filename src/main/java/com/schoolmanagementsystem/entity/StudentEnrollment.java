@@ -2,6 +2,7 @@ package com.schoolmanagementsystem.entity;
 
 import com.schoolmanagementsystem.enums.EnrollmentStatus;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Min;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -33,6 +34,16 @@ public class StudentEnrollment extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "class_academic_year_id", nullable = false)
     private ClassAcademicYear classAcademicYear;
+
+    /**
+     * Decision D23: the level this student sits at in the class year, per student rather than per
+     * class year - two students of one class year can be at different levels (a repeater, a
+     * transfer). {@code StudentEnrollmentService} caps it at the class programme's
+     * {@code durationYears}.
+     */
+    @Min(1)
+    @Column(nullable = false)
+    private Integer studyYear;
 
     @Column(nullable = false)
     private LocalDate enrollmentDate;

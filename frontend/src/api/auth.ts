@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { apiClient } from './client'
+import type { Reference } from './types'
 
 /**
  * `RoleEnum` on the backend — the only names `POST /api/roles` accepts, and the
@@ -47,14 +48,32 @@ export const OFFICE_LABELS: Record<OfficeName, string> = {
 }
 
 /**
+ * `RoleEnum.office()` — the office a role belongs to, which is what decides the scope its account
+ * carries (D12, `specs/11-resource-fields.md`): a zonal account belongs to a zone, every school-level
+ * role to a school, and the super and national offices to neither. The user form reads this map to
+ * show the one scope field a role can have, so it never keeps a second copy of the rule.
+ */
+export const ROLE_OFFICES: Record<RoleName, OfficeName> = {
+  SUPER_ADMIN: 'SYSTEM',
+  NATIONAL_ADMIN: 'NATIONAL',
+  ZONAL_ADMIN: 'ZONAL',
+  SCHOOL_ADMIN: 'SCHOOL',
+  LECTURER: 'SCHOOL',
+  CLASS_REP: 'SCHOOL',
+  STUDENT: 'SCHOOL',
+}
+
+/**
  * `RoleEnum.permissions()` — the write areas the server allows for this session,
  * the `area:write` strings of `enums/WriteArea.java`, whose writers
  * `RoleEnum.mayWrite(area)` decides: the super administrator
  * writes every column, national writes the national catalogue, zonal writes the
  * schools, the school office writes the people and the money, a lecturer owns
  * the marks and the register, and a class representative only the register
- * (D16, D17). `/api/roles` is the super administrator\''s alone and `/api/users`
- * is delegated. Reads need no permission: every signed-in role may read.
+ * (D16, D17). The zone-to-school mapping (`zone-schools:write`) is the one column
+ * the national office and the zonal office share (D21). `/api/roles` is the super
+ * administrator\''s alone and `/api/users` is delegated. Reads need no permission:
+ * every signed-in role may read.
  */
 export type Permission =
   | 'zones:write'
@@ -62,6 +81,7 @@ export type Permission =
   | 'users:write'
   | 'catalogue:write'
   | 'schools:write'
+  | 'zone-schools:write'
   | 'school-data:write'
   | 'attendance-sessions:write'
   | 'attendance-records:write'
@@ -75,9 +95,6 @@ export const OFFICE_ROLES: readonly RoleName[] = [
   'ZONAL_ADMIN',
   'SCHOOL_ADMIN',
 ]
-
-/** A `{ id, label }` reference, the shape `EntityMapper.ref` produces. */
-type Reference = { id: number; label: string }
 
 /**
  * `AuthUserResponse` (`specs/10-api-contract.md` §7) — the one body that is not a

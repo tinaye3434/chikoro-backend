@@ -113,7 +113,7 @@ export function ClassCourseFormDialog({
               label='Class year'
               placeholder='Select a class year'
               options={classYears}
-              description='One row per class and academic year. Study year lives here.'
+              description='One row per class and academic year.'
             />
             <SelectField
               control={form.control}

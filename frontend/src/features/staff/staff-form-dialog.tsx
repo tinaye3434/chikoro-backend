@@ -11,6 +11,7 @@ import {
   type StaffInput,
 } from '@/api/staff'
 import type { Reference } from '@/api/types'
+import { PERSON_INITIAL_PASSWORD } from '@/api/users'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -37,12 +38,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useOwnSchool } from '@/features/auth/queries'
 import { staffSchema, type StaffFormValues } from './schema'
 
 type Props = {
   open: boolean
   staff: Staff | null
-  users: Reference[]
   schools: Reference[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: StaffInput) => Promise<unknown>
@@ -58,18 +59,19 @@ const emptyValues: StaffFormValues = {
   email: '',
   phoneNumber: '',
   type: 'LECTURER',
-  userId: 0,
   schoolId: 0,
 }
 
 export function StaffFormDialog({
   open,
   staff,
-  users,
   schools,
   onOpenChange,
   onSubmit,
 }: Props) {
+  // A school office writes its own campus (D19): the server takes the school from the session, so the
+  // field is a read-only line for that office and a picker only for an office without a campus.
+  const ownSchool = useOwnSchool()
   const form = useForm<StaffFormValues>({
     resolver: zodResolver(staffSchema),
     defaultValues: emptyValues,
@@ -86,20 +88,17 @@ export function StaffFormDialog({
             email: staff.fields.email,
             phoneNumber: staff.fields.phoneNumber ?? '',
             type: staff.fields.type,
-            userId: staff.fields.user.id,
-            schoolId: staff.fields.school.id,
+            schoolId: ownSchool?.id ?? staff.fields.school.id,
           }
-        : emptyValues
+        : { ...emptyValues, schoolId: ownSchool?.id ?? 0 }
     )
-  }, [form, staff, open])
+  }, [form, ownSchool, staff, open])
 
   async function submit(values: StaffFormValues) {
     try {
       await onSubmit(values)
       onOpenChange(false)
     } catch (error) {
-      // "User already belongs to a staff member" (409) is a message, not a field
-      // error, so it lands in the root slot.
       const normalized = normalizeApiError(error)
       for (const [field, message] of Object.entries(normalized.fieldErrors)) {
         if (field in values)
@@ -121,7 +120,7 @@ export function StaffFormDialog({
           <DialogDescription>
             {staff
               ? 'Update the staff record.'
-              : 'Create a staff record. One user account can back at most one staff member.'}
+              : 'Create a staff record. The sign-in account is created automatically.'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -209,21 +208,58 @@ export function StaffFormDialog({
                 </FormItem>
               )}
             />
-            <SelectField
+            <FormField
               control={form.control}
               name='schoolId'
-              label='School'
-              placeholder='Select a school'
-              options={schools}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>School</FormLabel>
+                  {ownSchool ? (
+                    <>
+                      <p className='py-2 text-sm font-medium'>
+                        {ownSchool.label}
+                      </p>
+                      <FormDescription>
+                        Your office writes its own campus.
+                      </FormDescription>
+                    </>
+                  ) : (
+                    <Select
+                      value={field.value ? String(field.value) : ''}
+                      onValueChange={(value) => field.onChange(Number(value))}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder='Select a school' />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {schools.map((option) => (
+                          <SelectItem key={option.id} value={String(option.id)}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-            <SelectField
-              control={form.control}
-              name='userId'
-              label='User account'
-              placeholder='Select a user'
-              options={users}
-              className='sm:col-span-2'
-            />
+            {staff ? (
+              <p className='text-sm text-muted-foreground sm:col-span-2'>
+                Signs in as{' '}
+                <span className='font-medium'>{staff.fields.user.label}</span>.
+                Reset the password from Users &amp; roles.
+              </p>
+            ) : (
+              <p className='text-sm text-muted-foreground sm:col-span-2'>
+                The sign-in account is created with the staff member: first
+                initial + surname (e.g. <code>jsmith</code>) and the initial
+                password <code>{PERSON_INITIAL_PASSWORD}</code>, reset from
+                Users &amp; roles when the person picks their own.
+              </p>
+            )}
             {form.formState.errors.root?.message && (
               <p className='text-sm text-destructive sm:col-span-2'>
                 {form.formState.errors.root.message}
@@ -266,54 +302,6 @@ function TextField({ control, name, label, type }: TextFieldProps) {
           <FormControl>
             <Input type={type} {...field} />
           </FormControl>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  )
-}
-
-type SelectFieldProps = {
-  control: ReturnType<typeof useForm<StaffFormValues>>['control']
-  name: 'userId' | 'schoolId'
-  label: string
-  placeholder: string
-  options: Reference[]
-  className?: string
-}
-
-function SelectField({
-  control,
-  name,
-  label,
-  placeholder,
-  options,
-  className,
-}: SelectFieldProps) {
-  return (
-    <FormField
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <FormItem className={className}>
-          <FormLabel>{label}</FormLabel>
-          <Select
-            value={field.value ? String(field.value) : ''}
-            onValueChange={(value) => field.onChange(Number(value))}
-          >
-            <FormControl>
-              <SelectTrigger>
-                <SelectValue placeholder={placeholder} />
-              </SelectTrigger>
-            </FormControl>
-            <SelectContent>
-              {options.map((option) => (
-                <SelectItem key={option.id} value={String(option.id)}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           <FormMessage />
         </FormItem>
       )}

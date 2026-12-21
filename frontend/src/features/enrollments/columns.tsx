@@ -48,7 +48,15 @@ export function enrollmentColumns({
     {
       id: 'classAcademicYear',
       accessorFn: (enrollment) => enrollment.fields.classAcademicYear.label,
+      enableSorting: false,
       header: () => <span>Class</span>,
+    },
+    {
+      id: 'studyYear',
+      accessorFn: (enrollment) => enrollment.fields.studyYear,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title='Study year' />
+      ),
     },
     {
       id: 'enrollmentDate',

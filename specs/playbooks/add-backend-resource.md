@@ -47,10 +47,12 @@ Add `@Lock(LockModeType.PESSIMISTIC_WRITE)` finders only if you read-then-write 
 ```java
 public record ThingRequest(
         @NotBlank String name,
-        @NotNull Long schoolId) {}
+        Long schoolId) {}
 ```
 
-Same record is used by `POST` and `PUT`.
+Same record is used by `POST` and `PUT`. `schoolId` is deliberately **not** `@NotNull`: a school office's
+campus comes from its session (step 6, D19), so the service — not bean validation — decides whether a
+missing school is a `400`.
 
 ## 5. Mapper
 
@@ -95,7 +97,15 @@ public class ThingService extends BaseCrudService<Thing, ResourceResponse> {
     }
 
     private ResourceResponse save(Thing thing, ThingRequest request, Long currentId) {
-        School school = DomainSupport.require(schoolRepository, request.schoolId(), "School");
+        String refusal = "A school office writes its own things";
+        // A row that already sits in another campus is refused, not re-homed by an edit.
+        SessionCampus.requireOwn(
+                thing.getSchool() == null ? null : thing.getSchool().getId(), refusal);
+        Long schoolId = SessionCampus.resolve(request.schoolId(), refusal);
+        if (schoolId == null) {
+            throw new BusinessValidationException("A thing needs a school");
+        }
+        School school = DomainSupport.require(schoolRepository, schoolId, "School");
         String name = DomainSupport.normalizedText(request.name());
         if (repository.existsByNameIgnoreCaseAndSchoolId(name, school.getId())
                 && (currentId == null || !thing.getName().equals(name))) {
@@ -114,6 +124,14 @@ public class ThingService extends BaseCrudService<Thing, ResourceResponse> {
 ```
 
 Business rules only; no HTTP types, no `ResponseEntity`.
+
+The campus block is not optional for a school-level resource: `SessionCampus` (`security/`) is the one
+place a service reads the session's school (D19, `specs/20`). `resolve` gives a school office its own
+campus without a `schoolId` in the body and a `403` for another one; `requireOwn` refuses an edit of a
+row that already belongs to another campus; an office above a school still names the campus (`400` when
+it leaves it out, which is why `schoolId` carries no `@NotNull`). Name the refusal from the resource's
+point of view — `"A school office bills its own school"` is the precedent — and leave the reads alone:
+row-level scoping is the open half of T1c.
 
 ## 7. Controller
 

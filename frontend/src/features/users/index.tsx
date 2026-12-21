@@ -8,7 +8,11 @@ import {
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { normalizeApiError } from '@/api/client'
-import { listRoleOptions } from '@/api/lookups'
+import {
+  listRoleOptions,
+  listSchoolOptions,
+  listZoneOptions,
+} from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import {
   createUser,
@@ -82,6 +86,16 @@ export function UsersPage({ search, onSearchChange }: Props) {
   const rolesQuery = useQuery({
     queryKey: queryKeys.roleOptions,
     queryFn: listRoleOptions,
+  })
+  // The scope pickers of the form: a zonal account names a zone, a school-level
+  // one a school (D12). A school office sees its own campus instead, read-only.
+  const zonesQuery = useQuery({
+    queryKey: queryKeys.zoneOptions,
+    queryFn: listZoneOptions,
+  })
+  const schoolsQuery = useQuery({
+    queryKey: queryKeys.schoolOptions,
+    queryFn: listSchoolOptions,
   })
 
   const saveMutation = useSaveMutation<UserInput>({
@@ -185,6 +199,8 @@ export function UsersPage({ search, onSearchChange }: Props) {
     ? [
         { label: 'Username', value: viewing.fields.username },
         { label: 'Role', value: viewing.fields.role.label },
+        { label: 'Zone', value: viewing.fields.zone?.label ?? '—' },
+        { label: 'School', value: viewing.fields.school?.label ?? '—' },
         {
           label: 'Created',
           value: new Date(viewing.audit.createdAt).toLocaleString(),
@@ -313,6 +329,8 @@ export function UsersPage({ search, onSearchChange }: Props) {
         open={formOpen}
         user={editing}
         roles={rolesQuery.data ?? []}
+        zones={zonesQuery.data ?? []}
+        schools={schoolsQuery.data ?? []}
         provisionableRoles={user?.provisionableRoles ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>

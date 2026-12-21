@@ -46,7 +46,9 @@ export type Staff = ResourceResponse<StaffFields>
 /**
  * `email` is lower-cased on save and one user maps to at most one staff member
  * (409 via `StaffService`). `type` is required: a new row is never silently a
- * lecturer.
+ * lecturer. `userId` is the account the person signs in with: optional since
+ * D22, because the server provisions one from the two names when it is left
+ * out and keeps the person's existing account on update. The form never sends it.
  */
 export type StaffInput = {
   firstName: string
@@ -55,7 +57,7 @@ export type StaffInput = {
   email: string
   phoneNumber: string
   type: StaffType
-  userId: number
+  userId?: number
   schoolId: number
 }
 

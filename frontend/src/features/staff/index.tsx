@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-table'
 import { Plus } from 'lucide-react'
 import { normalizeApiError } from '@/api/client'
-import { listSchoolOptions, listUserOptions } from '@/api/lookups'
+import { listSchoolOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import {
   STAFF_TYPES,
@@ -89,10 +89,6 @@ export function StaffPage({ search, onSearchChange }: Props) {
   const schoolsQuery = useQuery({
     queryKey: queryKeys.schoolOptions,
     queryFn: listSchoolOptions,
-  })
-  const usersQuery = useQuery({
-    queryKey: queryKeys.userOptions,
-    queryFn: listUserOptions,
   })
 
   const saveMutation = useSaveMutation<StaffInput>({
@@ -255,14 +251,14 @@ export function StaffPage({ search, onSearchChange }: Props) {
         <PageHeading
           permission='school-data:write'
           title='Staff'
-          description='Manage lecturers, the school office and the rest of the campus staff - and the user accounts they sign in with.'
+          description='Manage lecturers, the school office and the rest of the campus staff - each with the sign-in account they are given.'
         >
           <Button
             onClick={() => {
               setEditing(null)
               setFormOpen(true)
             }}
-            disabled={schoolsQuery.isPending || usersQuery.isPending}
+            disabled={schoolsQuery.isPending}
           >
             <Plus />
             Add staff member
@@ -366,7 +362,6 @@ export function StaffPage({ search, onSearchChange }: Props) {
       <StaffFormDialog
         open={formOpen}
         staff={editing}
-        users={usersQuery.data ?? []}
         schools={schoolsQuery.data ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>

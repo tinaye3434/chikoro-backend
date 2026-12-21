@@ -92,10 +92,47 @@ describe('visibleNavGroups', () => {
     )
   }
 
-  it('shows every office every registered URL', () => {
-    for (const role of OFFICE_ROLES) {
+  it('shows the three offices above a school every registered URL', () => {
+    const seniorOffices = OFFICE_ROLES.filter((role) => role !== 'SCHOOL_ADMIN')
+    expect(seniorOffices).toHaveLength(3)
+
+    for (const role of seniorOffices) {
       expect(urlsFor(role).sort()).toEqual([...registeredUrls()].sort())
     }
+  })
+
+  it("gives the school office its own school's screens, not the national catalogue", () => {
+    const schoolAdmin = urlsFor('SCHOOL_ADMIN')
+
+    // Classes under Academic setup, Invoices + Payments under Billing, and the people, users,
+    // import, help and settings screens it shares with the offices above it.
+    expect(schoolAdmin.sort()).toEqual(
+      [
+        '/academics/classes',
+        '/people/students',
+        '/people/staff',
+        '/people/enrollments',
+        '/people/attendance',
+        '/people/results',
+        '/finance/invoices',
+        '/finance/payments',
+        '/system/users-and-roles',
+        '/system/imports',
+        '/system/help-center',
+        '/system/settings',
+        '/system/settings/account',
+        '/system/settings/appearance',
+        '/system/settings/notifications',
+        '/system/settings/display',
+      ].sort()
+    )
+    // The national catalogue and the price list are not the school office's screens.
+    expect(schoolAdmin).not.toContain('/academics/zones')
+    expect(schoolAdmin).not.toContain('/academics/schools')
+    expect(schoolAdmin).not.toContain('/academics/programmes')
+    expect(schoolAdmin).not.toContain('/academics/courses')
+    expect(schoolAdmin).not.toContain('/academics/academic-years')
+    expect(schoolAdmin).not.toContain('/finance/fees')
   })
 
   it('shows everything while the probe has not answered yet', () => {

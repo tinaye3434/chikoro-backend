@@ -16,6 +16,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -29,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useOwnSchool } from '@/features/auth/queries'
 import { classSchema, type ClassFormValues } from './schema'
 
 type Props = {
@@ -58,6 +60,9 @@ export function ClassFormDialog({
   onOpenChange,
   onSubmit,
 }: Props) {
+  // A school office writes its own campus (D19): the server takes the school from the session, so the
+  // field is a read-only line for that office and a picker only for an office without a campus.
+  const ownSchool = useOwnSchool()
   const form = useForm<ClassFormValues>({
     resolver: zodResolver(classSchema),
     defaultValues: emptyValues,
@@ -69,14 +74,14 @@ export function ClassFormDialog({
       schoolClass
         ? {
             name: schoolClass.fields.name,
-            schoolId: schoolClass.fields.school.id,
+            schoolId: ownSchool?.id ?? schoolClass.fields.school.id,
             programmeId: schoolClass.fields.programme.id,
             startAcademicYearId: schoolClass.fields.startAcademicYear.id,
             endAcademicYearId: schoolClass.fields.endAcademicYear.id,
           }
-        : emptyValues
+        : { ...emptyValues, schoolId: ownSchool?.id ?? 0 }
     )
-  }, [form, open, schoolClass])
+  }, [form, open, ownSchool, schoolClass])
 
   async function submit(values: ClassFormValues) {
     try {
@@ -125,12 +130,43 @@ export function ClassFormDialog({
                 </FormItem>
               )}
             />
-            <SelectField
+            <FormField
               control={form.control}
               name='schoolId'
-              label='School'
-              placeholder='Select a school'
-              options={schools}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>School</FormLabel>
+                  {ownSchool ? (
+                    <>
+                      <p className='py-2 text-sm font-medium'>
+                        {ownSchool.label}
+                      </p>
+                      <FormDescription>
+                        Your office writes its own campus.
+                      </FormDescription>
+                    </>
+                  ) : (
+                    <Select
+                      value={field.value ? String(field.value) : ''}
+                      onValueChange={(value) => field.onChange(Number(value))}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder='Select a school' />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {schools.map((option) => (
+                          <SelectItem key={option.id} value={String(option.id)}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  <FormMessage />
+                </FormItem>
+              )}
             />
             <SelectField
               control={form.control}
@@ -179,7 +215,7 @@ export function ClassFormDialog({
 
 type SelectFieldProps = {
   control: ReturnType<typeof useForm<ClassFormValues>>['control']
-  name: 'schoolId' | 'programmeId' | 'startAcademicYearId' | 'endAcademicYearId'
+  name: 'programmeId' | 'startAcademicYearId' | 'endAcademicYearId'
   label: string
   placeholder: string
   options: Reference[]

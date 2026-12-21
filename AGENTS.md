@@ -3,14 +3,14 @@
 Orientation for AI agents (and humans) working in this repo. Read this file first, then the
 `specs/` files it points to. `specs/` holds the contract; this file is only the map.
 
-Last verified: 2026-12-11
+Last verified: 2026-12-21
 
 ## What is in this repo
 
 | Path | What it is |
 | --- | --- |
 | `pom.xml`, `src/main/java/com/schoolmanagementsystem/**` | Spring Boot 4.1 REST API, Java 25, JPA + MariaDB, Flyway-owned schema. Serves `/api/**` on port 8080. |
-| `src/main/resources/db/migration/*.sql` | The only place schema changes are made (`V1` baseline, `V2` zones and user scope, `V3` national calendar and price list). |
+| `src/main/resources/db/migration/*.sql` | The only place schema changes are made (`V1` baseline, `V2` zones and user scope, `V3` national calendar and price list, `V4` super admin and class rep, `V5` staff and staff type, `V6` enrollment study year). |
 | `src/test/java/**`, `src/test/resources/application.properties` | Integration tests on in-memory H2 with Flyway + Hibernate `validate`. |
 | `frontend/` | React 19 + TypeScript + Vite 8 SPA (TanStack Router + TanStack Query, Tailwind v4, shadcn/ui). Dev server on 5173, proxies `/api` to 8080. |
 | `specs/` | Written contract for both sides. Update in the same change as the code. |
@@ -69,20 +69,26 @@ Last verified: 2026-12-11
    the end). Never rewrite a dated section.
 10. Auth is enforced centrally in `security/SecurityConfig.java`: a session cookie is required
     everywhere except `POST /api/auth/login`, `GET /api/auth/csrf`, the docs and `/error`; reads are
-    open to every signed-in role and each resource has exactly one writer column — `/api/roles/**` is
+    open to every signed-in role and every resource has one writer column, one of them shared (D21) —
+    `/api/roles/**` is
     `SUPER_ADMIN` alone, the national catalogue (`/api/zones/**`, academic years, terms, programmes,
     courses, fee types, fee structures) is `SUPER_ADMIN` or `NATIONAL_ADMIN`, `/api/schools/**` is
-    `SUPER_ADMIN` or `ZONAL_ADMIN`, the people and the money of a school (classes, class years,
+    `SUPER_ADMIN` or `ZONAL_ADMIN`, the zone-to-school mapping
+    (`PUT /api/zones/{zoneId}/schools/{schoolId}`, its own `zone-schools:write` column whose rule is
+    read **before** `/api/zones/**` in the chain) is `SUPER_ADMIN`, `NATIONAL_ADMIN` or `ZONAL_ADMIN`,
+    the people and the money of a school (classes, class years,
     offerings, students, staff, enrollments, invoices, payments) are `SUPER_ADMIN` or
     `SCHOOL_ADMIN`, `/api/attendance-sessions/**` is those two plus `LECTURER`,
     `/api/attendance-records/**` those three plus `CLASS_REP`, and the marks
     (`/api/coursework-results/**`, `/api/annual-exam-results/**`) are `SUPER_ADMIN` or `LECTURER` — the
     school office has no override. `/api/users/**` is delegated (super → everything but another super,
     national → zonal and below, zonal → school-level, school → lecturer/class-rep/student, enforced by
-    `UserService`) and any other write is refused. Row-level scoping is not enforced yet either (T1c),
-    with one exception: `POST /api/invoices/bulk` takes its campus from the session
-    (`InvoiceBillingService.campus`), so a school office bills its own school and naming another is a
-    `403`.
+    `UserService`) and any other write is refused. Row-level scoping is still open (T1c), with one rule
+    enforced everywhere a school-office write names a campus — `POST /api/invoices/bulk` plus the students,
+    staff, school classes, accounts and import rows: the campus comes from the session
+    (`security/SessionCampus.resolve` / `requireOwn`), so a school office writes its own school without
+    naming it, a school office naming another campus (or editing a row of another campus) is a `403`, and
+    an office above a school still names one. Reads stay open.
     `GET /api/auth/me` and `POST /api/auth/logout` need nothing more than a session, whatever the role;
     unsafe methods also need the `X-XSRF-TOKEN` header echoing the `XSRF-TOKEN` cookie. Contract:
     `specs/10-api-contract.md` §7. The columns are the constants of `enums/WriteArea.java` and every
@@ -95,26 +101,48 @@ Last verified: 2026-12-11
     (`application-dev.properties`, activated by `mvn spring-boot:run`), whose `superadmin` seed must
     never be reachable from a packaged jar — do not add a profile default anywhere else.
 
-## Current status (2026-12-11)
+## Current status (2026-12-21)
 
 - Backend: 22 resources exposed (`staff` is the newest, decision D20: `lecturers` renamed and given a
-  `type`), all CRUD + filters, plus
+  `type`), all CRUD + filters — `/api/schools` gained `?zoneId=` — plus
   `/api/auth/{login,me,logout,csrf}`, `/api/imports` (catalog + row-wise dry run/commit of a pasted
-  spreadsheet) and `POST /api/invoices/bulk` (a billing run: roster resolved server-side on the caller's
-  own campus, dry run, one `InvoiceService.create` per student, per-student report); session-cookie auth
-  with CSRF and the seven-role writer matrix in `SecurityConfig` (`security/`, columns in
-  `enums/WriteArea.java`, contract in `specs/10-api-contract.md` §7); bulk import in §8, billing run in
-  §9. 74 tests green (`mvn -B test`), including `RolePermissionTests` (each `WriteArea` has a writer,
-  the super administrator fills all ten, `permissions()` matches `mayWrite`) and `SecurityWorkflowTests`
-  (every column of the matrix, proved with an empty body: `400` for an allowed role, `403` for a
-  refused one, the whole top row for the super administrator, plus delegated provisioning),
+  spreadsheet), `POST /api/invoices/bulk` (a billing run: roster resolved server-side on the caller's
+  own campus, dry run, one `InvoiceService.create` per student, per-student report) and
+  `PUT /api/zones/{zoneId}/schools/{schoolId}` (decision D21: the zone-to-school mapping, a body-less
+  idempotent command in its own `zone-schools:write` column shared by the national and the zonal office);
+  session-cookie auth with CSRF and the seven-role writer matrix in `SecurityConfig` (`security/`,
+  columns in `enums/WriteArea.java`, contract in `specs/10-api-contract.md` §7); bulk import in §8,
+  billing run in §9; **a student or staff record provisions its own sign-in account** (D22 —
+  `userId` optional on `StudentRequest`/`StaffRequest`, `UserService.personUsername` +
+  `createPersonAccount` + `INITIAL_PERSON_PASSWORD`, contract in `specs/10` §7); **the study year sits
+  on each enrolment, not on the class year** (D23 — `V6__enrollment_study_year.sql` moves
+  `study_year` from `class_academic_years` to `student_enrollments`, required on
+  `StudentEnrollmentRequest` and bounded by the programme duration, contract in `specs/11`).
+  84 tests green (`mvn -B test`), including `RolePermissionTests` (each `WriteArea`
+  has a writer, the super administrator fills all eleven, `permissions()` matches `mayWrite`) and
+  `SecurityWorkflowTests` (every column of the matrix, proved with an empty body: `400` for an allowed
+  role, `403` for a refused one, the whole top row for the super administrator, plus delegated
+  provisioning; the body-less mapping column is `404` for its three writers and `403` for the rest),
   `BootstrapAdminWorkflowTests` (the `dev` profile seed: one login per role, all seven, the national
-  office carrying no zone and no school), `ImportWorkflowTests` (dry run writes nothing, a commit keeps
-  the good rows, references resolve by name, a `staff` row is a lecturer with a lecturer account),
-  `BackendWorkflowTests` (the `staffType` facet and the rule that only a `LECTURER` may teach),
+  office carrying no zone and no school, and the `zone-schools:write` permission on the national and
+  zonal logins), `ImportWorkflowTests` (dry run writes nothing, a commit keeps the good rows, references
+  resolve by name, a `staff` row is a lecturer with a lecturer account), `BackendWorkflowTests` (the
+  `staffType` facet, the rule that only a `LECTURER` may teach, the zone-to-school mapping:
+  idempotent `PUT`, `404` on an unknown or soft-deleted zone or school, `?zoneId=` listing one zone, and
+  `placesEachStudentAtItsOwnStudyYear`: two students of one class year at different levels, a level past
+  the programme duration is one `400`, and the list sorts by `studyYear`), `MigrationStudyYearTests` (a
+  seeded `V5` database migrated to `V6`: every enrolment inherits its class year's level, the column is
+  gone from `class_academic_years`, a missing level is refused and `0` fails the check),
   `BulkBillingWorkflowTests` (a dry run writes nothing, a commit bills at the price-list amount, a re-run
   is `SKIPPED`, a missing price is one `400`, the campus from the session: its own without naming it, a
-  `403` on another, a `FAILED` row on another campus's student, the school-office matrix) and the
+  `403` on another, a `FAILED` row on another campus's student, the school-office matrix),
+  `SchoolScopeWorkflowTests` (the same session campus for every school-office write: students, staff and
+  school classes without `schoolId` land on the office's own campus, another campus or a row of another
+  campus is a `403`, the system administrator naming none is a `400`, `/api/users` provisioning is pinned
+  to the campus, an import row naming a foreign school is one `FAILED` row while a kept row's account
+  carries the row's school, and a person record's own account of D22: `jsmith` derived from the names
+  with a `2` suffix on collision, the hash matching `password@123`, never echoed, on the profile's
+  campus, none left behind by a refused write) and the
   `ApiExceptionHandler` catch-all that keeps the error envelope for every failure.
 - Frontend: every screen renders inside **one shell** — `components/layout/dashboard-layout.tsx`,
   mounted by `routes/_authenticated/route.tsx` (decision D18) — so `/` (`features/dashboard/home.tsx`,
@@ -134,9 +162,14 @@ Last verified: 2026-12-11
   at `/system/settings/*`. Every sidebar entry is now a real screen — only `/system/help-center` still
   renders `ComingSoonPage` through the `$module` catch-all. `/people/students` stays the richer
   reference (faceted filter, option lists), `/people/staff` the one for a **discriminator** (a required
-  `type` select and a `Type` facet over one campus table, D20), `/academics/schools`/`programmes` the
-  plain ones, `/academics/zones` the simplest national one (no filter, `alsoInvalidate: [['schools']]`),
-  and
+  `type` select and a `Type` facet over one campus table, D20) — both dialogs are the reference for a
+  record that **provisions its own sign-in account** (D22: no `userId` sent, create shows the derived
+  username + `PERSON_INITIAL_PASSWORD`, edit shows "Signs in as …"), `/academics/schools`/`programmes` the
+  plain ones, `/academics/zones` the simplest national one (no filter, `alsoInvalidate: [['schools']]`;
+  its *Schools in this zone* dialog is the reference for a **command outside the CRUD save** —
+  `PUT /api/zones/{zoneId}/schools/{schoolId}`, the `School` row button, the form gated on
+  `useCan('zone-schools:write')`, candidates filtered by `school-assignment.ts`, `['schools']`
+  invalidated), and
   `/academics/academic-years` + `/finance/fees/structures` the **national** ones — no school column and
   no filter at all, because the calendar and the price list are the same for every campus (D13),
   `/finance/invoices` the reference for a flat-response row with a nested line-item editor
@@ -160,8 +193,17 @@ Last verified: 2026-12-11
   screen — `/` included — with the `GET /api/auth/me` probe, so an anonymous visitor lands on
   `/sign-in?redirect=<url>`; logout is in the account menu the one shell mounts. The shell is
   role-aware: `visibleNavSections(role)` filters the sidebar and the command palette from the one
-  registry (every entry carries a `roles` array), `useCan('<area>:write')` + `<Can permission='…'>`
+  registry — the three offices above a school see every entry, the school office only the screens of
+  its own school (*Classes* under Academic setup, *Invoices* and *Payments* under Billing, plus its
+  people, results, users, import, help and settings screens), the lecturer, the class representative
+  and the student their own (results, help and settings carry no `roles` at all) —
+  `useCan('<area>:write')` + `<Can permission='…'>`
   (`components/crud/can.tsx`) wrap every write affordance, and `PageHeading` takes the `permission` of
-  its own "Add …" — so each role sees only its own buttons. Row-level scoping is still open (T1c).
+  its own "Add …" — so each role sees only its own buttons. `useOwnSchool()` (`features/auth/queries.ts`,
+  the probe's `school`) locks the campus of the student, staff, class and user forms: a school office sees
+  a read-only line ("Your office writes its own campus.") and no `Select`, an office above a school keeps
+  the picker; the user form's scope field follows the selected role's office (`ROLE_OFFICES` in
+  `api/auth.ts`: `Zone` for a zonal account, `School` for a school-level one, none for the two offices
+  above). Lists and their `School` facets stay open, and row-level scoping is still open (T1c).
 - Known log noise on boot (harmless): Flyway "MariaDB 12.x is newer than verified 11.x" and
   `Unknown system variable 'WSREP_ON'`.

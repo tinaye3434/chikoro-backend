@@ -25,7 +25,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -45,7 +44,6 @@ type Props = {
 }
 
 const emptyValues: ClassYearFormValues = {
-  studyYear: 1,
   schoolClassId: 0,
   academicYearId: 0,
 }
@@ -68,7 +66,6 @@ export function ClassYearFormDialog({
     form.reset(
       classYear
         ? {
-            studyYear: classYear.fields.studyYear,
             schoolClassId: classYear.fields.schoolClass.id,
             academicYearId: classYear.fields.academicYear.id,
           }
@@ -81,9 +78,8 @@ export function ClassYearFormDialog({
       await onSubmit(values)
       onOpenChange(false)
     } catch (error) {
-      // "Study year exceeds programme duration", "Academic year is outside class
-      // duration" (400) and the duplicate link (409) are messages, not field
-      // errors, so they land in the root slot.
+      // "Academic year is outside class duration" (400) and the duplicate link
+      // (409) are messages, not field errors, so they land in the root slot.
       const normalized = normalizeApiError(error)
       for (const [field, message] of Object.entries(normalized.fieldErrors)) {
         if (field in values)
@@ -113,35 +109,6 @@ export function ClassYearFormDialog({
             className='grid gap-4 sm:grid-cols-2'
             onSubmit={form.handleSubmit(submit)}
           >
-            <FormField
-              control={form.control}
-              name='studyYear'
-              render={({ field }) => (
-                <FormItem className='sm:col-span-2'>
-                  <FormLabel>Study year</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      min={1}
-                      step={1}
-                      name={field.name}
-                      ref={field.ref}
-                      onBlur={field.onBlur}
-                      value={field.value ?? ''}
-                      onChange={(event) => {
-                        const raw = event.target.value
-                        field.onChange(raw === '' ? undefined : Number(raw))
-                      }}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Which year of the programme this class is in. It cannot
-                    exceed the programme duration.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
             <FormField
               control={form.control}
               name='schoolClassId'

@@ -77,14 +77,32 @@ export const moduleGroupById: Record<ModuleGroupId, ModuleGroup> = {
 
 /**
  * Who sees a nav entry. Reads are open to every session (`specs/10-api-contract.md` §7), so these
- * arrays gate *navigation*, never access: the sidebar shows the four administrators every screen,
- * the lecturer the coursework it teaches, the class representative the register it fills, and the
- * student only the records that are its own. The server still refuses every write the role lacks
- * (`RoleEnum.permissions()`), so an over-broad entry costs a `403`, not a hole.
+ * arrays gate *navigation*, never access: the sidebar shows the three offices above a school every
+ * screen, the school office only the screens of its own school (Classes under Academic setup,
+ * Invoices and Payments under Billing, plus its people, users, import and workspace screens — never
+ * the national catalogue or the price list), the lecturer the coursework it teaches, the class
+ * representative the register it fills, and the student only the records that are its own. The
+ * server still refuses every write the role lacks (`RoleEnum.permissions()`), so an over-broad
+ * entry costs a `403`, not a hole.
  */
 const ADMINISTRATORS = OFFICE_ROLES
 
-/** Who plans a course: the offices and the lecturer who teaches it. */
+/**
+ * The offices above a school: super, national and zonal. They own the national catalogue — zones,
+ * schools, programmes, academic years & terms and the price list — which the school office's sidebar
+ * does not list.
+ */
+const SENIOR_OFFICES: readonly RoleName[] = OFFICE_ROLES.filter(
+  (role) => role !== 'SCHOOL_ADMIN'
+)
+
+/** Courses: the offices above a school and the lecturer who teaches them. */
+const SENIOR_OFFICES_AND_LECTURERS: readonly RoleName[] = [
+  ...SENIOR_OFFICES,
+  'LECTURER',
+]
+
+/** Classes and enrollments: the four offices, the school office included, and the lecturer. */
 const ADMINISTRATORS_AND_LECTURERS: readonly RoleName[] = [
   ...OFFICE_ROLES,
   'LECTURER',
@@ -118,31 +136,31 @@ export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
           title: 'Zones',
           url: '/academics/zones',
           icon: MapPin,
-          roles: ADMINISTRATORS,
+          roles: SENIOR_OFFICES,
         },
         {
           title: 'Schools',
           url: '/academics/schools',
           icon: GraduationCap,
-          roles: ADMINISTRATORS,
+          roles: SENIOR_OFFICES,
         },
         {
           title: 'Programmes',
           url: '/academics/programmes',
           icon: BookOpen,
-          roles: ADMINISTRATORS,
+          roles: SENIOR_OFFICES,
         },
         {
           title: 'Courses',
           url: '/academics/courses',
           icon: BookOpen,
-          roles: ADMINISTRATORS_AND_LECTURERS,
+          roles: SENIOR_OFFICES_AND_LECTURERS,
         },
         {
           title: 'Academic years & terms',
           url: '/academics/academic-years',
           icon: CalendarDays,
-          roles: ADMINISTRATORS,
+          roles: SENIOR_OFFICES,
         },
         {
           title: 'Classes',
@@ -204,7 +222,7 @@ export const navByGroup: Record<ModuleGroupId, NavGroup[]> = {
           title: 'Fee types & structures',
           url: '/finance/fees',
           icon: Wallet,
-          roles: ADMINISTRATORS,
+          roles: SENIOR_OFFICES,
         },
         {
           title: 'Invoices',

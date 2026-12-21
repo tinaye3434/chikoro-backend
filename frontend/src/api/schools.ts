@@ -40,11 +40,15 @@ export type SchoolInput = {
   zoneId: number | null
 }
 
-/** `/api/schools` declares no filters, so there is no `schoolId`/`status` param. */
+/**
+ * `/api/schools` declares one filter, `zoneId` (decision D21), so the "Schools in
+ * this zone" dialog reads exactly one zone's members; paging and sorting as ever.
+ */
 export type SchoolListParams = {
   page: number
   size: number
   sort: string
+  zoneId?: number
 }
 
 export async function listSchools(params: SchoolListParams) {

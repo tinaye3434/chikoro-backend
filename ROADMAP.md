@@ -6,7 +6,7 @@ Sequence and progress for the remaining build. This file owns **order and status
 - what landed when → [`CHANGELOG.md`](CHANGELOG.md)
 - how to build a phase → [`specs/playbooks/add-frontend-module.md`](specs/playbooks/add-frontend-module.md) and [`specs/playbooks/add-backend-resource.md`](specs/playbooks/add-backend-resource.md)
 
-Last updated: 2026-12-11
+Last updated: 2026-12-21
 
 ## How to use this file
 
@@ -46,6 +46,9 @@ Last updated: 2026-12-11
 | 17 | National calendar and national price list (D13): `academic_years` and `fee_structure` drop `school_id` | `[x]` |
 | 19 | Invoice billing run (D19): `POST /api/invoices/bulk` and `/finance/invoices/billing` | `[x]` |
 | 20 | `lecturers` → `staff` with a `type` (D20) and the `/academics/zones` screen | `[x]` |
+| 21 | Zone-to-school mapping (D21): `PUT /api/zones/{zoneId}/schools/{schoolId}`, `?zoneId=` on `/api/schools`, the *Schools in this zone* dialog | `[x]` |
+| 22 | A student/staff record provisions its own sign-in account (D22): optional `userId`, derived username + `password@123`, no account picker | `[x]` |
+| 23 | The study year moves from the class year to each enrolment (D23): `V6`, `student_enrollments.study_year`, mixed levels in one class year | `[x]` |
 | T1 | Authentication and role enforcement | `[~]` |
 | T2 | Dashboard aggregates beyond per-resource counts | `[ ]` |
 | T3 | Invoice envelope decision | `[x]` |
@@ -229,6 +232,102 @@ Gates: `mvn -B test` 74 green (two new tests: the `staffType` facet and the teac
 imported staff row is a lecturer with a lecturer account), `npm run lint`/`format:check`/`test` (319
 tests)/`build`/`knip` green. Specs `00`, `10`, `11`, `20`, `21`, `30`, `31`, `40` and `README` follow.
 
+### Phase 21 — Zone-to-school mapping (D21) ✅
+
+A school can already name a zone (`SchoolRequest.zoneId`), but the national office — which owns the
+zones — could not put a school in one, and `/academics/zones` could not show or change a zone's
+schools. The mapping became its own writer column: `WriteArea.ZONE_SCHOOLS` (`zone-schools:write`),
+granted to `NATIONAL_ADMIN` and `ZONAL_ADMIN` (the super administrator fills every column) and read by
+`SecurityConfig` on `PUT /api/zones/{zoneId}/schools/{schoolId}` **before** the national-catalogue
+rule, whose `/api/zones/**` pattern would otherwise refuse the zonal office. The command has no body,
+is idempotent, answers the school's `ResourceResponse`, and is a `404` for an unknown or soft-deleted
+zone or school (`SchoolService.assignZone`, `ZoneSchoolController`). `?zoneId=` joined the shared list
+signature and `SchoolController.specification()` applies it, so a zone's members are one page of
+`GET /api/schools`. The SPA adds a `School` row button on `/academics/zones` (not `<Can>`-wrapped:
+reads are open) that opens *Schools in this zone*: the members, and — for `zone-schools:write` — a
+picker of the schools not yet in the zone (`features/zones/school-assignment.ts`,
+`zone-schools-dialog.tsx`), invalidating `['schools']` after the assignment.
+
+**Sidebar follow-up:** the school office's sidebar is narrowed to its own school's work — *Classes*
+under *Academic setup*, *Invoices* and *Payments* under *Billing* — while its people, results, users &
+roles, bulk import, help and settings screens stay; the national catalogue (zones, schools, programmes,
+courses, academic years & terms) and the price list are listed for the three offices above a school
+only (`SENIOR_OFFICES` / `SENIOR_OFFICES_AND_LECTURERS` in `sidebar-data.ts`; the other roles are
+unchanged). Navigation only: reads stay open and the server matrix is untouched.
+
+**The campus comes from the session on every school-office write (T1c, slice 2).** Slice 1 covered the
+billing run; the rest of the school office's write surface now reads its campus the same way through one
+seam, `security/SessionCampus` (`own()`, `resolve(requested, refusal)`, `requireOwn(currentId,
+refusal)`), which `InvoiceBillingService.campus` delegates to. `schoolId` is optional on
+`StudentRequest`, `StaffRequest` and `SchoolClassRequest`, and each service fills it from the session —
+the office's own campus without naming it, a `403` (`"A school office writes its own students|staff|
+classes"`) for another one and the same `403` for an edit of a row that already sits in another campus,
+and a `400` (`"A student|staff member|class needs a school"`) for an office above a school that names
+none. `UserService.applyScope` does the same for the `SCHOOL` branch (`"A school office provisions its own
+school"`, `400 "A school account needs a school"`), so a school office's accounts land on its campus
+instead of on no school, while the zonal branch is untouched. `ImportService` resolves a row's
+`schoolName` through `SessionCampus` and hands the resolved id to both the profile and the account it
+creates; a foreign `schoolName` is one `FAILED` row, and `importRow` catches `ForbiddenException` so it
+reports the row instead of crashing the file. The SPA follows: `useOwnSchool()` in
+`features/auth/queries.ts` (the probe's `school`), a read-only campus line in the student, staff and
+class dialogs instead of the `Select`, and the user form's scope field driven by `ROLE_OFFICES` (role →
+office, mirroring `RoleEnum.office()`): `Zone` for a zonal account, `School` (or the locked campus) for a
+school-level one, none for the offices above, with `UserInput` gaining `zoneId`/`schoolId` and
+`UserFields` `zone`/`school`. Reads stay open — lists and the `School` facet still show every campus —
+which is the next T1c slice.
+
+Gates: `mvn -B test` 81 green (the four new `SchoolScopeWorkflowTests` cases), `npm run
+lint`/`format:check`/`test` (329 tests in 48 files)/`build`/`knip` green (the new
+`student-form-dialog.test.tsx` and `user-form-dialog.test.tsx`; `sidebar-data.test.ts` pins the school
+office's narrowed URL set). Specs `10`, `11`, `20`, `30`, `31`, `40`, `README` and `AGENTS.md` follow.
+
+### Phase 22 — a student/staff record brings its own account (D22) ✅
+
+A student or a staff member could not be created without an existing login, so `/people/students` and
+`/people/staff` opened with an account picker over every user of every campus — friction for the school
+office and an easy way to attach the wrong person to the wrong account. `StudentRequest.userId` and
+`StaffRequest.userId` are now optional: left out, `StudentService`/`StaffService` call
+`UserService.createPersonAccount(firstName, lastName, role, schoolId)` **inside the same transaction**,
+after `SessionCampus` resolved the campus, so a `400`/`403` refused profile leaves no account behind.
+The username is `personUsername` (first initial + surname, lower-cased, letters and digits only, `2`,
+`3`, … appended when the name is taken), the initial password the `INITIAL_PERSON_PASSWORD` constant
+`password@123` (BCrypt-hashed, never returned), the role `STUDENT` for a student and `LECTURER` for
+every `StaffType` (the importer's rule, D20), the campus the profile's. An explicit `userId` still links
+that existing account and an edit that names none keeps the account already attached, so an existing
+record never gains a second login; `POST /api/students` / `POST /api/staff` answer the account as
+`fields.user` (`Ref` → username). The SPA drops the picker from both dialogs and from `api/lookups.ts`
+(`listUserOptions()` and `queryKeys.userOptions` are gone): create shows the credentials the server
+will derive (`PERSON_INITIAL_PASSWORD` mirrors the constant) and edit shows "Signs in as …", pointing
+at `/system/users-and-roles` for a reset. The importer is unchanged — its `username`/`password`
+columns still carry the credentials.
+
+Gates: `mvn -B test` 82 green (`SchoolScopeWorkflowTests.aPersonRecordProvisionsItsOwnAccount`),
+`npm run lint` (0 errors)/`format:check`/`test` (334 tests in 49 files)/`build`/`knip` green (the new
+`staff-form-dialog.test.tsx`, the rewritten `student-form-dialog.test.tsx`). Specs `10`, `11`, `20`,
+`30`, `31`, `40`, `README`, `CHANGELOG`, `AGENTS.md` follow.
+
+### Phase 23 — the study year moves to the enrolment (D23) ✅
+
+A class-academic-year carried one `study_year`, so every student of a class year was assumed to sit at
+the same level — and `uk_class_study_year` even forbade one class from appearing twice at one level. D23
+moves the level down to the row that is per student: `V6__enrollment_study_year.sql` adds
+`student_enrollments.study_year` (`INTEGER NOT NULL DEFAULT 1`, backfilled from the class year, the
+temporary default dropped, `CHECK (study_year >= 1)`), then drops `uk_class_study_year` and
+`class_academic_years.study_year`. `ClassAcademicYearRequest` is two ids; `StudentEnrollmentRequest`
+carries `studyYear` (`@NotNull @Min(1)`, above the programme's `durationYears` is one `400 "Study year
+exceeds programme duration"`) and `/api/student-enrollments` sorts by it. The two resources that lost a
+sortable field gained one on their relation: `/api/class-academic-years` sorts by the dotted
+`academicYear.startDate` and `/api/class-courses` by `classAcademicYear.schoolClass.name` (a depth-3
+path through `schoolClass`). The SPA follows: the class-years table loses the Study year column, its
+column and filter key move to `academicYear.startDate`, and the form is two pickers; the enrollments
+table gains a sortable Study year column, the form a required level (default 1) and the details dialog
+a row; the class-year option label is `Class · Year`.
+
+Gates: `mvn -B test` 84 green (`BackendWorkflowTests.placesEachStudentAtItsOwnStudyYear`,
+`MigrationStudyYearTests`, `MigrationMergeTests`), `npm run lint` (0 errors)/`format:check`/`test`
+(334 tests in 49 files)/`build`/`knip` green. Specs `00`, `10`, `11`, `21`, `31`, `README`,
+`CHANGELOG`, `AGENTS.md` follow.
+
 ## Remaining screens
 
 None: phase 13 was the last `ComingSoonPage` behind a sidebar entry. The catch-all
@@ -336,8 +435,9 @@ launcher-only `withSidebar` escape. Frontend gates: `npm run lint` 0 errors (25 
 React-Compiler warnings), `npm run format:check`, `npm run test` 305 tests in 43 files, `npm run build`
 and `npm run knip` clean.
 
-**18c (row-level scoping, T1c) is open** — except the one slice phase 19 enforced: the billing run takes
-its campus from the session.
+**18c (row-level scoping, T1c) is open** — except the writer half of the school office, which takes its
+campus from the session (slice 1: the billing run; slice 2: students, staff, classes, accounts and import
+rows).
 
 ### Phase 19 — Invoice billing run ✅
 
@@ -424,7 +524,10 @@ File map and rules: `specs/30` §Role-aware UI.
 
 - Row-level scoping (a zonal office only its own zone, a school office only its own school, a lecturer
   only their own class courses) — the design and the open choices are
-  [decision D9](#d9--row-level-scoping-t1c). Until then `specs/00` calls the actor model coarse.
+  [decision D9](#d9--row-level-scoping-t1c). Until then `specs/00` calls the actor model coarse. The
+  school office's **writes** already take their campus from the session (`SessionCampus`, D19) on every
+  school-level resource, the billing run included; what remains is the read side (which rows a list
+  returns) and the zone-level scopes.
 - ~~A zone screen in the SPA~~ — done in phase 20: `/academics/zones` renders `/api/zones`.
 
 ### T2 — Dashboard aggregates
@@ -511,11 +614,15 @@ The decision to take before writing code:
 Not started: it changes the read contract for 9 of 21 resources and needs a `SecurityWorkflowTests`
 case per role per resource. Documented here so it is a decision, not an accident.
 
-**First slice landed (phase 19).** The billing run already refuses a campus that is not the caller's:
-`InvoiceBillingService.campus(Selector)` reads `CurrentUsers` instead of the payload, answers `403` for
-another school and holds `studentIds` to the same campus. It is not the general `AccessScope` resolver the
-bullets above propose — it is one service asking "whose school is this?" before it resolves a roster — but
-it proves the rule that resolver will apply: the session says who you are, the body only says what you want
+**First slices landed (phase 19 and the D19 follow-up).** The billing run refuses a campus that is not
+the caller's: `InvoiceBillingService.campus(Selector)` reads the session instead of the payload, answers
+`403` for another school and holds `studentIds` to the same campus. The second slice moved that rule into
+one seam, `security/SessionCampus` (`own()`, `resolve()`, `requireOwn()`), and applied it to every other
+school-office write — students, staff, school classes, the school-level accounts of `/api/users`, and the
+`schoolName` of an import row — so a school office writes its own campus without naming it, a `403` for
+another (or for a row that already sits in another), and an office above a school still names one.
+Neither is the general `AccessScope` resolver the bullets above propose (reads are still open); both
+prove the rule that resolver will apply: the session says who you are, the body only says what you want
 from what is yours.
 
 ### D10 — Import screen: route guard and manual column mapping
@@ -560,6 +667,11 @@ can be widened without touching the backend:
 | D19 | Invoice billing run | One term's invoices for a **selection**, not a page: `POST /api/invoices/bulk` takes `termId` + `currency` + the fee lines + a `selector` (the campus — taken from the session for a school office, which cannot name another — optionally a few of its class years) and an optional `studentIds` that narrows it, because a page holds 100 rows and a school is bigger — so the server resolves the roster from the enrollments of the term's academic year. Every student goes through `InvoiceService.create` in its own `REQUIRES_NEW` transaction behind a `SELECT … FOR UPDATE` on the student row (the `ImportService`/D11 argument: a batch may not be a second, laxer write path), a line without `amount` is priced from the national price list (D13) once up front so a missing price is one `400`, and `dryRun` runs the same statements then rolls each row back. No Flyway migration and no `SecurityConfig` change (`/api/invoices/**` was already the school office's column), and no unique `(student, term)` index: "already billed" is `onExisting: SKIP \| FAIL`, which makes a re-run idempotent. Rejected: a client-side loop over `POST /api/invoices` (the browser cannot enumerate a school), one endpoint per cohort (nothing to resolve), and silently dropping a student the caller named. Contract in `specs/10` §9, screen in `specs/30` §Billing run. | phase 19 |
 
 | D20 | Campus staff with a `type` | `lecturers` described teachers only, but a campus also employs the school office, the accountant, the librarian and the support staff, and all of them need the same profile and one sign-in account. `V5__staff_and_staff_type.sql` renames the table to `staff` (a rename, not a copy: ids, `user_id`s and `class_courses.lecturer_id` follow, and MariaDB/H2 carry the foreign keys) and adds `type ENUM('ACCOUNTANT','ADMINISTRATOR','LECTURER','LIBRARIAN','SUPPORT') NOT NULL DEFAULT 'LECTURER'` — the default is the backfill, since every existing row *was* a lecturer. `/api/staff` filters on `schoolId` and `staffType` and replaces `/api/lecturers`; `ClassCourseRequest.lecturerId` and the `class_courses.lecturer_id` column keep their names (the field is still the teacher, not any staff member) and `ClassCourseService` refuses a row whose `type` is not `LECTURER` (`400`). `AuthUserResponse.lecturerId` became `staffId` (`CurrentUser.serialVersionUID` 4). Rejected: a second table per trade (four profiles with the same columns), and a nullable `type` (a new row must say what it is). Documented in `specs/10` §2/§5/§8, `specs/11`, `specs/20`, `specs/21`, `specs/30`. | phase 20 |
+| D21 | Zone-to-school mapping | Which schools belong to a zone is a write the national office (owner of the zones) and the zonal office (owner of the schools) share, so it became its own column — `WriteArea.ZONE_SCHOOLS` (`zone-schools:write`: national, zonal, and every column for the super administrator) — rather than a widened `schools:write` (that would have handed the national office the whole school row and contradicted D12) or a union rule in the chain (a rule reads exactly one column). One body-less, idempotent command `PUT /api/zones/{zoneId}/schools/{schoolId}` answers the school's `ResourceResponse` and is a `404` for an unknown or soft-deleted zone or school; its rule is declared before `/api/zones/**` so the zonal office is not caught by the catalogue column. `?zoneId=` joined the shared list signature for `/api/schools`, and `/academics/zones` gained a *Schools in this zone* dialog (the members plus a picker gated on `useCan('zone-schools:write')`). Rejected: widening `WriteArea.SCHOOLS`, gating the command on `ZONES` alone, and a `SchoolRequest`-only edit path (the schools form stays the zonal office's). Row-level scoping is still T1c: a zonal office may still move any school, and unassigning a school is not offered. Documented in `specs/10` §2/§3/§7, `specs/11`, `specs/30`, `specs/31`. | phase 21 |
+
+| D22 | A person record provisions its own account | A student or a staff member needed an existing `userId`, so the school office had to create the login on `/system/users-and-roles` first and pick it from a list of every user of every campus — friction, and a way to attach the wrong account. Adding a person now creates the login in the same transaction: `UserService.personUsername` (first initial + surname, lower-cased, letters and digits only, `2`, `3`, … on collision), `UserService.INITIAL_PERSON_PASSWORD` (`password@123`, BCrypt-hashed, never echoed), the role fixed per resource (`STUDENT`, and `LECTURER` for every `StaffType` — the importer's rule, D20) and the profile's campus. The account is provisioned **after** `SessionCampus` resolves the campus, so a refused `400`/`403` body leaves no user behind; an explicit `userId` still links an existing account and an update naming none keeps the one already attached, so no second login is ever created. Rejected: keeping the picker optional with a "create account" checkbox (two code paths for the same school-office flow), and deriving the user on demand at first sign-in (a password nobody was told). The importer keeps its `username`/`password` columns — it is the one path where the caller chooses the credentials. Documented in `specs/10` §7/§8, `specs/11`, `specs/20`, `specs/30`, `specs/31`. | phase 22 |
+
+| D23 | The study year belongs to the enrolment | A `ClassAcademicYear` assumed every student in it was at the same level, but a repeater, a transfer or a fast-tracked student breaks that — and `uk_class_study_year` (one row per class and level) forbade the same class from appearing twice at one level. The level moved to the row that is per student: `student_enrollments.study_year` (`V6`, `INTEGER NOT NULL`, `CHECK (study_year >= 1)`, backfilled from the class year and required on `StudentEnrollmentRequest`), `class_academic_years.study_year` and `uk_class_study_year` dropped. `StudentEnrollmentService` refuses a level above the programme's `durationYears` (`400`), the enrollment list sorts by `studyYear`, and the rows that lost a sortable field sort on their relation instead (`class-academic-years` by `academicYear.startDate`, `class-courses` by `classAcademicYear.schoolClass.name`). Rejected: keeping the level on the class year and adding a per-enrolment override (two sources of truth for one value) and a separate level table (the enrolment already knows the student and the class year). Documented in `specs/00`, `specs/10`, `specs/11`, `specs/21`, `specs/31` and `README.md`. | phase 23 |
 
 ## Per-phase exit criteria
 

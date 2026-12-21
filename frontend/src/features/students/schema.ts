@@ -11,7 +11,6 @@ export const studentSchema = z.object({
   address: z.string(),
   phoneNumber: z.string(),
   schoolId: z.number().int().positive('School is required'),
-  userId: z.number().int().positive('User is required'),
 })
 
 export type StudentFormValues = z.infer<typeof studentSchema>

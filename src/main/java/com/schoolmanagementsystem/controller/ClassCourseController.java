@@ -43,6 +43,6 @@ public class ClassCourseController
                 Specifications.equal("id", filter.classCourseId()));
     }
     @Override protected Set<String> sortableFields() {
-        return sortableFields("course.name", "lecturer.lastName", "classAcademicYear.studyYear");
+        return sortableFields("course.name", "lecturer.lastName", "classAcademicYear.schoolClass.name");
     }
 }

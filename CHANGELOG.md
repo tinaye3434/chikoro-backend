@@ -14,6 +14,45 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ### Added
 
+- Backend: the study year moves to the enrolment (D23) - `V6__enrollment_study_year.sql` adds
+  `student_enrollments.study_year` (temporary `DEFAULT 1`, backfilled from the class-year row, the
+  default dropped, `CHECK (study_year >= 1)`), so two students of one class year can sit at different
+  levels (a repeater next to a promoted classmate). `StudentEnrollmentRequest` requires `studyYear`
+  (`@NotNull @Min(1)`; above the programme's `durationYears` is `400 "Study year exceeds programme
+  duration"`), the response carries it before `enrollmentDate`, and `/api/student-enrollments` sorts by
+  it. `MigrationStudyYearTests` seeds a `V5` database and proves the backfill, the dropped default and
+  the check; `BackendWorkflowTests.placesEachStudentAtItsOwnStudyYear` covers mixed levels, the bound
+  and the sort. (`pending`)
+- Frontend: the enrollments screen gains the level (D23) - a sortable *Study year* column, a required
+  number field in the dialog (default 1, `studyYear` in `StudentEnrollmentInput` and the zod schema), the
+  details-dialog row, and `studyYear` in `ENROLLMENT_SORT_FIELDS`; the class-year option label is now
+  `Class · Year`. (`pending`)
+- Backend: a student and a staff record bring their own sign-in account (D22) - `StudentRequest.userId`
+  and `StaffRequest.userId` become optional; left out, `StudentService`/`StaffService` call
+  `UserService.createPersonAccount(firstName, lastName, role, schoolId)` inside the same transaction,
+  after `SessionCampus` resolved the campus, so a `400`/`403` refused profile leaves no account behind.
+  The username is `personUsername(firstName, lastName)` (first initial + surname, lower-cased,
+  letters and digits only, `2`, `3`, … on collision), the password the `INITIAL_PERSON_PASSWORD`
+  constant (`password@123`, BCrypt-hashed, never echoed), the role `STUDENT` for a student and
+  `LECTURER` for every `StaffType`; an explicit `userId` and an edit that names none keep the existing
+  account. `POST /api/students` / `POST /api/staff` answer the account as `fields.user`.
+  (`SchoolScopeWorkflowTests.aPersonRecordProvisionsItsOwnAccount`.) (`pending`)
+- Frontend: the students and staff dialogs have no account picker (D22) - neither sends a `userId`;
+  create shows the credentials the server will derive (first initial + surname, `password@123`, mirrored
+  by `PERSON_INITIAL_PASSWORD` in `api/users.ts`) and edit names the account the person already signs in
+  with ("Signs in as …"). `listUserOptions()` and `queryKeys.userOptions` are deleted with the picker;
+  `staff-form-dialog.test.tsx` is new and `student-form-dialog.test.tsx` is rewritten. (`pending`)
+- Backend: the zone-to-school mapping (D21) - `WriteArea.ZONE_SCHOOLS` (`zone-schools:write`, granted to
+  the national and the zonal office beside the super administrator) gates one body-less, idempotent
+  `PUT /api/zones/{zoneId}/schools/{schoolId}` (`ZoneSchoolController`, `SchoolService.assignZone`,
+  `404` for an unknown or soft-deleted zone or school), declared **before** the `/api/zones/**`
+  catalogue rule so the zonal office is not refused; `?zoneId=` joins the shared list signature and
+  `SchoolController.specification()` filters `/api/schools` by it. (`pending`)
+- Frontend: the *Schools in this zone* dialog on `/academics/zones` (D21) - a `School` row button (not
+  `<Can>`-wrapped: reads are open) opens the zone's members (`GET /api/schools?zoneId=`) plus, for
+  `zone-schools:write`, a picker of the other schools that calls `assignSchoolToZone()` and invalidates
+  `['schools']`; `Permission` gains `zone-schools:write`, `SchoolListParams` gains `zoneId`, and
+  `school-assignment.ts` (+ test) holds the pure filtering and label logic. (`pending`)
 - Backend: seven roles in four offices (D16) - `RoleEnum` becomes `SUPER_ADMIN`, `NATIONAL_ADMIN`,
   `ZONAL_ADMIN`, `SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT`, with `Office.SYSTEM` for the
   break-glass account and `provisionableRoles()`; `SecurityConfig` re-cuts the writer matrix (roles super
@@ -408,6 +447,36 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ### Changed
 
+- Backend + frontend: the class year no longer carries a level (D23) -
+  `class_academic_years.study_year` and `uk_class_study_year` are gone, `ClassAcademicYearRequest` is
+  `schoolClassId` + `academicYearId` and `ClassAcademicYearService` keeps only the class-duration `400`;
+  on `/api/class-academic-years` the sortable field is the dotted `academicYear.startDate` (the screen's
+  column id and filter key follow) and `/api/class-courses` sorts by `classAcademicYear.schoolClass.name`
+  instead of the dropped `classAcademicYear.studyYear`. The class-years screen loses the *Study year*
+  column, form field and details row. (`pending`)
+- Backend + frontend: the school office's campus comes from the session on every school-office write
+  (D19, second slice of T1c) - `security/SessionCampus` (`own()`, `resolve()`, `requireOwn()`) is the
+  one seam and `InvoiceBillingService.campus` now delegates to it; `schoolId` is optional on
+  `StudentRequest`, `StaffRequest` and `SchoolClassRequest` (the office's own campus without naming it,
+  `403 "A school office writes its own students|staff|classes"` for another campus or an edit of a row of
+  another campus, `400 "A student|staff member|class needs a school"` for an office above a school that
+  names none); `UserService.applyScope` pins a school office's accounts to its own campus (`403 "A
+  school office provisions its own school"`, `400 "A school account needs a school"` for an office above
+  a school); `ImportService` resolves each row's `schoolName` the same way, gives the account it creates
+  the row's school, and reports a foreign school as one `FAILED` row (`importRow` catches
+  `ForbiddenException`). The SPA adds `useOwnSchool()`, a read-only campus line in the student, staff,
+  class and user forms, and a `ROLE_OFFICES`-driven scope field in the user form (`Zone` for a zonal
+  account, `School` for a school-level one); `SchoolScopeWorkflowTests` adds four cases (81 backend
+  tests), plus `student-form-dialog.test.tsx` and `user-form-dialog.test.tsx` (329 frontend tests).
+  (`pending`)
+
+- Frontend: the school office's sidebar is narrowed to its own school's work - under *Academic setup*
+  it lists only *Classes* and under *Billing* only *Invoices* and *Payments*, while its people,
+  results, users & roles, bulk import, help and settings screens stay and every other role is
+  unchanged; `sidebar-data.ts` gains `SENIOR_OFFICES` (super, national, zonal) and
+  `SENIOR_OFFICES_AND_LECTURERS` for the national catalogue (zones, schools, programmes, courses,
+  academic years & terms, fee types & structures), and `sidebar-data.test.ts` pins the school-office
+  URL set (325 frontend tests). (`pending`)
 - Backend + frontend: the billing run bills the caller's own campus (D19, first slice of T1c) -
   `BulkInvoiceRequest.Selector.schoolId` is optional, `InvoiceBillingService.campus(Selector)` takes the
   school from `CurrentUsers` and answers `403 "A school office bills its own school"` for another campus
@@ -522,6 +591,9 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ### Removed
 
+- API + schema: `study_year` from `class_academic_years` and `studyYear` from the
+  `/api/class-academic-years` response and payload (D23) - the level is `student_enrollments.study_year`
+  now. (`pending`)
 - API + UI: the `schoolId` filter on `/api/academic-years`, `/api/terms` and `/api/fee-structures`, the
   `schoolId` payload field on academic years and fee structures, and the `school` column/facet/form field
   on the two screens - the calendar and the price list are national (D13), so there is no school to filter

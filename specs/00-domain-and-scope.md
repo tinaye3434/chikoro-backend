@@ -1,6 +1,6 @@
 # 00 — Domain, scope and status
 
-Last verified: 2026-12-11
+Last verified: 2026-12-18
 
 ## Scope
 
@@ -15,17 +15,21 @@ unsafe methods also carry the CSRF header. The seven roles of `RoleEnum` (`SUPER
 and every resource has exactly one writer column: the super administrator writes every column, national
 writes the zones, the roles and the national catalogue, zonal writes the schools, the school office
 writes the people and the money of its school, the lecturer owns the marks and the attendance sessions,
-the class representative the attendance records, and `/api/users` is delegated downwards. Reads are open
-to every signed-in role. The contract is §7 of `10-api-contract.md`; the decisions are D12, D16 and D17
-in `ROADMAP.md`.
+the class representative the attendance records, and `/api/users` is delegated downwards. The
+zone-to-school mapping (`PUT /api/zones/{zoneId}/schools/{schoolId}`) is the one column the national
+and the zonal office share (D21). Reads are open to every signed-in role. The contract is §7 of
+`10-api-contract.md`; the decisions are D12, D16, D17 and D21 in `ROADMAP.md`.
 
 **Chain of offices.** National office → zones → schools → people. The national office sets the
-calendar, the programmes, the courses and the national price list; a zonal office creates and
-maintains the schools of its zone; the school office runs its own people, classes, attendance,
+calendar, the programmes, the courses and the national price list, and — with the zonal office — which
+schools belong to which zone (D21); a zonal office creates and maintains the schools of its zone; the
+school office runs its own people, classes, attendance,
 results and money. A lecturer writes the marks and opens the sessions, a class representative fills the
 register, and a student login only reads. Row-level scoping —
-*which* school or zone a caller may touch — is still open under T1c in `ROADMAP.md`, apart from the
-billing run, which already bills its own campus and refuses another.
+*which* school or zone a caller may touch — is still open under T1c in `ROADMAP.md` for reads; on the
+write side a school office's campus comes from its session everywhere (D19, `SessionCampus`): its
+students, staff, classes, accounts, import rows and billing run land on its own school, and naming
+another is a `403`.
 
 ## How the entities fit together
 
@@ -45,7 +49,8 @@ School ─┬─ AcademicYear ─ Term
 Rules of the graph worth remembering:
 
 - A `Term` belongs to an `AcademicYear`; a `ClassAcademicYear` links one `SchoolClass` to one
-  `AcademicYear` for a given `studyYear`.
+  `AcademicYear`, and a `StudentEnrollment` sits in a `ClassAcademicYear` at its own `studyYear`
+  (D23: the level is per student, so one class year can hold a repeater next to a promoted classmate).
 - A `ClassCourse` = (class-academic-year, course, staff member) — the teaching assignment. The staff row
   must be of type `LECTURER` (D20): the marks of the course belong to whoever teaches it.
 - `AttendanceRecord` hangs off an `AttendanceSession` (class-course + term + date).
@@ -69,7 +74,7 @@ Rules of the graph worth remembering:
 | --- | --- | --- | --- |
 | Uniqueness | `Role.name`, `User.username`, `AcademicYear.name` (national), `Term.termNumber` per year, `Programme.code`, `Course.code`, `FeeType.code`, `FeeStructure` per `(fee type, currency)` (national), `Payment.receiptNumber` | each `*Service` | `409` |
 | Uniqueness | one `ClassAcademicYear` per (class, year); one `ClassCourse` per (class-year, course); one coursework/annual result per (student, key); one attendance record per (student, session); one student/staff member per `User`; one enrolment per (student, class-year); duplicate student email | each `*Service` | `409` |
-| Calendar | `endDate` on/after `startDate`; term dates inside the academic year; attendance session inside the term; enrolment date inside the academic year; academic year inside the class duration; `studyYear` ≤ programme `durationYears` | `DomainSupport.ordered`, `TermService`, `AttendanceSessionService`, `StudentEnrollmentService`, `ClassAcademicYearService` | `400` |
+| Calendar | `endDate` on/after `startDate`; term dates inside the academic year; attendance session inside the term; enrolment date inside the academic year; academic year inside the class duration; enrolment `studyYear` ≥ 1 and ≤ programme `durationYears` | `DomainSupport.ordered`, `TermService`, `AttendanceSessionService`, `StudentEnrollmentService`, `ClassAcademicYearService` | `400` |
 | Marks | `0 ≤ mark ≤ maxMark`, `maxMark > 0` | `ResultSupport` | `400` |
 | Staff | a `ClassCourse` names a `staff` row whose `type` is `LECTURER`; the other types are profiles, not teaching qualifications (D20) | `ClassCourseService` | `400` |
 | Invoices | `totalAmount` = sum of active item amounts; `amountPaid` = sum of `COMPLETED` payments; `balance = total − paid`; status `UNPAID` (paid = 0) / `PARTIALLY_PAID` / `PAID` (paid ≥ total) | `InvoiceTotals.apply` | — |
@@ -92,7 +97,7 @@ serves the placeholder **inside that shell**; there is no feature folder for it 
 | --- | --- | --- | --- |
 | — | `/` | — (the home dashboard is static; the group dashboards only count) | `features/dashboard/home.tsx` |
 | Academics | `/academics` | counts over `/api/schools`, `/api/programmes`, `/api/courses`, `/api/academic-years`, `/api/school-classes`, `/api/class-academic-years`, `/api/class-courses` | dashboard, `features/dashboard/groups/academics.tsx` |
-| Academics | `/academics/zones` | `/api/zones` | **implemented** (`features/zones/`) — the simplest national module: no filter, `name`/`status` sort |
+| Academics | `/academics/zones` | `/api/zones`, `PUT /api/zones/{zoneId}/schools/{schoolId}`, `GET /api/schools?zoneId=` | **implemented** (`features/zones/`) — the simplest national module (no filter, `name`/`status` sort) plus the *Schools in this zone* dialog (D21) |
 | Academics | `/academics/schools` | `/api/schools` | **implemented** (`features/schools/`) |
 | Academics | `/academics/programmes` | `/api/programmes` | **implemented** (`features/programmes/`) |
 | Academics | `/academics/courses` | `/api/courses`, `/api/class-courses` | **implemented** (`features/courses/`, `features/class-courses/`) |
@@ -123,4 +128,5 @@ serves the placeholder **inside that shell**; there is no feature folder for it 
   either — it creates one resource, per student, through the same service a typed create uses.
   Authentication itself **is** in scope now
   (`security/`), and so is the per-role UI (the nav and the write affordances follow the session's
-  role); row-level scoping is not yet, apart from the billing run's campus guard (§9).
+  role); row-level scoping is not yet, apart from the campus a school office's writes take from its
+  session (`SessionCampus`, D19 — §7 and §9).

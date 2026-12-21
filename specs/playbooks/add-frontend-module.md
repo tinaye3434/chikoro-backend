@@ -138,8 +138,9 @@ Copy `features/students/index.tsx`, which already is the whole pattern:
 - `DataTableToolbar` with `showSearch={false}` (no backend `q` yet) and one faceted filter per
   filter the API **declares** in `../10-api-contract.md` — `BaseCrudController` accepts the same
   query params for every resource but a controller without a `specification()` override ignores
-  them, so a chip there would filter nothing (`/schools`, `/programmes` and `/courses` declare no
-  filters and have no chip). Feature modules keep their own `thing-form-dialog.tsx`.
+  them, so a chip there would filter nothing (`/schools` declares only `zoneId`, which the zones
+  dialog reads and no table column filters on, and `/programmes` and `/courses` declare none — those
+  pages have no chip). Feature modules keep their own `thing-form-dialog.tsx`.
 
 Every table interaction calls `onSearchChange` — never `setState` for page/size/sort/filter.
 

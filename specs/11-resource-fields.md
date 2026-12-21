@@ -1,6 +1,6 @@
 # 11 — Resource fields and request payloads
 
-Last verified: 2026-12-11
+Last verified: 2026-12-18
 
 Source of truth: `src/main/java/com/schoolmanagementsystem/dto/EntityMapper.java` (responses) and
 `src/main/java/com/schoolmanagementsystem/dto/*Request.java` (requests). If you add/remove a key
@@ -22,10 +22,10 @@ everything else is a JSON scalar. `id` + `audit` exist on every resource and are
 | `/api/programmes` | `programme` | `code`, `name`, `durationYears` |
 | `/api/courses` | `course` | `code`, `name` |
 | `/api/school-classes` | `schoolClass` | `name`, `school` **Ref**, `programme` **Ref**, `startAcademicYear` **Ref**, `endAcademicYear` **Ref** |
-| `/api/class-academic-years` | `classAcademicYear` | `studyYear`, `schoolClass` **Ref**, `academicYear` **Ref** |
+| `/api/class-academic-years` | `classAcademicYear` | `schoolClass` **Ref**, `academicYear` **Ref** |
 | `/api/staff` | `staff` | `firstName`, `lastName`, `gender` (`'M'`/`'F'`/null), `email`, `phoneNumber`, `type` (`StaffType`), `user` **Ref** → username, `school` **Ref** |
 | `/api/students` | `student` | `firstName`, `surname`, `email`, `studentNumber`, `address`, `phoneNumber`, `user` **Ref** → username, `school` **Ref** |
-| `/api/student-enrollments` | `studentEnrollment` | `student` **Ref** → student number, `classAcademicYear` **Ref** → *class name*, `enrollmentDate`, `status` (`EnrollmentStatus`) |
+| `/api/student-enrollments` | `studentEnrollment` | `student` **Ref** → student number, `classAcademicYear` **Ref** → *class name*, `studyYear` (the level this student sits at — D23), `enrollmentDate`, `status` (`EnrollmentStatus`), `classRepresentative` (boolean — D17) |
 | `/api/class-courses` | `classCourse` | `classAcademicYear` **Ref** → *class name*, `course` **Ref**, `lecturer` **Ref** → `"First Last"` |
 | `/api/attendance-sessions` | `attendanceSession` | `classCourse` **Ref** → *course name*, `term` **Ref**, `sessionDate` |
 | `/api/attendance-records` | `attendanceRecord` | `attendanceSessionId` **id**, `student` **Ref** → student number, `present` (boolean) |
@@ -46,7 +46,7 @@ everything else is a JSON scalar. `id` + `audit` exist on every resource and are
 | Quirk | Consequence |
 | --- | --- |
 | `attendanceRecord.attendanceSessionId`, `courseworkResult.classCourseId`, `annualExamResult.classCourseId`, `payment.invoiceId`, `invoiceItem.invoiceId` are **bare ids**, while other relations are `Ref` | To show a label you must fetch the related list and look the id up |
-| `studentEnrollment.classAcademicYear` and `classCourse.classAcademicYear` label the **class name**, not the study year | Two different class-academic-years for one class share a label |
+| `studentEnrollment.classAcademicYear` and `classCourse.classAcademicYear` label the **class name** only; the class year carries no study year (D23) | Two class-academic-years of one class in different academic years share a label — use the list's `academicYear` filter, the class-year option list, or `studentEnrollment.studyYear` for the level |
 | `classCourse.lecturer` label is `firstName + " " + lastName`; that label style is not used elsewhere | Don't parse it back into parts. The field is still named `lecturer` (the `class_courses.lecturer_id` column kept its name in D20) while the person is a `staff` row |
 | `payment.currency` comes from the invoice, not the payment row | A payment's currency cannot be edited |
 | `attendanceRecord.present` is named `present` but comes from the entity's `status` field | The query filter is `status=true\|false` |
@@ -62,16 +62,16 @@ a `field → message` object. Unannotated fields are optional; strings often acc
 | `/api/zones` | `name`*, `email` (valid email), `phoneNumber`, `address`, `status` (`ACTIVE`/`INACTIVE`, optional — see below) |
 | `/api/schools` | `name`*, `email` (valid email), `phoneNumber`, `address`, `status` (`ACTIVE`/`INACTIVE`, optional — see below), `zoneId` (optional: a zonal administrator's own zone is filled in) |
 | `/api/roles` | `name`* — one of the seven `RoleEnum` names |
-| `/api/users` | `username`*, `password` (min 8 — required on create, optional on update, write-only), `roleId`*, `zoneId`, `schoolId` |
+| `/api/users` | `username`*, `password` (min 8 — required on create, optional on update, write-only), `roleId`*, `zoneId`, `schoolId` (optional for a school office: its own campus) |
 | `/api/academic-years` | `name`*, `startDate`*, `endDate`* |
 | `/api/terms` | `name`*, `termNumber`* (≥1), `startDate`*, `endDate`*, `academicYearId`* |
 | `/api/programmes` | `code`*, `name`*, `durationYears`* (≥1) |
 | `/api/courses` | `code`*, `name`* |
-| `/api/school-classes` | `name`*, `schoolId`*, `programmeId`*, `startAcademicYearId`*, `endAcademicYearId`* |
-| `/api/class-academic-years` | `studyYear`* (≥1), `schoolClassId`*, `academicYearId`* |
-| `/api/staff` | `firstName`*, `lastName`*, `gender` (`'M'`/`'F'`), `email`* (valid), `phoneNumber`, `type`* (`StaffType`), `userId`*, `schoolId`* |
-| `/api/students` | `firstName`*, `surname`*, `email`* (valid), `address`, `phoneNumber`, `schoolId`*, `userId`* |
-| `/api/student-enrollments` | `studentId`*, `classAcademicYearId`*, `enrollmentDate`, `status` (`ENROLLED` default server-side), `classRepresentative` (boolean, default `false`: this student fills that class year's register, at most one active representative per class year — D17) |
+| `/api/school-classes` | `name`*, `schoolId` (optional for a school office: its own campus), `programmeId`*, `startAcademicYearId`*, `endAcademicYearId`* |
+| `/api/class-academic-years` | `schoolClassId`*, `academicYearId`* (must fall inside the class duration — `400` otherwise) |
+| `/api/staff` | `firstName`*, `lastName`*, `gender` (`'M'`/`'F'`), `email`* (valid), `phoneNumber`, `type`* (`StaffType`), `userId` (optional: left out, the server provisions the account — D22), `schoolId` (optional for a school office: its own campus) |
+| `/api/students` | `firstName`*, `surname`*, `email`* (valid), `address`, `phoneNumber`, `schoolId` (optional for a school office: its own campus), `userId` (optional: left out, the server provisions the account — D22) |
+| `/api/student-enrollments` | `studentId`*, `classAcademicYearId`*, `studyYear`* (≥1; above the programme's `durationYears` is `400` — D23), `enrollmentDate`, `status` (`ENROLLED` default server-side), `classRepresentative` (boolean, default `false`: this student fills that class year's register, at most one active representative per class year — D17) |
 | `/api/class-courses` | `classAcademicYearId`*, `courseId`*, `lecturerId`* (a `staff` row whose `type` is `LECTURER`; anything else is `400` — D20) |
 | `/api/attendance-sessions` | `classCourseId`*, `termId`*, `sessionDate`* |
 | `/api/attendance-records` | `attendanceSessionId`*, `studentId`*, `status`* (boolean → becomes `fields.present`) |
@@ -82,12 +82,34 @@ a `field → message` object. Unannotated fields are optional; strings often acc
 | `/api/invoices` | `studentId`*, `termId`*, `currency`*, `items`* (non-empty list of `{ feeTypeId*, amount* (>0) }`) |
 | `/api/invoices/bulk` | `dryRun`, `termId`*, `currency`*, `items`* (non-empty list of `{ feeTypeId*, amount (>0 when given) }`), `selector`* = `{ schoolId` (optional: defaults to the caller's own school; another campus is a `403`), `classAcademicYearIds` (ids; empty means every class of that campus in the term's academic year) }`, `studentIds` (narrows the selector; a student of another campus is one `FAILED` row), `onExisting` (`SKIP` default / `FAIL`) |
 | `/api/payments` | `invoiceId`*, `amount`* (>0), `receiptNumber` (blank → auto `RCT-…`), `status`* (`PENDING`/`COMPLETED`/`FAILED`) |
+| `/api/zones/{zoneId}/schools/{schoolId}` | **no body** — the two ids are the request (`PUT` only, D21); the answer is the school's `school` envelope with `fields.zone` now naming that zone |
 
 `/api/users` scope (decisions D12 and D16): a `SUPER_ADMIN` or `NATIONAL_ADMIN` account carries neither a
 zone nor a school, `zoneId` belongs to a `ZONAL_ADMIN`, and `schoolId` to a school-level role
 (`SCHOOL_ADMIN`, `LECTURER`, `CLASS_REP`, `STUDENT`). An account of a level that carries the wrong field
 answers `400` — a login belongs to one level, never two. Omitting a field keeps what the account already
-had.
+had. A school office provisions only its own campus (D19): `schoolId` is optional for it, another campus
+is a `403 "A school office provisions its own school"`, and an account that already sits in another
+campus is refused rather than moved. An office above a school must name the school of a school-level
+account (`400 "A school account needs a school"`); a call with no session at all (a fixture, the dev
+seed) keeps the leniency.
+
+`schoolId` on `/api/school-classes`, `/api/staff` and `/api/students` is the same rule (D19,
+`security/SessionCampus`): a school office's session supplies its own campus, naming another campus is a
+`403` (`"A school office writes its own students"`, `"…its own staff"`, `"…its own classes"`), and a row
+that already belongs to another campus answers the same `403` instead of being re-homed by an edit. An
+office above a school that leaves `schoolId` out is a `400` (`"A student needs a school"`, `"A staff member
+needs a school"`, `"A class needs a school"`).
+
+`userId` on `/api/staff` and `/api/students` is optional since D22: left out, the server creates the
+sign-in account in the same transaction and returns it as `fields.user` (`Ref` → username). The username
+is the first letter of the first name plus the surname, lower-cased and stripped to letters and digits
+(`John Smith` → `jsmith`), with `2`, `3`, … appended when the name is taken; the password is
+`password@123` (BCrypt-hashed, write-only, never echoed), the role is `STUDENT` for a student and
+`LECTURER` for every `StaffType` (D20), and the account sits in the profile's campus. Naming a `userId`
+still links that existing account, and an update that leaves it out keeps the account the person already
+has rather than provisioning a second one. The account is created **after** the campus is resolved, so a
+`400`/`403` refused profile leaves no account behind.
 
 `*` = required. Server-generated / server-owned values that must **never** be sent:
 `studentNumber` (auto), `invoiceNumber` (auto `INV-…`), `invoice.totalAmount`/`amountPaid`/

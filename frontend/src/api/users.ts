@@ -8,18 +8,37 @@ import type { Reference, ResourceResponse, SpringPage } from './types'
 type UserFields = {
   username: string
   role: Reference
+  /** `null` unless the role is zonal (D12). */
+  zone: Reference | null
+  /** `null` unless the role sits in a school. */
+  school: Reference | null
 }
 
 export type User = ResourceResponse<UserFields>
 
 /**
+ * The first password of an account the API provisions with a student or staff record (D22) - the
+ * server's `UserService.INITIAL_PERSON_PASSWORD`. The forms only show it; the school office hands it
+ * to the person and resets it here when they pick their own.
+ */
+export const PERSON_INITIAL_PASSWORD = 'password@123'
+
+/**
  * `password` is write-only (`specs/10-api-contract.md` §7): required on create,
  * and when it is blank on update the stored hash is kept. It never comes back.
+ *
+ * `zoneId` belongs to a zonal account and `schoolId` to a school-level one; the
+ * server refuses either on an office account (`400`) and sends an omitted scope
+ * back unchanged on update. A school office's accounts take the office's own
+ * campus whether or not `schoolId` is sent, and naming another campus is a `403`
+ * (D19).
  */
 export type UserInput = {
   username: string
   roleId: number
   password?: string
+  zoneId?: number
+  schoolId?: number
 }
 
 /** `/api/users` declares no filters, so there is no role/username param. */

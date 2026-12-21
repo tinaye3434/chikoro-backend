@@ -21,6 +21,8 @@ public enum WriteArea {
     CATALOGUE("catalogue:write"),
     /** Schools, which belong to a zone. */
     SCHOOLS("schools:write"),
+    /** Which schools belong to which zone: the column the national and the zonal office share (D21). */
+    ZONE_SCHOOLS("zone-schools:write"),
     /** The people, the classes and the money of one school. */
     SCHOOL_DATA("school-data:write"),
     /** Opening an attendance register. */

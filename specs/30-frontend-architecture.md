@@ -1,6 +1,6 @@
 # 30 — Frontend architecture
 
-Last verified: 2026-12-11
+Last verified: 2026-12-18
 
 `frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with eighteen real
 feature modules under `src/features/` — `zones`, `schools`, `programmes`, `courses`, `class-courses`,
@@ -15,7 +15,8 @@ the toolbar, with `listStaffOptions()` narrowing the offering form to `staffType
 filters) — schools carries exactly one relational field, its zone, so its dialog is the reference for a
 `Select` fed by a shared option loader (`listZoneOptions()`) while the table stays unfiltered.
 `/academics/zones` is the simplest of all: one national table, no relational field and no facet, with
-`alsoInvalidate: [['schools']]` on its writes because a school row shows its zone.
+`alsoInvalidate: [['schools']]` on its writes because a school row shows its zone; its *Schools in this
+zone* dialog is the reference for a command outside the CRUD save (D21).
 `/academics/academic-years` and `/finance/fees/structures` are the
 *de-specified* ones: the calendar and the price list are national (decision D13), so they have no school
 column and no filter at all. Assume the template parts are "vendor code you may delete but not restyle by
@@ -122,8 +123,8 @@ there are no flat module URLs and no redirects.
 Register a module **once**, in `navByGroup[groupId]`, with a `url` prefixed by `/${groupId}/`.
 `sidebar-data.test.ts` enforces unique ids, URLs **and section titles** (the shell keys on the title),
 one dashboard per group, every URL inside its own group prefix, that no role is left with an empty
-sidebar, and that no screen is unreachable for all seven roles at once; never restate a module list in
-a component.
+sidebar, that no screen is unreachable for all seven roles at once, and what each role sees (the
+school office's narrowed set is pinned exactly); never restate a module list in a component.
 
 ### Role-aware UI
 
@@ -132,12 +133,18 @@ one writer column), so the SPA only avoids offering what would `403`:
 
 - **Navigation is one registry, filtered by role.** Every entry may carry `roles: readonly RoleName[]`
   (`SUPER_ADMIN` | `NATIONAL_ADMIN` | `ZONAL_ADMIN` | `SCHOOL_ADMIN` | `LECTURER` | `CLASS_REP` |
-  `STUDENT`, from `api/auth.ts`). The arrays are built from four constants in the registry, so they are
-  not restated per entry: `ADMINISTRATORS` (the four offices, `OFFICE_ROLES`), then
-  `ADMINISTRATORS_AND_LECTURERS` (courses, classes, students, enrollments),
+  `STUDENT`, from `api/auth.ts`). The arrays are built from six constants in the registry, so they are
+  not restated per entry: `SENIOR_OFFICES` (the three offices above a school — super, national and
+  zonal — for the national catalogue: zones, schools, programmes, academic years & terms and fee types
+  & structures), `SENIOR_OFFICES_AND_LECTURERS` (courses), `ADMINISTRATORS` (the four offices, for
+  staff, users & roles and bulk import), `ADMINISTRATORS_AND_LECTURERS` (classes, enrollments),
   `REGISTER_KEEPERS` (students, attendance — the office, the lecturer and the representative) and
-  `ADMINISTRATORS_AND_STUDENTS` (invoices, payments). Marks (`/people/results`) and the workspace
-  screens (help center, settings) carry no `roles` at all: every role may read them.
+  `ADMINISTRATORS_AND_STUDENTS` (invoices, payments). The school office's sidebar is therefore
+  narrowed: *Classes* under Academic setup, *Invoices* and *Payments* under Billing, plus its people,
+  results, users & roles, bulk import, help and settings screens; the national catalogue and the price
+  list belong to the three offices above it (`sidebar-data.test.ts` pins that exact set). Marks
+  (`/people/results`) and the workspace screens (help center, settings) carry no `roles` at all: every
+  role may read them.
   `visibleNavGroups(groupId, role)` drops the entries the role may not reach, a collapsible that loses
   all its children, and a section that loses all its items; `visibleNavSections(role)` flattens the
   four groups for the one shell. `AppSidebar`, `CommandMenu` and `HomeDashboard` all call one of them
@@ -147,8 +154,9 @@ one writer column), so the SPA only avoids offering what would `403`:
   moment of extra nav.
 - **Write affordances come from the server's permission list.** `AuthUserResponse.permissions`
   (`RoleEnum.permissions()`: `zones:write`, `roles:write`, `users:write`, `catalogue:write`,
-  `schools:write`, `school-data:write`, `attendance-sessions:write`, `attendance-records:write`,
-  `results:write`, `imports:write`) is the whole gate. `features/auth/queries.ts#useCan(permission)`
+  `schools:write`, `zone-schools:write`, `school-data:write`, `attendance-sessions:write`,
+  `attendance-records:write`, `results:write`, `imports:write`) is the whole gate.
+  `features/auth/queries.ts#useCan(permission)`
   answers for one area and `<Can permission='…'>` (`components/crud/can.tsx`) wraps the per-row
   Edit/Delete/Reset buttons of every `columns.tsx`, with the permission of that resource's writer
   column — a national administrator reads the schools table without an Edit button, a zonal one gets
@@ -253,6 +261,26 @@ the pattern:
   `alsoInvalidate: [['invoices']]` to `useSaveMutation`/`useDeleteMutation` — never call
   `invalidateQueries` from a component.
 
+### A command outside the CRUD save (D21)
+
+`PUT /api/zones/{zoneId}/schools/{schoolId}` has no body and is not a `*Request` save, so it gets no
+create/update pair. The precedent is `ResetPasswordDialog`'s `POST /api/users/{id}/password`: the page
+holds a plain `useMutation` and invalidates the affected prefixes itself.
+
+- `/academics/zones` has a row button — the `School` icon, `aria-label='Schools in this zone'`, **not**
+  wrapped in `<Can>` — that opens `features/zones/zone-schools-dialog.tsx`. Every signed-in role may read
+  which schools a zone supervises; the dialog gates its form on `useCan('zone-schools:write')`
+  (national office, zonal office, super administrator) and shows a one-line explanation otherwise.
+- The dialog reads the members with `GET /api/schools?zoneId=` (`listSchools({ …, zoneId })`), and only
+  a permitted caller fetches the candidates (`enabled: open && canAssign && zoneId !== undefined`). The
+  candidate list is every active school minus the members: `assignableSchools()` and
+  `schoolOptionLabel()` live in `features/zones/school-assignment.ts` so `school-assignment.test.ts`
+  can cover the filtering and the `Name · Zone` label without a browser.
+- `assignSchoolToZone(zoneId, schoolId)` (`api/zones.ts`) answers the updated school; the mutation
+  invalidates `['schools']` — the members query is keyed `queryKeys.schools({ scope: 'zone-members', … })`
+  — toasts `"<school> is now in <zone>"`, clears the picker, and resets the pick on close from the
+  dialog's `onOpenChange` (no `setState` in an effect). Errors are toasted through `normalizeApiError`.
+
 ### URL as state (mandatory)
 
 Table page/size/sort/filters are **URL search params**, not `useState`:
@@ -285,7 +313,8 @@ backend `q` param. Column ids in `columns.tsx` **are** the backend sort field na
 The same honesty rule applies to filters: `BaseCrudController.list()` accepts `schoolId`, `status`,
 … for *every* resource, but a controller that does not override `specification()` silently ignores
 them. Render a faceted filter only for a filter the resource actually declares in
-`10-api-contract.md` — `/api/schools`, `/api/programmes` and `/api/courses` declare none, so those
+`10-api-contract.md` — `/api/schools` declares only `zoneId` (D21), which no table column filters on
+because the schools dialog reads it, and `/api/programmes` and `/api/courses` declare none, so those
 pages derive no `columnFilters` state and their toolbars carry column visibility only.
 
 Consequences: deep links and back/forward work, and the sort allow-list in `search.ts` is the
@@ -298,8 +327,8 @@ each:
 
 | Piece | File | Does |
 | --- | --- | --- |
-| API module | `src/api/auth.ts` | `signIn` (CSRF token first, then `POST /api/auth/login`), `fetchCurrentUser` (`GET /api/auth/me`, `401` → `null`), `signOut` (a `401` is tolerated), `isUnauthorized`, and the one role list the shell and the roles form read: `ROLE_NAMES` (seven names), `RoleName`, `ROLE_LABELS`, `OFFICE_ROLES`, `OFFICE_LABELS`, plus the `Permission` union the write gates use |
-| Session probe | `features/auth/queries.ts` | `currentUserQueryOptions` on `queryKeys.currentUser` — `retry: false`, `staleTime` of five minutes so a navigation is not a round trip; `useCurrentUser()` for the chrome, `useCan('<area>:write')` / `<Can>` for a resource's write affordances — the same gate a `PageHeading`'s `permission` uses |
+| API module | `src/api/auth.ts` | `signIn` (CSRF token first, then `POST /api/auth/login`), `fetchCurrentUser` (`GET /api/auth/me`, `401` → `null`), `signOut` (a `401` is tolerated), `isUnauthorized`, and the one role list the shell and the roles form read: `ROLE_NAMES` (seven names), `RoleName`, `ROLE_LABELS`, `OFFICE_ROLES`, `OFFICE_LABELS`, `ROLE_OFFICES` (role → office, mirroring `RoleEnum.office()`, which the user form reads to show the one scope field a role can have), plus the `Permission` union the write gates use |
+| Session probe | `features/auth/queries.ts` | `currentUserQueryOptions` on `queryKeys.currentUser` — `retry: false`, `staleTime` of five minutes so a navigation is not a round trip; `useCurrentUser()` for the chrome, `useOwnSchool()` for the campus a school office writes to (`AuthUserResponse.school`, `null` above a school), `useCan('<area>:write')` / `<Can>` for a resource's write affordances — the same gate a `PageHeading`'s `permission` uses |
 | Guard | `routes/_authenticated/route.tsx` | `beforeLoad` → `queryClient.ensureQueryData(currentUserQueryOptions)`; `null` throws `redirect({ to: '/sign-in', search: { redirect: location.href } })` |
 
 - **Every screen is guarded, `/` included**, because `/` is `routes/_authenticated/index.tsx`. An
@@ -316,9 +345,10 @@ each:
 - **An expired session is not an error toast.** `main.tsx` checks `isUnauthorized` in the query and
   mutation cache `onError`; a `401` sets `currentUser` to `null` and re-runs the router, so the guard
   bounces to `/sign-in` instead of every table rendering an error row.
-- **Not built yet**: row-level scoping (which school, which zone a caller may touch — T1c), and a zone
-  screen in the SPA (`/api/zones` exists and is covered by the shell's permission model, but no sidebar
-  entry renders it yet). The `zone`/`school` refs from the probe are what those screens will read.
+- **Not built yet**: row-level scoping (which school, which zone a caller may touch — T1c). The
+  `zone`/`school` refs from the probe are what those scopes will read; `/academics/zones` and its
+  *Schools in this zone* dialog already use them for their labels, and every school-office form locks its
+  campus to the probe's `school` (see *Forms*). Lists and facets are still open: the next T1c slice.
 ## Data fetching
 
 - One module per resource in `src/api/`, e.g. `students.ts`:
@@ -326,13 +356,14 @@ each:
   `StudentInput` (the `*Request` payload), `StudentListParams`, and plain `async` functions
   (`listStudents`, `createStudent`, `updateStudent`, `deleteStudent`).
   Option loaders shared by several modules live in `src/api/lookups.ts`
-  (`listSchoolOptions`, `listUserOptions`, built on `listOptions`) and map to `{ id, label }`.
+  (`listSchoolOptions`, `listFeeTypeOptions`, built on `listOptions`) and map to `{ id, label }`.
   They are suffixed `…Options` because `listSchools`/`listUsers` in the per-resource modules are the
-  pageable list endpoints.
+  pageable list endpoints. There is no `listUserOptions`: the students and staff forms derive their
+  account instead of picking one (D22).
 - Query keys are centralised in `src/api/query-keys.ts`. List keys take the params object
   (`queryKeys.students(params)`, `queryKeys.schools(params)`, `queryKeys.programmes(params)`,
   `queryKeys.courses(params)`), detail keys take the id (`queryKeys.student(id)`), and static option
-  keys are constants (`queryKeys.schoolOptions`, `queryKeys.userOptions`). Add a key **before**
+  keys are constants (`queryKeys.schoolOptions`, `queryKeys.feeTypeOptions`; no `userOptions`, D22). Add a key **before**
   writing the `useQuery`; option keys stay under the resource prefix (`['schools', …]`) so saving a
   record invalidates the option lists with it. Ship a `getX` only if a detail route consumes it —
   `getClassCourse` (the attendance roster) is the only one in the repo today, and `/schools`,
@@ -374,8 +405,25 @@ fields — `/programmes` and `/courses` are the reference for that path, because
   `type XFormValues = z.infer<typeof schema>`; messages are written for humans.
 - `useForm<XFormValues>({ resolver: zodResolver(schema), defaultValues })`; ids are `number` in the
   schema, so `Select`s convert `String` ↔ `Number` explicitly.
-- The dialog receives option lists (`schools`, `users`) from the page's queries and is disabled until
-  they resolve; the page owns the mutation (`mutateAsync`), the dialog owns only local form state.
+- The dialog receives option lists (`schools`, `zones`, `feeTypes`, …) from the page's queries and is
+  disabled until they resolve; the page owns the mutation (`mutateAsync`), the dialog owns only local
+  form state.
+- **The campus of a school-office write is not a choice.** `useOwnSchool()` reads
+  `AuthUserResponse.school`: the student, staff, class and user dialogs show the campus as a read-only
+  line ("Your office writes its own campus.") and send its id, and only an office above a school gets the
+  `Select` — the server takes the school from the session either way (D19, `10-api-contract.md` §7). The
+  list pages keep their `School` facet over every school, because reads stay open until the next T1c
+  slice.
+- **A student or staff record brings its own sign-in account** (D22): neither form has an account
+  picker, and neither sends a `userId`. Create shows the derived credentials in one line — first initial
+  + surname and `PERSON_INITIAL_PASSWORD` (`api/users.ts`, the mirror of the server constant) — and
+  edit names the account the person already signs in with (`fields.user.label`, "Signs in as … . Reset
+  the password from Users & roles."), because the server keeps that account. The `users` option loader
+  is gone with the picker (`api/lookups.ts` has no `listUserOptions()`); the tests are
+  `features/students/student-form-dialog.test.tsx` and `features/staff/staff-form-dialog.test.tsx`.
+- The user form's scope field follows the selected role's office (`ROLE_OFFICES`): a `ZONAL_ADMIN` gets
+  the `Zone` picker, a school-level role the `School` picker (or the read-only campus line), the super and
+  national offices none — and only the one field that applies is sent (`zoneId` or `schoolId`).
 - Create vs update is the same component with `student`/`record = null` meaning "create".
 - A nested collection (`items`) is edited with `useFieldArray`, submitted whole, and previewed with a
   client-side sum the server recomputes — see [Nested collections](#nested-collections).
@@ -520,7 +568,8 @@ status labels and the `invoiceTotal()` preview, and `features/payments/schema.te
 payment schema, the blank-receipt rule and `PAYMENT_STATUS_LABELS`; `payments/search.test.ts` also
 proves `invoicePaymentsSearch()` survives `parsePaymentSearch` (a drill-down URL round-trips).
 `src/components/layout/data/sidebar-data.test.ts` guards the nav registry (unique ids and URLs,
-every URL inside its group prefix) and `src/context/search-provider.test.tsx` covers the palette over
+every URL inside its group prefix, the school office's narrowed URL set)
+and `src/context/search-provider.test.tsx` covers the palette over
 that registry. `features/imports/csv.test.ts` holds the bulk-import codec (no `search.test.ts` — the
 screen has no URL state), so its parsing and row-mapping rules are tested without a route.
 

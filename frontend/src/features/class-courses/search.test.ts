@@ -48,7 +48,7 @@ describe('parseClassCourseSearch', () => {
     for (const sort of [
       'course.name,asc',
       'lecturer.lastName,asc',
-      'classAcademicYear.studyYear,desc',
+      'classAcademicYear.schoolClass.name,desc',
     ]) {
       expect(parseClassCourseSearch({ sort }).sort).toBe(sort)
     }

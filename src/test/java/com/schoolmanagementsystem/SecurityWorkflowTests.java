@@ -36,6 +36,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -437,6 +438,24 @@ class SecurityWorkflowTests {
     }
 
     /**
+     * The zone-to-school mapping is a column of its own (D21): the national office may assign a school
+     * to a zone although it may not edit the school, the zonal office and the super administrator keep
+     * it, and the school office - which owns the school row itself - is refused. Neither id exists, so
+     * a granted caller reaches the handler and is answered 404, which is how the column is proved
+     * without a fixture.
+     */
+    @Test
+    void theZoneToSchoolMappingIsSharedByTheTwoOfficesThatOwnItsSides() throws Exception {
+        assertPut("/api/zones/999999/schools/999999", NATIONAL, 404);
+        assertPut("/api/zones/999999/schools/999999", ZONAL, 404);
+        assertPut("/api/zones/999999/schools/999999", SUPER, 404);
+        assertPut("/api/zones/999999/schools/999999", SCHOOL, 403);
+        assertPut("/api/zones/999999/schools/999999", LECTURER, 403);
+        assertPut("/api/zones/999999/schools/999999", CLASS_REP, 403);
+        assertPut("/api/zones/999999/schools/999999", STUDENT, 403);
+    }
+
+    /**
      * The super administrator writes every column through the one leading rule (D16 and
      * {@code WriteArea}): each request carries an empty body, so a granted caller reaches bean
      * validation (400) while a refused one is stopped by the chain before the body is read (403).
@@ -452,6 +471,9 @@ class SecurityWorkflowTests {
                 "/api/attendance-records", "/api/coursework-results", "/api/annual-exam-results")) {
             assertPost(path, SUPER, 400);
         }
+        // The one column whose write is a body-less command (D21): the super administrator reaches
+        // the handler, which answers 404 for the two ids that do not exist.
+        assertPut("/api/zones/999999/schools/999999", SUPER, 404);
     }
 
 
@@ -463,6 +485,13 @@ class SecurityWorkflowTests {
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
+                .andExpect(status().is(expectedStatus));
+    }
+
+    /** A body-less command: an allowed caller reaches the handler, a refused one is stopped (403). */
+    private void assertPut(String path, RequestPostProcessor caller, int expectedStatus)
+            throws Exception {
+        mvc.perform(put(path).with(caller).with(csrf()))
                 .andExpect(status().is(expectedStatus));
     }
 }

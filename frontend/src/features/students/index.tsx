@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-table'
 import { Plus } from 'lucide-react'
 import { normalizeApiError } from '@/api/client'
-import { listSchoolOptions, listUserOptions } from '@/api/lookups'
+import { listSchoolOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import {
   createStudent,
@@ -74,10 +74,6 @@ export function StudentsPage({ search, onSearchChange }: Props) {
   const schoolsQuery = useQuery({
     queryKey: queryKeys.schoolOptions,
     queryFn: listSchoolOptions,
-  })
-  const usersQuery = useQuery({
-    queryKey: queryKeys.userOptions,
-    queryFn: listUserOptions,
   })
 
   const saveMutation = useSaveMutation<StudentInput>({
@@ -236,7 +232,7 @@ export function StudentsPage({ search, onSearchChange }: Props) {
               setEditing(null)
               setFormOpen(true)
             }}
-            disabled={schoolsQuery.isPending || usersQuery.isPending}
+            disabled={schoolsQuery.isPending}
           >
             <Plus />
             Add student
@@ -336,7 +332,6 @@ export function StudentsPage({ search, onSearchChange }: Props) {
         open={formOpen}
         student={editing}
         schools={schoolsQuery.data ?? []}
-        users={usersQuery.data ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>
           saveMutation.mutateAsync({ id: editing?.id ?? null, input })

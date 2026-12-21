@@ -1,9 +1,11 @@
 import { apiClient } from './client'
 import type { Reference, ResourceResponse, SpringPage } from './types'
 
-/** Internal shape; `ClassAcademicYear` is the public type consumers import. */
+/**
+ * Internal shape; `ClassAcademicYear` is the public type consumers import. The
+ * level a student sits at lives on the enrolment (D23), not on this row.
+ */
 type ClassAcademicYearFields = {
-  studyYear: number
   schoolClass: Reference
   academicYear: Reference
 }
@@ -11,12 +13,10 @@ type ClassAcademicYearFields = {
 export type ClassAcademicYear = ResourceResponse<ClassAcademicYearFields>
 
 /**
- * `ClassAcademicYearService` also rejects `studyYear` above the programme's
- * `durationYears` and an academic year outside the class duration (400); one
- * row per (class, study year) and per (class, academic year) is a 409.
+ * `ClassAcademicYearService` rejects an academic year outside the class
+ * duration (400) and a second row for one (class, academic year) is a 409.
  */
 export type ClassAcademicYearInput = {
-  studyYear: number
   schoolClassId: number
   academicYearId: number
 }

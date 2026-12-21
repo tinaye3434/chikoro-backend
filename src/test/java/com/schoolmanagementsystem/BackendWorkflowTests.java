@@ -40,6 +40,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -92,6 +93,10 @@ class BackendWorkflowTests {
         return delete(url).with(ADMIN).with(csrf());
     }
 
+    private static MockHttpServletRequestBuilder adminPut(String url) {
+        return put(url).with(ADMIN).with(csrf());
+    }
+
     /** The canonical roles are seeded at start-up; tests only look them up. */
     private Long roleId(RoleEnum role) {
         return roleRepository
@@ -128,12 +133,12 @@ class BackendWorkflowTests {
         ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
                 "Class " + suffix, school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
         ResourceResponse lecturer = staff.create(new StaffRequest(
                 "John", "Smith", 'M', "lecturer" + suffix + "@example.com", null,
                 StaffType.LECTURER, lecturerUser.id(), school.id()));
         enrollments.create(new StudentEnrollmentRequest(
-                student.id(), classYear.id(), LocalDate.of(2026, 1, 2), null));
+                student.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null));
         ResourceResponse classCourse = classCourses.create(
                 new ClassCourseRequest(classYear.id(), course.id(), lecturer.id()));
         ResourceResponse session = sessions.create(new AttendanceSessionRequest(
@@ -181,6 +186,72 @@ class BackendWorkflowTests {
         ResourceResponse unscoped = schools.create(new SchoolRequest(
                 "Unscoped School", null, null, null, StatusEnum.ACTIVE));
         assertNull(unscoped.fields().get("zone"));
+    }
+
+    /**
+     * The zone-to-school mapping (D21): one body-less, idempotent command puts a school in a zone, the
+     * same command again is a no-op, another zone moves it, and an unknown zone, a soft-deleted zone
+     * or an unknown school is a 404.
+     */
+    @Test
+    @Transactional
+    void assignsASchoolToAZoneThroughTheZone() throws Exception {
+        ResourceResponse east = zones.create(
+                new ZoneRequest("East Zone", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse west = zones.create(
+                new ZoneRequest("West Zone", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse retired = zones.create(
+                new ZoneRequest("Retired Zone", null, null, null, StatusEnum.ACTIVE));
+        zones.delete(retired.id());
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Mapped School", null, null, null, StatusEnum.ACTIVE));
+
+        MockMvc mvc = mvc();
+        mvc.perform(adminPut("/api/zones/" + east.id() + "/schools/" + school.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(school.id()))
+                .andExpect(jsonPath("$.fields.zone.id").value(east.id()))
+                .andExpect(jsonPath("$.fields.zone.label").value("East Zone"));
+        mvc.perform(adminPut("/api/zones/" + east.id() + "/schools/" + school.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fields.zone.id").value(east.id()));
+        mvc.perform(adminPut("/api/zones/" + west.id() + "/schools/" + school.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fields.zone.label").value("West Zone"));
+
+        mvc.perform(adminPut("/api/zones/999999/schools/" + school.id()))
+                .andExpect(status().isNotFound());
+        mvc.perform(adminPut("/api/zones/" + retired.id() + "/schools/" + school.id()))
+                .andExpect(status().isNotFound());
+        mvc.perform(adminPut("/api/zones/" + west.id() + "/schools/999999"))
+                .andExpect(status().isNotFound());
+    }
+
+    /**
+     * `?zoneId=` on the schools list (D21): the schools of one zone and nothing else, so the
+     * "Schools in this zone" dialog reads one page of exactly its members.
+     */
+    @Test
+    @Transactional
+    void filtersSchoolsByZone() throws Exception {
+        ResourceResponse north = zones.create(
+                new ZoneRequest("North Filter Zone", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse south = zones.create(
+                new ZoneRequest("South Filter Zone", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse inNorth = schools.create(new SchoolRequest(
+                "North Filter School", null, null, null, StatusEnum.ACTIVE, north.id()));
+        schools.create(new SchoolRequest(
+                "South Filter School", null, null, null, StatusEnum.ACTIVE, south.id()));
+        schools.create(new SchoolRequest("Loose Filter School", null, null, null, StatusEnum.ACTIVE));
+
+        MockMvc mvc = mvc();
+        mvc.perform(adminGet("/api/schools").param("zoneId", north.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(inNorth.id()));
+        mvc.perform(adminGet("/api/schools").param("zoneId", "999999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
     }
 
     /**
@@ -447,9 +518,9 @@ class BackendWorkflowTests {
         ResourceResponse second = classes.create(new SchoolClassRequest(
                 "Class CAY 2", school.id(), programme.id(), year.id(), nextYear.id()));
         ResourceResponse firstLink = classYears.create(
-                new ClassAcademicYearRequest(1, first.id(), year.id()));
-        classYears.create(new ClassAcademicYearRequest(2, first.id(), nextYear.id()));
-        classYears.create(new ClassAcademicYearRequest(1, second.id(), year.id()));
+                new ClassAcademicYearRequest(first.id(), year.id()));
+        classYears.create(new ClassAcademicYearRequest(first.id(), nextYear.id()));
+        classYears.create(new ClassAcademicYearRequest(second.id(), year.id()));
 
         MockMvc mvc = mvc();
         mvc.perform(adminGet("/api/class-academic-years")
@@ -459,7 +530,7 @@ class BackendWorkflowTests {
         mvc.perform(adminGet("/api/class-academic-years")
                         .param("schoolClassId", first.id().toString())
                         .param("academicYearId", year.id().toString())
-                        .param("sort", "studyYear,desc"))
+                        .param("sort", "academicYear.startDate,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(firstLink.id()));
@@ -490,15 +561,15 @@ class BackendWorkflowTests {
         ResourceResponse secondClass = classes.create(new SchoolClassRequest(
                 "Class ENR 2", school.id(), programme.id(), year.id(), nextYear.id()));
         ResourceResponse firstLink = classYears.create(
-                new ClassAcademicYearRequest(1, firstClass.id(), year.id()));
+                new ClassAcademicYearRequest(firstClass.id(), year.id()));
         ResourceResponse secondLink = classYears.create(
-                new ClassAcademicYearRequest(1, secondClass.id(), nextYear.id()));
+                new ClassAcademicYearRequest(secondClass.id(), nextYear.id()));
 
         // One ENROLLED row per academic year, so the same student can hold both.
         ResourceResponse firstEnrollment = enrollments.create(new StudentEnrollmentRequest(
-                student.id(), firstLink.id(), LocalDate.of(2026, 1, 2), null));
+                student.id(), firstLink.id(), 1, LocalDate.of(2026, 1, 2), null));
         enrollments.create(new StudentEnrollmentRequest(
-                student.id(), secondLink.id(), LocalDate.of(2027, 1, 2), null));
+                student.id(), secondLink.id(), 2, LocalDate.of(2027, 1, 2), null));
 
         MockMvc mvc = mvc();
         mvc.perform(adminGet("/api/student-enrollments")
@@ -516,6 +587,63 @@ class BackendWorkflowTests {
                         .param("classAcademicYearId", "999999"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    /**
+     * D23: the study year lives on the enrolment, not on the class year, so two students of one class
+     * year can sit at different levels (a repeater next to a promoted classmate). The level is
+     * required, positive and bounded by the programme's duration, and the list sorts by it.
+     */
+    @Test
+    void placesEachStudentAtItsOwnStudyYear() throws Exception {
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Study Year School", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse programme =
+                programmes.create(new ProgrammeRequest("STY", "Programme STY", 2));
+        ResourceResponse year = years.create(new AcademicYearRequest(
+                "2026-STY", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
+                "Class STY", school.id(), programme.id(), year.id(), year.id()));
+        ResourceResponse classYear = classYears.create(
+                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
+        ResourceResponse repeater = studentIn(school, "study_repeater", "Repeater");
+        ResourceResponse advanced = studentIn(school, "study_advanced", "Advanced");
+        ResourceResponse newcomer = studentIn(school, "study_newcomer", "Newcomer");
+
+        ResourceResponse first = enrollments.create(new StudentEnrollmentRequest(
+                repeater.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null));
+        enrollments.create(new StudentEnrollmentRequest(
+                advanced.id(), classYear.id(), 2, LocalDate.of(2026, 1, 2), null));
+        assertEquals(1, first.fields().get("studyYear"));
+
+        // The level cannot go past the programme's duration.
+        BusinessValidationException tooHigh = assertThrows(BusinessValidationException.class,
+                () -> enrollments.create(new StudentEnrollmentRequest(
+                        newcomer.id(), classYear.id(), 3, LocalDate.of(2026, 1, 2), null)));
+        assertEquals("Study year exceeds programme duration", tooHigh.getMessage());
+
+        MockMvc mvc = mvc();
+        mvc.perform(adminGet("/api/student-enrollments")
+                        .param("classAcademicYearId", classYear.id().toString())
+                        .param("sort", "studyYear,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].fields.studyYear").value(2))
+                .andExpect(jsonPath("$.content[1].fields.studyYear").value(1));
+        mvc.perform(adminPost("/api/student-enrollments")
+                        .contentType("application/json")
+                        .content("{\"studentId\":" + repeater.id()
+                                + ",\"classAcademicYearId\":" + classYear.id()
+                                + ",\"enrollmentDate\":\"2026-01-02\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message.studyYear").exists());
+        mvc.perform(adminPost("/api/student-enrollments")
+                        .contentType("application/json")
+                        .content("{\"studentId\":" + repeater.id()
+                                + ",\"classAcademicYearId\":" + classYear.id()
+                                + ",\"studyYear\":0,\"enrollmentDate\":\"2026-01-02\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message.studyYear").exists());
     }
 
     /** A second student of the same school, for the representative rule below. */
@@ -542,21 +670,21 @@ class BackendWorkflowTests {
         ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
                 "Class REP 1", school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
         ResourceResponse firstStudent = studentIn(school, "rep_first", "First");
         ResourceResponse secondStudent = studentIn(school, "rep_second", "Second");
 
         ResourceResponse representative = enrollments.create(new StudentEnrollmentRequest(
-                firstStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null, true));
+                firstStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null, true));
         assertThrows(ConflictException.class, () -> enrollments.create(
                 new StudentEnrollmentRequest(
-                        secondStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null, true)));
+                        secondStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null, true)));
 
         // Clearing the flag frees the class year again, so the duty can be handed over.
         enrollments.update(representative.id(), new StudentEnrollmentRequest(
-                firstStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null, false));
+                firstStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null, false));
         ResourceResponse second = enrollments.create(new StudentEnrollmentRequest(
-                secondStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null, true));
+                secondStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null, true));
         assertEquals(Boolean.TRUE, second.fields().get("classRepresentative"));
     }    @Test
     void filtersAndSortsClassCoursesByYearCourseAndStaff() throws Exception {
@@ -574,7 +702,7 @@ class BackendWorkflowTests {
         ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
                 "Class OFF", school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
         ResourceResponse lecturerA = staff.create(new StaffRequest(
                 "Grace", "Hopper", 'F', "grace@example.com", null,
                 StaffType.LECTURER, firstUser.id(), school.id()));
@@ -611,7 +739,7 @@ class BackendWorkflowTests {
                 .andExpect(jsonPath("$.content[1].fields.course.label").value("Zoology"));
         mvc.perform(adminGet("/api/class-courses")
                         .param("classAcademicYearId", classYear.id().toString())
-                        .param("sort", "classAcademicYear.studyYear,desc"))
+                        .param("sort", "classAcademicYear.schoolClass.name,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
         mvc.perform(adminGet("/api/class-courses").param("sort", "lecturer,asc"))
@@ -659,7 +787,7 @@ class BackendWorkflowTests {
         ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
                 "Class TYP", school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
         ResourceResponse course = courses.create(new CourseRequest("TYP1", "Course TYP 1"));
         BusinessValidationException refused = assertThrows(
                 BusinessValidationException.class,
@@ -684,7 +812,7 @@ class BackendWorkflowTests {
         ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
                 "Class SEF", school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
         ResourceResponse lecturer = staff.create(new StaffRequest(
                 "Ada", "Byron", 'F', "ada.session@example.com", null,
                 StaffType.LECTURER, lecturerUser.id(), school.id()));
@@ -759,7 +887,7 @@ class BackendWorkflowTests {
         ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
                 "Class REC", school.id(), programme.id(), year.id(), year.id()));
         ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(1, schoolClass.id(), year.id()));
+                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
         ResourceResponse lecturer = staff.create(new StaffRequest(
                 "Alan", "Kay", 'M', "alan.record@example.com", null,
                 StaffType.LECTURER, lecturerUser.id(), school.id()));
@@ -771,9 +899,9 @@ class BackendWorkflowTests {
         ResourceResponse session = sessions.create(new AttendanceSessionRequest(
                 offering.id(), term.id(), LocalDate.of(2026, 2, 1)));
         enrollments.create(new StudentEnrollmentRequest(
-                presentStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null));
+                presentStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null));
         enrollments.create(new StudentEnrollmentRequest(
-                absentStudent.id(), classYear.id(), LocalDate.of(2026, 1, 2), null));
+                absentStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null));
         ResourceResponse presentRecord = attendance.create(new AttendanceRecordRequest(
                 session.id(), presentStudent.id(), true));
         ResourceResponse absentRecord = attendance.create(new AttendanceRecordRequest(

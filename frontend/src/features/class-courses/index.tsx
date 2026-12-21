@@ -72,7 +72,7 @@ type Props = {
  * sort keys here, so the map is explicit.
  */
 const FILTER_IDS = {
-  classYear: 'classAcademicYear.studyYear',
+  classYear: 'classAcademicYear.schoolClass.name',
   course: 'course.name',
   lecturer: 'lecturer.lastName',
 } as const

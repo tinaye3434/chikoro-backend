@@ -13,9 +13,10 @@ type ClassYearColumnActions = {
 
 /**
  * Column definitions for the class years table. Column ids **are** the backend
- * sort field names: `useServerSort` writes them straight into `?sort=`. Only
- * `studyYear` is sortable (see `CLASS_YEAR_SORT_FIELDS`); `schoolClass` and
- * `academicYear` are the faceted filter columns.
+ * sort field names: `useServerSort` writes them straight into `?sort=`. The
+ * academic-year column sorts on the related row's start date
+ * (`academicYear.startDate`, see `CLASS_YEAR_SORT_FIELDS`) and `schoolClass` is
+ * the other faceted filter column.
  */
 export function classYearColumns({
   onView,
@@ -24,29 +25,24 @@ export function classYearColumns({
 }: ClassYearColumnActions): ColumnDef<ClassAcademicYear>[] {
   return [
     {
-      id: 'studyYear',
-      accessorFn: (classYear) => classYear.fields.studyYear,
-      enableHiding: false,
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title='Study year' />
-      ),
-      cell: ({ row }) => (
-        <span className='font-medium'>{row.original.fields.studyYear}</span>
-      ),
-    },
-    {
       id: 'schoolClass',
       accessorFn: (classYear) => classYear.fields.schoolClass.label,
       enableSorting: false,
       enableHiding: false,
       header: () => <span>Class</span>,
+      cell: ({ row }) => (
+        <span className='font-medium'>
+          {row.original.fields.schoolClass.label}
+        </span>
+      ),
     },
     {
-      id: 'academicYear',
+      id: 'academicYear.startDate',
       accessorFn: (classYear) => classYear.fields.academicYear.label,
-      enableSorting: false,
       enableHiding: false,
-      header: () => <span>Academic year</span>,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title='Academic year' />
+      ),
     },
     {
       id: 'updatedAt',

@@ -27,14 +27,15 @@ export type EnrollmentSearch = {
 
 /**
  * The frontend half of `StudentEnrollmentController.sortableFields()`: the base
- * allow-list (`id`, `createdAt`, `updatedAt`) plus `enrollmentDate` and
- * `status`. Everything else (`student`, `classAcademicYear`) is unsortable
+ * allow-list (`id`, `createdAt`, `updatedAt`) plus `studyYear`, `enrollmentDate`
+ * and `status`. Everything else (`student`, `classAcademicYear`) is unsortable
  * because it is a join, not a column.
  */
 export const ENROLLMENT_SORT_FIELDS = [
   'id',
   'createdAt',
   'updatedAt',
+  'studyYear',
   'enrollmentDate',
   'status',
 ] as const

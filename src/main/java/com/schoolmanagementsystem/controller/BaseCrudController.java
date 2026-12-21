@@ -74,7 +74,8 @@ public abstract class BaseCrudController<E extends BaseEntity, Q, O> {
             @RequestParam(required = false) Long classAcademicYearId,
             @RequestParam(required = false) Long courseId,
             @RequestParam(required = false) Long lecturerId,
-            @RequestParam(required = false) String staffType) {
+            @RequestParam(required = false) String staffType,
+            @RequestParam(required = false) Long zoneId) {
         int safePage = Math.max(0, page);
         int safeSize = Math.max(1, Math.min(size, 100));
         QueryParameters parameters = new QueryParameters(
@@ -90,7 +91,8 @@ public abstract class BaseCrudController<E extends BaseEntity, Q, O> {
                 classAcademicYearId,
                 courseId,
                 lecturerId,
-                staffType);
+                staffType,
+                zoneId);
         return service.list(
                 PageRequest.of(safePage, safeSize, parseSort(sort)), specification(parameters));
     }
