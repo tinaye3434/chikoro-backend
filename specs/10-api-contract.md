@@ -1,6 +1,6 @@
 # 10 — API contract
 
-Last verified: 2026-12-18
+Last verified: 2026-12-26
 
 Applies to every endpoint under `/api`. Backend source of truth:
 `src/main/java/com/schoolmanagementsystem/controller/BaseCrudController.java` and
@@ -47,7 +47,13 @@ The frontend types only those eight keys (`SpringPage<T>` in `frontend/src/api/t
 
 `/api/invoices` returns `InvoiceResponse`, **not** `ResourceResponse`:
 `{ id, invoiceNumber, school: Reference, student: Reference, term: Reference, currency,
-totalAmount, amountPaid, balance, status, items: [{ id, feeType: Reference, amount }], audit }`.
+totalAmount, amountPaid, balance, status, items: [{ id, feeType: Reference, quantity, unitPrice, amount }], audit }`.
+
+An invoice item request supplies `amount` as the unit price and may supply `quantity` as a whole
+number from 1 to 2,147,483,647. Omitted or null quantity defaults to 1. The server rounds the unit
+price to cents (half-up), rejects a rounded price below 0.01, and multiplies by quantity. Response
+items expose the unit price separately, with `amount` equal to the line total. The invoice total is
+the sum of those lines. An edit still cannot reduce the invoice total below completed payments.
 
 This is a deliberate exception, not a gap (decision D3 in `ROADMAP.md`): an invoice is an aggregate
 whose items and derived totals belong to the row, so `/finance/invoices` models the flat shape
@@ -62,6 +68,9 @@ and a per-row verdict describe an operation, not a row of data. Details in §8.
 
 `POST /api/invoices/bulk` answers `BulkInvoiceReport` instead of the envelope — a billing run names a
 roster and reports what became of every student in it. Details in §9.
+
+`POST /api/student-enrollments/bulk` returns a `BulkEnrollmentReport` for the students and starting classes
+in one enrollment run. Section 10 describes the workflow and the history and roster responses.
 
 ## 2. Verbs and status codes
 
@@ -99,7 +108,6 @@ the zonal office writes `/api/schools/**`.
 | `invoiceId` | long | — | idem |
 | `academicYearId` | long | — | idem |
 | `schoolClassId` | long | — | idem |
-| `classAcademicYearId` | long | — | idem |
 | `courseId` | long | — | idem |
 | `lecturerId` | long | — | idem (the class-course teacher; the column keeps its name after the `staff` rename, D20) |
 | `staffType` | string | — | `StaffType` name, case-insensitive (`lecturer`); unknown value → `400`. |
@@ -122,11 +130,11 @@ base signature). Never rely on a filter the matrix does not list.
 | `programmes` | — | `code`, `name`, `durationYears` |
 | `courses` | — | `code`, `name` |
 | `school-classes` | `schoolId` | `name` |
-| `class-academic-years` | `schoolId` (via class), `schoolClassId`, `academicYearId` | `academicYear.startDate` |
 | `staff` | `schoolId`, `staffType` | `firstName`, `lastName`, `email`, `type` |
 | `students` | `schoolId`, `studentId` (row id) | `firstName`, `surname`, `email`, `studentNumber` |
-| `student-enrollments` | `schoolId` (via student), `studentId`, `classAcademicYearId`, `status` | `studyYear`, `enrollmentDate`, `status` |
-| `class-courses` | `schoolId` (via class), `classCourseId` (row id), `classAcademicYearId`, `courseId`, `lecturerId` | `course.name`, `lecturer.lastName`, `classAcademicYear.schoolClass.name` |
+| `student-enrollments` | `schoolId` (via student), `studentId`, `programmeId`, `academicYearId`, `status` | `studyYear`, `enrollmentDate`, `status` |
+| `student-class-placements` | `schoolId` (via enrolment), `studentId`, `studentEnrollmentId`, `academicYearId`, `termId`, `schoolClassId`, `classRepresentative` | `term.startDate`, `schoolClass.name` |
+| `class-courses` | `schoolId` (via class), `classCourseId` (row id), `schoolClassId`, `termId`, `courseId`, `lecturerId` | `term.startDate`, `course.name`, `lecturer.lastName`, `schoolClass.name` |
 | `attendance-sessions` | `schoolId`, `termId`, `classCourseId` | `sessionDate` |
 | `attendance-records` | `schoolId`, `studentId`, `attendanceSessionId`, `status` (`true`/`false`) | `status` |
 | `coursework-results` | `schoolId`, `studentId`, `termId`, `classCourseId`, `status` (`ResultStatus`) | `mark`, `maxMark`, `status` |
@@ -139,8 +147,8 @@ base signature). Never rely on a filter the matrix does not list.
 The frontend mirrors the sort allow-lists in the `sort` regex of each route's
 `validateSearch` (see `31-frontend-backend-sync.md`). A sort key may be **dotted** (`course.name`): it
 is a JPA property path on the resource's own entity, so ordering happens on the related row. The path
-may cross more than one relation — `classAcademicYear.schoolClass.name` sorts the offerings by class
-name.
+may cross more than one relation — `classCourse.schoolClass.school.name` would sort sessions by campus,
+for example.
 
 ## 4. Errors
 
@@ -183,7 +191,7 @@ frontend's `normalizeApiError` still tolerates its absence.
 | --- | --- | --- |
 | `StatusEnum` | `ACTIVE`, `INACTIVE` | `School.status`, `Zone.status` |
 | `StaffType` | `LECTURER`, `ADMINISTRATOR`, `ACCOUNTANT`, `LIBRARIAN`, `SUPPORT` | `Staff.type` (D20) — only `LECTURER` may be assigned to a class course |
-| `EnrollmentStatus` | `ENROLLED`, `COMPLETED`, `WITHDRAWN` | `StudentEnrollment.status` |
+| `EnrollmentStatus` | `ENROLLED`, `COMPLETED`, `WITHDRAWN`, `DEFERRED` | Programme enrollment lifecycle |
 | `InvoiceStatus` | `UNPAID`, `PARTIALLY_PAID`, `PAID` | `Invoice.status` (server-derived) |
 | `PaymentStatus` | `PENDING`, `COMPLETED`, `FAILED` | `Payment.status` (client-supplied) |
 | `CurrencyEnum` | `USD`, `ZWG`, `ZAR` | `FeeStructure.currency`, `Invoice.currency`, `Payment.currency` (from its invoice) |
@@ -235,8 +243,8 @@ deactivates the accounts that held it. `office` collapses the seven to four leve
 (decision D12): a zonal administrator carries its zone, everyone below the national office carries a
 school, and a system or national administrator carries neither (`null`). `studentId`/`staffId` name
 the `students`/`staff` row behind the account (`null` unless the role has one) and `classRepOf`
-lists the class years a class representative fills the register for as `[{id,label}]` — empty for every
-other role (D17).
+lists the classes a class representative fills the register for as `[{id,label}]`, the label being
+`Class - Academic year` and the id the class id (D17, D24) — empty for every other role.
 
 `permissions` lists the write areas this session may act in — `zones:write`, `roles:write`,
 `users:write`, `catalogue:write`, `schools:write`, `zone-schools:write`, `school-data:write`,
@@ -261,9 +269,9 @@ every rule below is enforced on the server. The password is never returned anywh
 | `NATIONAL_ADMIN` | `POST`/`PUT`/`DELETE` on the national catalogue: `/api/zones/**`, `/api/academic-years/**`, `/api/terms/**`, `/api/programmes/**`, `/api/courses/**`, `/api/fee-types/**`, `/api/fee-structures/**` |
 | `ZONAL_ADMIN` | `POST`/`PUT`/`DELETE` on `/api/schools/**` |
 | `NATIONAL_ADMIN` or `ZONAL_ADMIN` | `PUT /api/zones/{zoneId}/schools/{schoolId}` — the zone-to-school mapping, a column of its own (`zone-schools:write`, D21): the national office may move a school into a zone although `/api/schools/**` stays the zonal office's, and the school office is refused. Its rule sits **before** the `/api/zones/**` row above in `SecurityConfig`, so a zonal caller reaches it |
-| `SCHOOL_ADMIN` | `POST`/`PUT`/`DELETE` on `/api/school-classes/**`, `/api/class-academic-years/**`, `/api/class-courses/**`, `/api/students/**`, `/api/staff/**`, `/api/student-enrollments/**`, `/api/invoices/**`, `/api/payments/**` — the people, the classes and the money |
+| `SCHOOL_ADMIN` | `POST`/`PUT`/`DELETE` on `/api/school-classes/**`, `/api/class-courses/**`, `/api/students/**`, `/api/staff/**`, `/api/student-enrollments/**`, `/api/invoices/**`, `/api/payments/**` — the people, the classes and the money |
 | `SCHOOL_ADMIN` or `LECTURER` | `POST`/`PUT`/`DELETE` on `/api/attendance-sessions/**` — a register is opened by the office or by the lecturer teaching the course |
-| those two or `CLASS_REP` | `POST`/`PUT`/`DELETE` on `/api/attendance-records/**` — those three, or the class representative of that class year (D17) |
+| those two or `CLASS_REP` | `POST`/`PUT`/`DELETE` on `/api/attendance-records/**` — those three, or the class representative of that class for that academic year (D17) |
 | `LECTURER` | `POST`/`PUT`/`DELETE` on `/api/coursework-results/**`, `/api/annual-exam-results/**` — marks are the lecturer's own (D16) |
 | nobody (`403`) | any other write under `/api/**` — a new resource must be given a writer office in `SecurityConfig`; there is no "signed in may write" fallback |
 | any signed-in role | `GET` on every other `/api/**` path, `/api/imports` and `/api/imports/{resource}` included |
@@ -472,7 +480,7 @@ own.
 
 ## 9. Billing run
 
-One term's invoice for every enrolled student of a school (or a few of its class years) — decision D19.
+One term's invoice for every enrolled student of a school (or a few of its classes) — decisions D19, D24.
 The campus is the caller's own for a school office: it comes from the session, not from the body.
 Source: `POST /api/invoices/bulk` in `controller/InvoiceController.java` +
 `service/InvoiceBillingService.java`; the screen is `/finance/invoices/billing`
@@ -484,8 +492,9 @@ Source: `POST /api/invoices/bulk` in `controller/InvoiceController.java` +
 
 **Why the server resolves the roster.** A page holds at most 100 rows, so the browser cannot enumerate a
 school. The request names a campus — or, from a school office, omits it and lets the session say which —
-plus optionally a few class years; the server reads the enrollments of the term's academic year and
-`studentIds` only narrows that result. Only an `ENROLLED` student of the term's academic year is billed —
+plus optionally a few of its classes; the server reads the enrollments of those classes for the term's
+academic year and `studentIds` only narrows that result (D24: a class is a static row, so the term's year
+picks which enrolment of it is billed). Only an `ENROLLED` student of the term's academic year is billed —
 one-off cases stay on `POST /api/invoices`, which is unchanged.
 
 **Why the campus comes from the session.** A request body cannot say who is asking, so `schoolId` is a
@@ -497,28 +506,29 @@ other school-office write (§7), and what is still open is the read side.
 ```json
 { "dryRun": true,
   "termId": 4, "currency": "USD",
-  "items": [ { "feeTypeId": 2 }, { "feeTypeId": 3, "amount": 15.00 } ],
-  "selector": { "schoolId": 1, "classAcademicYearIds": [7, 8] },
+  "items": [ { "feeTypeId": 2 }, { "feeTypeId": 3, "amount": 15.00, "quantity": 3 } ],
+  "selector": { "schoolId": 1, "schoolClassIds": [7, 8] },
   "studentIds": [42, 43],
   "onExisting": "SKIP" }
 ```
 
 - `termId`, `currency` and `items` are required; `items` is non-empty.
-- `selector` is a campus plus optional class years. `schoolId` is optional: it defaults to the caller's own
+- `selector` is a campus plus optional classes. `schoolId` is optional: it defaults to the caller's own
   school, a school office that names another campus is a `403` (`"A school office bills its own school"`),
   and an office with no school of its own — the system administrator — must name one (`400 "A billing run
-  needs a school"`). An empty or absent `classAcademicYearIds` means "the whole campus in the term's
-  academic year"; a class year outside that campus or academic year is one batch-level `400`
-  (`"Class year 7 belongs to another school"`, `"Class year 7 is not part of the term's academic year"`)
+  needs a school"`). An empty or absent `schoolClassIds` means "the whole campus in the term's academic
+  year"; a class outside that campus, soft-deleted, or one whose start-to-end range does not include the
+  term's academic year is refused as one batch-level error (`404 "School class not found: 7"`,
+  `400 "Class 7 belongs to another school"`, `400 "Class 7 is not part of the term's academic year"`)
   instead of a silent retarget.
 - `studentIds` narrows the resolved roster. An id the selector does not resolve is reported as a `FAILED`
-  row (`"Not enrolled in the selected class years"`, `"Not enrolled for this term"`) — never dropped. A
+  row (`"Not enrolled in the selected classes"`, `"Not enrolled for this term"`) — never dropped. A
   student of another campus is `FAILED "Student belongs to another school"` even when named directly, so
   the narrow list cannot be used to cross campuses; the enrollment messages above win only when the
   student is not enrolled for that term at all.
-- A line **without** `amount` takes the national price list (`fee_structures`, D13) for its fee type and
-  currency; the amount is copied onto the invoice's items, so a later price change never rewrites an
-  issued bill. A fee type with no price stops the whole run (`400`), not the rows one by one.
+- A line **without** `amount` takes the national price list (`fee_structures`, D13) as its unit price.
+  The same quantity and resolved unit price apply to that line on every student's invoice. Later
+  price-list changes do not rewrite issued invoices. A fee type with no price stops the whole run.
 - `onExisting` is `SKIP` (the default) or `FAIL`. Neither the schema nor the API forbids two invoices for
   one `(student, term)`, so this is a per-request policy, not a unique index: `SKIP` makes a re-run after
   a partial failure bill exactly the students still missing an invoice.
@@ -555,4 +565,51 @@ other school-office write (§7), and what is still open is the read side.
 one refusal that is not per row: it is the whole batch saying "that campus is not yours", and it arrives
 before a single student is read.
 
+## 10. Continuous enrollment, class history and progression
 
+An initial enrollment names the student, programme, starting academic year, study level and class.
+Only one enrollment can be active per student. The enrollment list returns the latest annual row
+per continuous enrollment. `GET /api/student-enrollments/years` lists all annual rows for mark entry;
+annual exam results continue to use the annual row ID as `studentEnrollmentId`.
+
+`GET /api/student-enrollments/{id}/history` returns `{ assignments, years }`. Assignment dates are
+inclusive at the start and exclusive at the end. Attendance rosters use the session date
+(`GET /api/attendance-sessions/{id}/roster`), coursework and exam eligibility use overlap with the
+offering term, and billing uses the first eligible assignment in the term.
+
+School-office writes use the student's campus. POST `/{id}/transfer` takes
+`{schoolClassId, effectiveDate}`; `/{id}/interrupt` takes `{status, effectiveDate}` with
+`DEFERRED` or `WITHDRAWN`; `/{id}/re-enroll` takes the initial enrollment payload and links the
+return to the interrupted enrollment. `/{id}/reconcile` accepts the transfer payload to resolve
+incomplete legacy class history. `/{id}/representative` takes `{assigned}` for the current class.
+Term placement writes and generic enrollment update/delete are retired.
+
+`POST /api/student-enrollments/bulk` accepts `{dryRun, schoolId?, academicYearId, programmeId,
+studyYear, enrollmentDate?, students[]}`. Each student is `{studentId, schoolClassId}`. A request
+contains 1–500 rows. Each row uses the same validations as single enrollment and commits independently.
+Dry runs roll back the same writes. The report retains `VALID`, `CREATED`, `SKIPPED`, and `FAILED`
+per row, including the enrollment ID when available.
+
+Once every distinct eligible annual course has a passing result, progression creates the next
+year's study record or completes the enrollment at the final level. The pass mark is 50%.
+Missing calendar years leave the decision awaiting the next year. A later invalidation opens a
+review while retaining the applied outcome. A school office resolves reviews at
+`POST /api/progression-reviews/{id}/resolve` with `{action, reason}`; `REVERSE` requires the
+absence of dependent academic and billing records.
+
+## 11. Role dashboard
+
+`GET /api/dashboard` is a signed-in snapshot for the current role. It returns
+`{ role, scope, term, metrics, sections }`. `term` is a reference or null, each metric is
+`{ label, value }` with a display-ready string value, and each section is
+`{ title, emptyMessage, rows }`. Rows have `label`, `detail` and an optional
+`attendanceSessionId` for a register link or `count` for a zone or school comparison.
+Each section contains up to five rows.
+
+The server derives scope from the live account, linked person and current class assignment.
+System and national offices see network summaries, zonal offices see their zone, school offices
+see their campus, lecturers see their own offerings, representatives see their class, and learners
+see their own records. The endpoint takes no scope parameters. Missing scope produces an empty
+dashboard for that account. Outstanding balances are grouped by currency. Registers use the roster
+on the session date and omit upcoming sessions. When there is no active current term, term-based
+panels are omitted and other summaries remain available.

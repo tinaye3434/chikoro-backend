@@ -13,6 +13,7 @@ describe('parseAttendanceSessionSearch', () => {
       sort: ATTENDANCE_SESSION_DEFAULT_SORT,
       termId: undefined,
       classCourseId: undefined,
+      rosterSessionId: undefined,
     })
   })
 
@@ -24,6 +25,7 @@ describe('parseAttendanceSessionSearch', () => {
         sort: 'sessionDate,asc',
         termId: '3',
         classCourseId: '9',
+        rosterSessionId: '17',
       })
     ).toEqual({
       page: 1,
@@ -31,6 +33,7 @@ describe('parseAttendanceSessionSearch', () => {
       sort: 'sessionDate,asc',
       termId: 3,
       classCourseId: 9,
+      rosterSessionId: 17,
     })
   })
 
@@ -49,6 +52,10 @@ describe('parseAttendanceSessionSearch', () => {
   it('drops ids that are not positive integers', () => {
     expect(
       parseAttendanceSessionSearch({ termId: 'abc', classCourseId: 0 })
-    ).toMatchObject({ termId: undefined, classCourseId: undefined })
+    ).toMatchObject({
+      termId: undefined,
+      classCourseId: undefined,
+      rosterSessionId: undefined,
+    })
   })
 })

@@ -1,5 +1,6 @@
 import type { LinkProps } from '@tanstack/react-router'
 import {
+  Home,
   BookOpen,
   CalendarDays,
   ClipboardCheck,
@@ -73,6 +74,11 @@ export const moduleGroupById: Record<ModuleGroupId, ModuleGroup> = {
   people: peopleGroup,
   finance: financeGroup,
   system: systemGroup,
+}
+
+const dashboardSection: NavGroup = {
+  title: 'Dashboard',
+  items: [{ title: 'Dashboard', url: '/', icon: Home }],
 }
 
 /**
@@ -333,7 +339,20 @@ export function visibleNavGroups(
  * single navigation and differ only by the entries their `roles` arrays keep.
  */
 export function visibleNavSections(role: RoleName | undefined): NavGroup[] {
-  return moduleGroups.flatMap((group) => visibleNavGroups(group.id, role))
+  return [
+    dashboardSection,
+    ...moduleGroups.flatMap((group) => visibleNavGroups(group.id, role)),
+  ]
+}
+
+/** Flat role-filtered module links for dashboards and launchers. */
+export function moduleShortcuts(
+  groupId: ModuleGroupId,
+  role: RoleName | undefined
+) {
+  return visibleNavGroups(groupId, role).flatMap((section) =>
+    section.items.flatMap((item) => item.items ?? [item])
+  )
 }
 
 function visibleItems(items: NavItem[], role: RoleName | undefined): NavItem[] {

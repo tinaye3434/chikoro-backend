@@ -4,7 +4,8 @@ import { z } from 'zod'
  * The API field is `status` but it is a boolean: `true` means the student was
  * present. `attendanceSessionId` and `studentId` are `@NotNull` on the backend;
  * a duplicate (session, student) pair is a `409` and a student who is not
- * actively `ENROLLED` in that class year is a `400` — both arrive as messages.
+ * actively `ENROLLED` in that class for the term's academic year is a `400` —
+ * both arrive as messages.
  */
 export const attendanceRecordSchema = z.object({
   attendanceSessionId: z

@@ -28,7 +28,6 @@ export type CourseworkResult = ResourceResponse<CourseworkResultFields>
 export type CourseworkResultInput = {
   studentId: number
   classCourseId: number
-  termId: number
   mark: number
   maxMark: number
 }

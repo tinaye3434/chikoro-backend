@@ -17,6 +17,8 @@ import com.schoolmanagementsystem.repository.PaymentRepository;
 import com.schoolmanagementsystem.repository.StudentRepository;
 import com.schoolmanagementsystem.repository.TermRepository;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,9 +71,13 @@ public class InvoiceService extends BaseCrudService<Invoice, InvoiceResponse> {
         Student student = require(studentRepository, request.studentId(), "Student");
         Term term = require(termRepository, request.termId(), "Term");
 
-        BigDecimal total = request.items().stream()
-                .map(InvoiceItemRequest::amount)
+        List<InvoiceItem> items = request.items().stream().map(line -> item(invoice, line)).toList();
+        BigDecimal total = items.stream()
+                .map(InvoiceItem::lineTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (total.precision() > 38) {
+            throw new BusinessValidationException("Invoice total exceeds the supported amount");
+        }
         if (total.compareTo(completedPayments) < 0) {
             throw new BusinessValidationException(
                     "Invoice total cannot be less than completed payments");
@@ -81,22 +87,35 @@ public class InvoiceService extends BaseCrudService<Invoice, InvoiceResponse> {
         invoice.setStudent(student);
         invoice.setTerm(term);
         invoice.setCurrency(request.currency());
-        replaceItems(invoice, request);
+        invoice.getItems().forEach(item -> item.setActive(false));
+        invoice.getItems().addAll(items);
         invoice.setTotalAmount(total);
         InvoiceTotals.apply(invoice, completedPayments);
         return toResponse(invoiceRepository.save(invoice));
     }
 
-    private void replaceItems(Invoice invoice, InvoiceRequest request) {
-        invoice.getItems().forEach(item -> item.setActive(false));
-        for (InvoiceItemRequest requestedItem : request.items()) {
-            InvoiceItem item = new InvoiceItem();
-            item.setInvoice(invoice);
-            item.setFeeType(require(
-                    feeTypeRepository, requestedItem.feeTypeId(), "Fee type"));
-            item.setAmount(requestedItem.amount());
-            invoice.getItems().add(item);
+    private InvoiceItem item(Invoice invoice, InvoiceItemRequest requested) {
+        BigDecimal unitPrice = requested.amount().setScale(2, RoundingMode.HALF_UP);
+        if (unitPrice.signum() <= 0) {
+            throw new BusinessValidationException("Unit price must be at least 0.01");
         }
+        InvoiceItem item = new InvoiceItem();
+        item.setInvoice(invoice);
+        item.setFeeType(require(feeTypeRepository, requested.feeTypeId(), "Fee type"));
+        item.setAmount(unitPrice);
+        item.setQuantity(quantityOrOne(requested.quantity()));
+        return item;
+    }
+
+    static int quantityOrOne(BigDecimal value) {
+        if (value == null) return 1;
+        try {
+            int quantity = value.intValueExact();
+            if (quantity > 0) return quantity;
+        } catch (ArithmeticException ignored) {
+            // A fractional quantity or a value outside the stored integer range.
+        }
+        throw new BusinessValidationException("Quantity must be a whole number between 1 and 2147483647");
     }
 
     private Invoice lockActive(Long id) {

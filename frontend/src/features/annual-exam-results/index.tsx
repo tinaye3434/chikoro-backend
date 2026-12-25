@@ -17,7 +17,10 @@ import {
   type AnnualExamResultInput,
 } from '@/api/annual-exam-results'
 import { normalizeApiError } from '@/api/client'
-import { listClassCourseOptions, listStudentOptions } from '@/api/lookups'
+import {
+  listCourseOptions,
+  listStudentEnrollmentYearOptions,
+} from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import { RESULT_STATUSES } from '@/api/result-status'
 import { useServerSort } from '@/hooks/use-server-sort'
@@ -71,7 +74,7 @@ type Props = {
  */
 const FILTER_IDS = {
   student: 'student',
-  classCourse: 'classCourse',
+  course: 'course',
   status: 'status',
 } as const
 
@@ -85,13 +88,13 @@ export function AnnualExamResultsPage({ search, onSearchChange }: Props) {
     queryKey: queryKeys.annualExamResults(search),
     queryFn: () => listAnnualExamResults(search),
   })
-  const studentsQuery = useQuery({
-    queryKey: queryKeys.studentOptions,
-    queryFn: listStudentOptions,
+  const enrollmentsQuery = useQuery({
+    queryKey: queryKeys.studentEnrollments('options'),
+    queryFn: listStudentEnrollmentYearOptions,
   })
-  const classCoursesQuery = useQuery({
-    queryKey: queryKeys.classCourseOptions,
-    queryFn: listClassCourseOptions,
+  const coursesQuery = useQuery({
+    queryKey: queryKeys.courseOptions,
+    queryFn: listCourseOptions,
   })
 
   const saveMutation = useSaveMutation<AnnualExamResultInput>({
@@ -143,20 +146,17 @@ export function AnnualExamResultsPage({ search, onSearchChange }: Props) {
   // The URL is the only filter state: back/forward and deep links stay honest.
   const columnFilters = useMemo<ColumnFiltersState>(() => {
     const filters: ColumnFiltersState = []
-    if (search.studentId)
+    if (search.studentEnrollmentId)
       filters.push({
         id: FILTER_IDS.student,
-        value: [String(search.studentId)],
+        value: [String(search.studentEnrollmentId)],
       })
-    if (search.classCourseId)
-      filters.push({
-        id: FILTER_IDS.classCourse,
-        value: [String(search.classCourseId)],
-      })
+    if (search.courseId)
+      filters.push({ id: FILTER_IDS.course, value: [String(search.courseId)] })
     if (search.status)
       filters.push({ id: FILTER_IDS.status, value: [search.status] })
     return filters
-  }, [search.classCourseId, search.status, search.studentId])
+  }, [search.courseId, search.status, search.studentEnrollmentId])
 
   const onColumnFiltersChange: OnChangeFn<ColumnFiltersState> = (updater) => {
     const next =
@@ -173,42 +173,26 @@ export function AnnualExamResultsPage({ search, onSearchChange }: Props) {
     }
     const rawStatus = readValue(FILTER_IDS.status)
     onSearchChange({
-      studentId: readId(FILTER_IDS.student),
-      classCourseId: readId(FILTER_IDS.classCourse),
+      studentEnrollmentId: readId(FILTER_IDS.student),
+      courseId: readId(FILTER_IDS.course),
       // Only an enum name may reach the URL; anything else clears the facet.
       status: RESULT_STATUSES.find((value) => value === rawStatus),
       page: 0,
     })
   }
 
-  // A row carries the bare `classCourseId`, so this map is the only way to name
-  // the offering in a cell.
-  const classCourseLabels = useMemo(
-    () =>
-      new Map(
-        (classCoursesQuery.data ?? []).map((offering) => [
-          offering.id,
-          offering.label,
-        ])
-      ),
-    [classCoursesQuery.data]
-  )
-
   // Column ids are the backend sort keys, so a header click maps 1:1.
   const columns = useMemo(
     () =>
-      annualExamResultColumns(
-        {
-          onView: setViewing,
-          onEdit: (result) => {
-            setEditing(result)
-            setFormOpen(true)
-          },
-          onDelete: setDeleting,
+      annualExamResultColumns({
+        onView: setViewing,
+        onEdit: (result) => {
+          setEditing(result)
+          setFormOpen(true)
         },
-        classCourseLabels
-      ),
-    [classCourseLabels]
+        onDelete: setDeleting,
+      }),
+    []
   )
 
   const page = resultsQuery.data
@@ -236,13 +220,10 @@ export function AnnualExamResultsPage({ search, onSearchChange }: Props) {
     }
   }, [ensurePageInRange, totalPages])
 
-  const studentFilterOptions = (studentsQuery.data ?? []).map((student) => ({
+  const studentFilterOptions = (enrollmentsQuery.data ?? []).map((student) => ({
     label: student.label,
     value: String(student.id),
   }))
-  const classCourseFilterOptions = (classCoursesQuery.data ?? []).map(
-    (offering) => ({ label: offering.label, value: String(offering.id) })
-  )
   const statusFilterOptions = RESULT_STATUSES.map((status) => ({
     label: RESULT_STATUS_LABELS[status],
     value: status,
@@ -250,13 +231,8 @@ export function AnnualExamResultsPage({ search, onSearchChange }: Props) {
 
   const detailRows: DetailRow[] = viewing
     ? [
-        { label: 'Student number', value: viewing.fields.student.label },
-        {
-          label: 'Offering',
-          value:
-            classCourseLabels.get(viewing.fields.classCourseId) ??
-            `Offering #${viewing.fields.classCourseId}`,
-        },
+        { label: 'Enrolment', value: viewing.fields.studentEnrollment.label },
+        { label: 'Course', value: viewing.fields.course.label },
         { label: 'Mark', value: formatMark(viewing.fields.mark) },
         { label: 'Out of', value: formatMark(viewing.fields.maxMark) },
         {
@@ -274,7 +250,7 @@ export function AnnualExamResultsPage({ search, onSearchChange }: Props) {
       ]
     : []
 
-  const optionsReady = !studentsQuery.isPending && !classCoursesQuery.isPending
+  const optionsReady = !enrollmentsQuery.isPending && !coursesQuery.isPending
 
   return (
     <>
@@ -327,9 +303,12 @@ export function AnnualExamResultsPage({ search, onSearchChange }: Props) {
                       options: studentFilterOptions,
                     },
                     {
-                      columnId: FILTER_IDS.classCourse,
-                      title: 'Offering',
-                      options: classCourseFilterOptions,
+                      columnId: FILTER_IDS.course,
+                      title: 'Course',
+                      options: (coursesQuery.data ?? []).map((course) => ({
+                        label: course.label,
+                        value: String(course.id),
+                      })),
                     },
                     {
                       columnId: FILTER_IDS.status,
@@ -407,8 +386,8 @@ export function AnnualExamResultsPage({ search, onSearchChange }: Props) {
       <AnnualExamResultFormDialog
         open={formOpen}
         result={editing}
-        students={studentsQuery.data ?? []}
-        classCourses={classCoursesQuery.data ?? []}
+        enrollments={enrollmentsQuery.data ?? []}
+        courses={coursesQuery.data ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>
           saveMutation.mutateAsync({ id: editing?.id ?? null, input })
@@ -427,12 +406,9 @@ export function AnnualExamResultsPage({ search, onSearchChange }: Props) {
         description={
           <>
             This removes the annual exam mark of{' '}
-            {deleting?.fields.student.label} for{' '}
-            {deleting
-              ? (classCourseLabels.get(deleting.fields.classCourseId) ??
-                `offering #${deleting.fields.classCourseId}`)
-              : ''}
-            . The mark can be entered again afterwards.
+            {deleting?.fields.studentEnrollment.label} for{' '}
+            {deleting?.fields.course.label}. The mark can be entered again
+            afterwards.
           </>
         }
         confirmLabel='Delete result'

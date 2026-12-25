@@ -28,28 +28,27 @@ const STATUS_VARIANTS = {
  * `EntityMapper`), so `classCourseLabels` — built from
  * `listClassCourseOptions()` — supplies the readable offering.
  */
-export function annualExamResultColumns(
-  { onView, onEdit, onDelete }: AnnualExamResultColumnActions,
-  classCourseLabels: Map<number, string>
-): ColumnDef<AnnualExamResult>[] {
+export function annualExamResultColumns({
+  onView,
+  onEdit,
+  onDelete,
+}: AnnualExamResultColumnActions): ColumnDef<AnnualExamResult>[] {
   return [
     {
       id: 'student',
-      accessorFn: (result) => result.fields.student.label,
+      accessorFn: (result) => result.fields.studentEnrollment.label,
       enableHiding: false,
-      header: () => <span>Student number</span>,
+      header: () => <span>Enrolment</span>,
       cell: ({ row }) => (
-        <span className='font-medium'>{row.original.fields.student.label}</span>
+        <span className='font-medium'>
+          {row.original.fields.studentEnrollment.label}
+        </span>
       ),
     },
     {
-      id: 'classCourse',
-      accessorFn: (result) => result.fields.classCourseId,
-      header: () => <span>Offering</span>,
-      cell: ({ row }) => {
-        const id = row.original.fields.classCourseId
-        return classCourseLabels.get(id) ?? `Offering #${id}`
-      },
+      id: 'course',
+      accessorFn: (result) => result.fields.course.label,
+      header: () => <span>Course</span>,
     },
     {
       id: 'mark',

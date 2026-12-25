@@ -1,14 +1,16 @@
 package com.schoolmanagementsystem.security;
 
-import com.schoolmanagementsystem.entity.ClassAcademicYear;
-import com.schoolmanagementsystem.entity.StudentEnrollment;
+import com.schoolmanagementsystem.entity.ClassAssignment;
+import com.schoolmanagementsystem.entity.Term;
 import com.schoolmanagementsystem.entity.User;
 import com.schoolmanagementsystem.enums.RoleEnum;
 import com.schoolmanagementsystem.repository.StaffRepository;
-import com.schoolmanagementsystem.repository.StudentEnrollmentRepository;
+import com.schoolmanagementsystem.repository.ClassAssignmentRepository;
 import com.schoolmanagementsystem.repository.StudentRepository;
+import com.schoolmanagementsystem.repository.TermRepository;
 import com.schoolmanagementsystem.repository.UserRepository;
 import java.util.List;
+import java.time.LocalDate;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -21,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  * the API never reveals whether a username exists.
  *
  * <p>Beyond the role and its office, a login carries the person behind it (decision D16): the
- * {@code students} or {@code staff} row it belongs to, and the class years it represents (D17). Those
+ * {@code students} or {@code staff} row it belongs to, and the classes it represents (D17, D24). Those
  * ids are what the self-service screens filter by, and they are resolved here once per login rather than
  * on every request, so the session stays the only place a controller has to look.
  */
@@ -30,17 +32,19 @@ public class AppUserDetailsService implements UserDetailsService {
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
     private final StaffRepository staffRepository;
-    private final StudentEnrollmentRepository enrollmentRepository;
+    private final ClassAssignmentRepository assignmentRepository;
+    private final TermRepository termRepository;
 
     public AppUserDetailsService(
             UserRepository userRepository,
             StudentRepository studentRepository,
             StaffRepository staffRepository,
-            StudentEnrollmentRepository enrollmentRepository) {
+            ClassAssignmentRepository assignmentRepository, TermRepository termRepository) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.staffRepository = staffRepository;
-        this.enrollmentRepository = enrollmentRepository;
+        this.assignmentRepository = assignmentRepository;
+        this.termRepository = termRepository;
     }
 
     @Override
@@ -71,23 +75,33 @@ public class AppUserDetailsService implements UserDetailsService {
                 user.getSchool() == null ? null : user.getSchool().getName(),
                 studentId,
                 staffId,
-                studentId == null ? List.of() : representedClassYears(studentId));
+                studentId == null ? List.of() : representedClasses(studentId));
     }
 
-    /** The class years this student represents (D17); empty for every enrolment without the flag. */
-    private List<CurrentUser.ClassYear> representedClassYears(Long studentId) {
-        return enrollmentRepository.findByStudentIdAndClassRepresentativeTrueAndActiveTrue(studentId)
+    /** The classes this student represents (D17); empty for every enrolment without the flag. */
+    private List<CurrentUser.RepresentedClass> representedClasses(Long studentId) {
+        LocalDate today = LocalDate.now();
+        Term term = termRepository
+                .findFirstByActiveTrueAndStartDateLessThanEqualAndEndDateGreaterThanEqualOrderByStartDateDescIdAsc(today, today)
+                .orElse(null);
+        if (term == null) {
+            return List.of();
+        }
+        return assignmentRepository
+                .findRepresentedByStudentOn(studentId, today)
                 .stream()
-                .map(AppUserDetailsService::classYear)
+                .map(assignment -> representedClass(assignment, term))
                 .toList();
     }
 
-    private static CurrentUser.ClassYear classYear(StudentEnrollment enrollment) {
-        ClassAcademicYear classYear = enrollment.getClassAcademicYear();
-        return new CurrentUser.ClassYear(
-                classYear.getId(),
-                classYear.getSchoolClass().getName() + " - "
-                        + classYear.getAcademicYear().getName());
+    /** D24: the class id plus "Class - Academic year", the label a class representative picks from. */
+    private static CurrentUser.RepresentedClass representedClass(ClassAssignment placement, Term term) {
+        return new CurrentUser.RepresentedClass(
+                placement.getId(),
+                placement.getSchoolClass().getId(),
+                placement.getSchoolClass().getName(),
+                term.getId(),
+                term.getName());
     }
 
     private static UsernameNotFoundException invalidCredentials() {

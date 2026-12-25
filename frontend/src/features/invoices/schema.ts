@@ -10,6 +10,12 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
   PAID: 'Paid',
 }
 
+export const invoiceQuantityField = z
+  .number('Enter a whole-number quantity')
+  .int('Quantity must be a whole number')
+  .min(1, 'Quantity must be at least 1')
+  .max(2147483647, 'Quantity is too large')
+
 /**
  * One billable line of an invoice. `InvoiceItemRequest` repeats the fee rules for
  * `amount` (`@DecimalMin(value = "0", inclusive = false)`), so the shared
@@ -17,7 +23,11 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
  */
 export const invoiceItemSchema = z.object({
   feeTypeId: z.number('Select a fee type').int().positive('Select a fee type'),
-  amount: amountField,
+  quantity: invoiceQuantityField,
+  amount: amountField.refine(
+    (price) => unitPriceInCents(price) > 0,
+    'Unit price must round to at least 0.01'
+  ),
 })
 
 /**
@@ -41,6 +51,27 @@ export type InvoiceFormValues = z.infer<typeof invoiceSchema>
  * nothing here is ever stored. A line still being typed has no amount yet, hence
  * the optional field.
  */
-export function invoiceTotal(items: { amount?: number }[]): number {
-  return items.reduce((total, item) => total + (item.amount ?? 0), 0)
+export function invoiceTotal(
+  items: { amount?: number; quantity?: number }[]
+): number {
+  return (
+    items.reduce(
+      (total, item) =>
+        total + unitPriceInCents(item.amount) * (item.quantity ?? 1),
+      0
+    ) / 100
+  )
+}
+
+export function invoiceLineTotal(
+  unitPrice: number | undefined,
+  quantity: number
+): number {
+  return (unitPriceInCents(unitPrice) * quantity) / 100
+}
+
+function unitPriceInCents(price = 0): number {
+  // Shift the decimal text before rounding so inputs like 1.005 round to 101 cents.
+  const [digits, exponent = '0'] = String(price).split('e')
+  return Math.round(Number(`${digits}e${Number(exponent) + 2}`))
 }

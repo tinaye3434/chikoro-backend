@@ -19,7 +19,6 @@ export const courseworkResultSchema = z
       .number('Select an offering')
       .int()
       .positive('Select an offering'),
-    termId: z.number('Select a term').int().positive('Select a term'),
     mark: markField,
     maxMark: maxMarkField,
   })

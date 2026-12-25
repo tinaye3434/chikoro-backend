@@ -9,10 +9,8 @@ import {
   type AttendanceRecordInput,
 } from '@/api/attendance-records'
 import type { AttendanceSession } from '@/api/attendance-sessions'
-import { getClassCourse } from '@/api/class-courses'
-import { normalizeApiError } from '@/api/client'
+import { apiClient, normalizeApiError } from '@/api/client'
 import { queryKeys } from '@/api/query-keys'
-import { listStudentEnrollments } from '@/api/student-enrollments'
 import { formatIsoDate } from '@/lib/dates'
 import { Button } from '@/components/ui/button'
 import {
@@ -37,44 +35,22 @@ type Props = {
   onOpenChange: (open: boolean) => void
 }
 
-/** One page of the roster: a class year rarely holds more than a hundred. */
+/** Marked records are loaded for the first page of the roster. */
 const ROSTER_PAGE_SIZE = 100
 
-/**
- * Marks a whole session in one place: the students who are actively enrolled in
- * the class year of the session's offering, each with a present/absent toggle.
- *
- * A record only stores `attendanceSessionId` (no `Reference`), so the class comes
- * from the offering (`getClassCourse`) and the students from
- * `student-enrollments?classAcademicYearId=…&status=ENROLLED`. The server still
- * enforces both rules (enrolled student, one record per session), so a `400`/`409`
- * is shown on the row that caused it.
- */
+/** Marks students assigned to the session's class on its date. */
 export function AttendanceRosterDialog({ open, session, onOpenChange }: Props) {
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({})
 
-  const offeringQuery = useQuery({
-    queryKey: queryKeys.classCourse(session?.fields.classCourse.id ?? 0),
-    queryFn: () => getClassCourse(session!.fields.classCourse.id),
-    enabled: open && !!session,
-  })
-  const classAcademicYearId = offeringQuery.data?.fields.classAcademicYear.id
-
   const rosterQuery = useQuery({
-    queryKey: queryKeys.studentEnrollments({
-      classAcademicYearId,
-      status: 'ENROLLED',
-      size: ROSTER_PAGE_SIZE,
-    }),
-    queryFn: () =>
-      listStudentEnrollments({
-        page: 0,
-        size: ROSTER_PAGE_SIZE,
-        sort: 'enrollmentDate,asc',
-        classAcademicYearId,
-        status: 'ENROLLED',
-      }),
-    enabled: open && classAcademicYearId !== undefined,
+    queryKey: ['attendance-roster', session?.id],
+    queryFn: async () => {
+      const response = await apiClient.get<{ id: number; label: string }[]>(
+        `/attendance-sessions/${session!.id}/roster`
+      )
+      return response.data
+    },
+    enabled: open && !!session,
   })
 
   const recordsQuery = useQuery({
@@ -139,8 +115,7 @@ export function AttendanceRosterDialog({ open, session, onOpenChange }: Props) {
       })
   }
 
-  const roster = rosterQuery.data
-  const enrolled = roster?.content ?? []
+  const enrolled = rosterQuery.data?.slice(0, ROSTER_PAGE_SIZE) ?? []
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -154,13 +129,7 @@ export function AttendanceRosterDialog({ open, session, onOpenChange }: Props) {
           </DialogDescription>
         </DialogHeader>
 
-        {offeringQuery.isError ? (
-          <ListError
-            title='The class of this session could not be loaded.'
-            message={normalizeApiError(offeringQuery.error).message}
-            onRetry={() => void offeringQuery.refetch()}
-          />
-        ) : rosterQuery.isError ? (
+        {rosterQuery.isError ? (
           <ListError
             title='The class roster could not be loaded.'
             message={normalizeApiError(rosterQuery.error).message}
@@ -172,12 +141,11 @@ export function AttendanceRosterDialog({ open, session, onOpenChange }: Props) {
             message={normalizeApiError(recordsQuery.error).message}
             onRetry={() => void recordsQuery.refetch()}
           />
-        ) : !roster ? (
+        ) : rosterQuery.isPending || recordsQuery.isPending ? (
           <ListSkeleton rows={6} />
         ) : enrolled.length ? (
           <div className='divide-y rounded-md border'>
-            {enrolled.map((enrollment) => {
-              const student = enrollment.fields.student
+            {enrolled.map((student) => {
               const record = recordsByStudent.get(student.id)
               const present = record?.fields.present
               const error = rowErrors[student.id]
@@ -222,12 +190,12 @@ export function AttendanceRosterDialog({ open, session, onOpenChange }: Props) {
             })}
           </div>
         ) : (
-          <ListEmpty message='No student is enrolled in this class year yet.' />
+          <ListEmpty message='No student is enrolled in this class for the term’s academic year yet.' />
         )}
 
-        {roster && roster.totalElements > enrolled.length ? (
+        {rosterQuery.data && rosterQuery.data.length > enrolled.length ? (
           <p className='text-xs text-muted-foreground'>
-            Showing the first {enrolled.length} of {roster.totalElements}{' '}
+            Showing the first {enrolled.length} of {rosterQuery.data.length}{' '}
             enrolled students. Use the records tab to mark the rest.
           </p>
         ) : null}

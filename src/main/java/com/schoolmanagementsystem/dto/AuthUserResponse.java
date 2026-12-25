@@ -10,7 +10,7 @@ import java.util.List;
  * <p>{@code role} and {@code office} say which level of the seven-role model the caller sits at
  * ({@code SYSTEM}, {@code NATIONAL}, {@code ZONAL} or {@code SCHOOL}), {@code zone}/{@code school} say
  * which slice of it ({@code null} where it does not apply). {@code studentId} and {@code staffId}
- * name the person row behind the account and {@code classRepOf} the class years a representative fills
+ * name the person row behind the account and {@code classRepOf} the classes a representative fills
  * the register for (D17). {@code permissions} lists the {@code area:write} strings the SPA may show
  * buttons for and {@code provisionableRoles} the roles this account may hand out (D14/D16) - the server
  * still enforces every rule on its own.
@@ -24,7 +24,7 @@ public record AuthUserResponse(
         Reference school,
         Long studentId,
         Long staffId,
-        List<Reference> classRepOf,
+        List<RepresentedClassResponse> classRepOf,
         List<String> permissions,
         List<String> provisionableRoles) {
 
@@ -39,9 +39,14 @@ public record AuthUserResponse(
                 user.studentId(),
                 user.staffId(),
                 user.classRepOf().stream()
-                        .map(year -> new Reference(year.id(), year.label()))
+                        .map(represented -> new RepresentedClassResponse(
+                                represented.placementId(),
+                                new Reference(represented.classId(), represented.className()),
+                                new Reference(represented.termId(), represented.termName())))
                         .toList(),
                 user.role().permissions(),
                 user.role().provisionableRoles().stream().map(RoleEnum::name).toList());
     }
+
+    public record RepresentedClassResponse(Long placementId, Reference schoolClass, Reference term) {}
 }

@@ -85,25 +85,7 @@ public final class EntityMapper {
                     schoolClass.getId(), "schoolClass", schoolClass,
                     "name", schoolClass.getName(),
                     "school", ref(
-                            schoolClass.getSchool().getId(), schoolClass.getSchool().getName()),
-                    "programme", ref(
-                            schoolClass.getProgramme().getId(), schoolClass.getProgramme().getName()),
-                    "startAcademicYear", ref(
-                            schoolClass.getStartAcademicYear().getId(),
-                            schoolClass.getStartAcademicYear().getName()),
-                    "endAcademicYear", ref(
-                            schoolClass.getEndAcademicYear().getId(),
-                            schoolClass.getEndAcademicYear().getName()));
-        }
-        if (value instanceof ClassAcademicYear classYear) {
-            return response(
-                    classYear.getId(), "classAcademicYear", classYear,
-                    "schoolClass", ref(
-                            classYear.getSchoolClass().getId(),
-                            classYear.getSchoolClass().getName()),
-                    "academicYear", ref(
-                            classYear.getAcademicYear().getId(),
-                            classYear.getAcademicYear().getName()));
+                            schoolClass.getSchool().getId(), schoolClass.getSchool().getName()));
         }
         if (value instanceof Staff staff) {
             return response(
@@ -135,22 +117,39 @@ public final class EntityMapper {
                     "student", ref(
                             enrollment.getStudent().getId(),
                             enrollment.getStudent().getStudentNumber()),
-                    "classAcademicYear", ref(
-                            enrollment.getClassAcademicYear().getId(),
-                            enrollment.getClassAcademicYear().getSchoolClass().getName()),
+                    "programme", ref(
+                            enrollment.getProgramme().getId(),
+                            enrollment.getProgramme().getName()),
+                    "academicYear", ref(
+                            enrollment.getAcademicYear().getId(),
+                            enrollment.getAcademicYear().getName()),
                     "studyYear", enrollment.getStudyYear(),
                     "enrollmentDate", enrollment.getEnrollmentDate(),
-                    "status", enrollment.getStatus(),
-                    "classRepresentative", enrollment.isClassRepresentative());
+                    "status", enrollment.getStatus());
+        }
+        if (value instanceof StudentClassPlacement placement) {
+            return response(
+                    placement.getId(), "studentClassPlacement", placement,
+                    "studentEnrollment", ref(
+                            placement.getStudentEnrollment().getId(),
+                            placement.getStudentEnrollment().getStudent().getStudentNumber()),
+                    "student", ref(
+                            placement.getStudentEnrollment().getStudent().getId(),
+                            placement.getStudentEnrollment().getStudent().getStudentNumber()),
+                    "term", ref(placement.getTerm().getId(), placement.getTerm().getName()),
+                    "schoolClass", ref(
+                            placement.getSchoolClass().getId(), placement.getSchoolClass().getName()),
+                    "classRepresentative", placement.isClassRepresentative());
         }
         if (value instanceof ClassCourse classCourse) {
             String lecturerName = classCourse.getLecturer().getFirstName()
                     + " " + classCourse.getLecturer().getLastName();
             return response(
                     classCourse.getId(), "classCourse", classCourse,
-                    "classAcademicYear", ref(
-                            classCourse.getClassAcademicYear().getId(),
-                            classCourse.getClassAcademicYear().getSchoolClass().getName()),
+                    "schoolClass", ref(
+                            classCourse.getSchoolClass().getId(),
+                            classCourse.getSchoolClass().getName()),
+                    "term", ref(classCourse.getTerm().getId(), classCourse.getTerm().getName()),
                     "course", ref(
                             classCourse.getCourse().getId(), classCourse.getCourse().getName()),
                     "lecturer", ref(classCourse.getLecturer().getId(), lecturerName));
@@ -161,7 +160,9 @@ public final class EntityMapper {
                     "classCourse", ref(
                             session.getClassCourse().getId(),
                             session.getClassCourse().getCourse().getName()),
-                    "term", ref(session.getTerm().getId(), session.getTerm().getName()),
+                    "term", ref(
+                            session.getClassCourse().getTerm().getId(),
+                            session.getClassCourse().getTerm().getName()),
                     "sessionDate", session.getSessionDate());
         }
         if (value instanceof AttendanceRecord record) {
@@ -178,7 +179,9 @@ public final class EntityMapper {
                     "student", ref(
                             result.getStudent().getId(), result.getStudent().getStudentNumber()),
                     "classCourseId", result.getClassCourse().getId(),
-                    "term", ref(result.getTerm().getId(), result.getTerm().getName()),
+                    "term", ref(
+                            result.getClassCourse().getTerm().getId(),
+                            result.getClassCourse().getTerm().getName()),
                     "mark", result.getMark(),
                     "maxMark", result.getMaxMark(),
                     "status", result.getStatus());
@@ -186,9 +189,10 @@ public final class EntityMapper {
         if (value instanceof AnnualExamResult result) {
             return response(
                     result.getId(), "annualExamResult", result,
-                    "student", ref(
-                            result.getStudent().getId(), result.getStudent().getStudentNumber()),
-                    "classCourseId", result.getClassCourse().getId(),
+                    "studentEnrollment", ref(
+                            result.getStudentEnrollment().getId(),
+                            result.getStudentEnrollment().getStudent().getStudentNumber()),
+                    "course", ref(result.getCourse().getId(), result.getCourse().getName()),
                     "mark", result.getMark(),
                     "maxMark", result.getMaxMark(),
                     "status", result.getStatus());
@@ -223,7 +227,9 @@ public final class EntityMapper {
                     item.getId(), "invoiceItem", item,
                     "invoiceId", item.getInvoice().getId(),
                     "feeType", ref(item.getFeeType().getId(), item.getFeeType().getName()),
-                    "amount", item.getAmount());
+                    "amount", item.lineTotal(),
+                    "quantity", item.getQuantity(),
+                    "unitPrice", item.getAmount());
         }
         throw new IllegalArgumentException("Unsupported entity: " + value.getClass().getName());
     }
@@ -234,6 +240,8 @@ public final class EntityMapper {
                 .map(item -> new InvoiceItemResponse(
                         item.getId(),
                         ref(item.getFeeType().getId(), item.getFeeType().getName()),
+                        item.lineTotal(),
+                        item.getQuantity(),
                         item.getAmount()))
                 .toList();
         return new InvoiceResponse(

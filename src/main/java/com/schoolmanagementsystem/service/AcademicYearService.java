@@ -15,10 +15,12 @@ import static com.schoolmanagementsystem.service.DomainSupport.ordered;
 @Service
 public class AcademicYearService extends BaseCrudService<AcademicYear, ResourceResponse> {
     private final AcademicYearRepository academicYearRepository;
+    private final ProgressionService progressionService;
 
-    public AcademicYearService(AcademicYearRepository academicYearRepository) {
+    public AcademicYearService(AcademicYearRepository academicYearRepository, ProgressionService progressionService) {
         super(academicYearRepository, "Academic year");
         this.academicYearRepository = academicYearRepository;
+        this.progressionService = progressionService;
     }
 
     @Transactional
@@ -54,7 +56,9 @@ public class AcademicYearService extends BaseCrudService<AcademicYear, ResourceR
         academicYear.setName(name);
         academicYear.setStartDate(request.startDate());
         academicYear.setEndDate(request.endDate());
-        return toResponse(academicYearRepository.save(academicYear));
+        ResourceResponse response = toResponse(academicYearRepository.save(academicYear));
+        progressionService.retryAwaiting();
+        return response;
     }
 
     @Override

@@ -4,6 +4,7 @@ import {
   moduleGroupById,
   moduleGroups,
   moduleTitle,
+  moduleShortcuts,
   navByGroup,
   visibleNavGroups,
   visibleNavSections,
@@ -224,6 +225,7 @@ describe('visibleNavSections', () => {
     const sections = visibleNavSections('SUPER_ADMIN')
 
     expect(sections.map((section) => section.title)).toEqual([
+      'Dashboard',
       'Academic setup',
       'People',
       'Coursework',
@@ -242,11 +244,38 @@ describe('visibleNavSections', () => {
     expect(
       visibleNavSections('LECTURER').map((section) => section.title)
     ).toEqual([
+      'Dashboard',
       'Academic setup',
       'People',
       'Coursework',
       'Administration',
       'Workspace',
+    ])
+  })
+
+  it('shows the Dashboard link for every signed-in role from the shared registry', () => {
+    for (const role of ROLE_NAMES) {
+      expect(visibleNavSections(role)[0]).toMatchObject({
+        title: 'Dashboard',
+        items: [{ title: 'Dashboard', url: '/' }],
+      })
+    }
+  })
+
+  it('returns role-filtered module shortcuts, including nested settings links', () => {
+    expect(moduleShortcuts('academics', 'STUDENT')).toEqual([])
+    expect(
+      moduleShortcuts('people', 'CLASS_REP').map((item) => item.url)
+    ).toContain('/people/attendance')
+    expect(
+      moduleShortcuts('system', 'STUDENT').map((item) => item.url)
+    ).toEqual([
+      '/system/help-center',
+      '/system/settings',
+      '/system/settings/account',
+      '/system/settings/appearance',
+      '/system/settings/notifications',
+      '/system/settings/display',
     ])
   })
 })

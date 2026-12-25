@@ -30,7 +30,6 @@ import { Route as AuthenticatedSystemSettingsRouteRouteImport } from './routes/_
 import { Route as AuthenticatedAcademicsAcademicYearsIndexRouteImport } from './routes/_authenticated/academics/academic-years/index'
 import { Route as AuthenticatedAcademicsAcademicYearsTermsRouteImport } from './routes/_authenticated/academics/academic-years/terms'
 import { Route as AuthenticatedAcademicsClassesIndexRouteImport } from './routes/_authenticated/academics/classes/index'
-import { Route as AuthenticatedAcademicsClassesClassYearsRouteImport } from './routes/_authenticated/academics/classes/class-years'
 import { Route as AuthenticatedAcademicsCoursesIndexRouteImport } from './routes/_authenticated/academics/courses/index'
 import { Route as AuthenticatedAcademicsCoursesOfferingsRouteImport } from './routes/_authenticated/academics/courses/offerings'
 import { Route as AuthenticatedAcademicsProgrammesIndexRouteImport } from './routes/_authenticated/academics/programmes/index'
@@ -44,6 +43,7 @@ import { Route as AuthenticatedFinancePaymentsIndexRouteImport } from './routes/
 import { Route as AuthenticatedPeopleAttendanceIndexRouteImport } from './routes/_authenticated/people/attendance/index'
 import { Route as AuthenticatedPeopleAttendanceRecordsRouteImport } from './routes/_authenticated/people/attendance/records'
 import { Route as AuthenticatedPeopleEnrollmentsIndexRouteImport } from './routes/_authenticated/people/enrollments/index'
+import { Route as AuthenticatedPeopleEnrollmentsNewRouteImport } from './routes/_authenticated/people/enrollments/new'
 import { Route as AuthenticatedPeopleResultsIndexRouteImport } from './routes/_authenticated/people/results/index'
 import { Route as AuthenticatedPeopleResultsAnnualExamsRouteImport } from './routes/_authenticated/people/results/annual-exams'
 import { Route as AuthenticatedPeopleStaffIndexRouteImport } from './routes/_authenticated/people/staff/index'
@@ -175,12 +175,6 @@ const AuthenticatedAcademicsClassesIndexRoute =
     path: '/academics/classes/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAcademicsClassesClassYearsRoute =
-  AuthenticatedAcademicsClassesClassYearsRouteImport.update({
-    id: '/academics/classes/class-years',
-    path: '/academics/classes/class-years',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedAcademicsCoursesIndexRoute =
   AuthenticatedAcademicsCoursesIndexRouteImport.update({
     id: '/academics/courses/',
@@ -257,6 +251,12 @@ const AuthenticatedPeopleEnrollmentsIndexRoute =
   AuthenticatedPeopleEnrollmentsIndexRouteImport.update({
     id: '/people/enrollments/',
     path: '/people/enrollments/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPeopleEnrollmentsNewRoute =
+  AuthenticatedPeopleEnrollmentsNewRouteImport.update({
+    id: '/people/enrollments/new',
+    path: '/people/enrollments/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedPeopleResultsIndexRoute =
@@ -357,11 +357,11 @@ export interface FileRoutesByFullPath {
   '/people/': typeof AuthenticatedPeopleIndexRoute
   '/system/': typeof AuthenticatedSystemIndexRoute
   '/academics/academic-years/terms': typeof AuthenticatedAcademicsAcademicYearsTermsRoute
-  '/academics/classes/class-years': typeof AuthenticatedAcademicsClassesClassYearsRoute
   '/academics/courses/offerings': typeof AuthenticatedAcademicsCoursesOfferingsRoute
   '/finance/fees/structures': typeof AuthenticatedFinanceFeesStructuresRoute
   '/finance/invoices/billing': typeof AuthenticatedFinanceInvoicesBillingRoute
   '/people/attendance/records': typeof AuthenticatedPeopleAttendanceRecordsRoute
+  '/people/enrollments/new': typeof AuthenticatedPeopleEnrollmentsNewRoute
   '/people/results/annual-exams': typeof AuthenticatedPeopleResultsAnnualExamsRoute
   '/system/settings/account': typeof AuthenticatedSystemSettingsAccountRoute
   '/system/settings/appearance': typeof AuthenticatedSystemSettingsAppearanceRoute
@@ -405,11 +405,11 @@ export interface FileRoutesByTo {
   '/people': typeof AuthenticatedPeopleIndexRoute
   '/system': typeof AuthenticatedSystemIndexRoute
   '/academics/academic-years/terms': typeof AuthenticatedAcademicsAcademicYearsTermsRoute
-  '/academics/classes/class-years': typeof AuthenticatedAcademicsClassesClassYearsRoute
   '/academics/courses/offerings': typeof AuthenticatedAcademicsCoursesOfferingsRoute
   '/finance/fees/structures': typeof AuthenticatedFinanceFeesStructuresRoute
   '/finance/invoices/billing': typeof AuthenticatedFinanceInvoicesBillingRoute
   '/people/attendance/records': typeof AuthenticatedPeopleAttendanceRecordsRoute
+  '/people/enrollments/new': typeof AuthenticatedPeopleEnrollmentsNewRoute
   '/people/results/annual-exams': typeof AuthenticatedPeopleResultsAnnualExamsRoute
   '/system/settings/account': typeof AuthenticatedSystemSettingsAccountRoute
   '/system/settings/appearance': typeof AuthenticatedSystemSettingsAppearanceRoute
@@ -456,11 +456,11 @@ export interface FileRoutesById {
   '/_authenticated/people/': typeof AuthenticatedPeopleIndexRoute
   '/_authenticated/system/': typeof AuthenticatedSystemIndexRoute
   '/_authenticated/academics/academic-years/terms': typeof AuthenticatedAcademicsAcademicYearsTermsRoute
-  '/_authenticated/academics/classes/class-years': typeof AuthenticatedAcademicsClassesClassYearsRoute
   '/_authenticated/academics/courses/offerings': typeof AuthenticatedAcademicsCoursesOfferingsRoute
   '/_authenticated/finance/fees/structures': typeof AuthenticatedFinanceFeesStructuresRoute
   '/_authenticated/finance/invoices/billing': typeof AuthenticatedFinanceInvoicesBillingRoute
   '/_authenticated/people/attendance/records': typeof AuthenticatedPeopleAttendanceRecordsRoute
+  '/_authenticated/people/enrollments/new': typeof AuthenticatedPeopleEnrollmentsNewRoute
   '/_authenticated/people/results/annual-exams': typeof AuthenticatedPeopleResultsAnnualExamsRoute
   '/_authenticated/system/settings/account': typeof AuthenticatedSystemSettingsAccountRoute
   '/_authenticated/system/settings/appearance': typeof AuthenticatedSystemSettingsAppearanceRoute
@@ -507,11 +507,11 @@ export interface FileRouteTypes {
     | '/people/'
     | '/system/'
     | '/academics/academic-years/terms'
-    | '/academics/classes/class-years'
     | '/academics/courses/offerings'
     | '/finance/fees/structures'
     | '/finance/invoices/billing'
     | '/people/attendance/records'
+    | '/people/enrollments/new'
     | '/people/results/annual-exams'
     | '/system/settings/account'
     | '/system/settings/appearance'
@@ -555,11 +555,11 @@ export interface FileRouteTypes {
     | '/people'
     | '/system'
     | '/academics/academic-years/terms'
-    | '/academics/classes/class-years'
     | '/academics/courses/offerings'
     | '/finance/fees/structures'
     | '/finance/invoices/billing'
     | '/people/attendance/records'
+    | '/people/enrollments/new'
     | '/people/results/annual-exams'
     | '/system/settings/account'
     | '/system/settings/appearance'
@@ -605,11 +605,11 @@ export interface FileRouteTypes {
     | '/_authenticated/people/'
     | '/_authenticated/system/'
     | '/_authenticated/academics/academic-years/terms'
-    | '/_authenticated/academics/classes/class-years'
     | '/_authenticated/academics/courses/offerings'
     | '/_authenticated/finance/fees/structures'
     | '/_authenticated/finance/invoices/billing'
     | '/_authenticated/people/attendance/records'
+    | '/_authenticated/people/enrollments/new'
     | '/_authenticated/people/results/annual-exams'
     | '/_authenticated/system/settings/account'
     | '/_authenticated/system/settings/appearance'
@@ -795,13 +795,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAcademicsClassesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/academics/classes/class-years': {
-      id: '/_authenticated/academics/classes/class-years'
-      path: '/academics/classes/class-years'
-      fullPath: '/academics/classes/class-years'
-      preLoaderRoute: typeof AuthenticatedAcademicsClassesClassYearsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/academics/courses/': {
       id: '/_authenticated/academics/courses/'
       path: '/academics/courses'
@@ -891,6 +884,13 @@ declare module '@tanstack/react-router' {
       path: '/people/enrollments'
       fullPath: '/people/enrollments/'
       preLoaderRoute: typeof AuthenticatedPeopleEnrollmentsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/people/enrollments/new': {
+      id: '/_authenticated/people/enrollments/new'
+      path: '/people/enrollments/new'
+      fullPath: '/people/enrollments/new'
+      preLoaderRoute: typeof AuthenticatedPeopleEnrollmentsNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/people/results/': {
@@ -1027,11 +1027,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPeopleIndexRoute: typeof AuthenticatedPeopleIndexRoute
   AuthenticatedSystemIndexRoute: typeof AuthenticatedSystemIndexRoute
   AuthenticatedAcademicsAcademicYearsTermsRoute: typeof AuthenticatedAcademicsAcademicYearsTermsRoute
-  AuthenticatedAcademicsClassesClassYearsRoute: typeof AuthenticatedAcademicsClassesClassYearsRoute
   AuthenticatedAcademicsCoursesOfferingsRoute: typeof AuthenticatedAcademicsCoursesOfferingsRoute
   AuthenticatedFinanceFeesStructuresRoute: typeof AuthenticatedFinanceFeesStructuresRoute
   AuthenticatedFinanceInvoicesBillingRoute: typeof AuthenticatedFinanceInvoicesBillingRoute
   AuthenticatedPeopleAttendanceRecordsRoute: typeof AuthenticatedPeopleAttendanceRecordsRoute
+  AuthenticatedPeopleEnrollmentsNewRoute: typeof AuthenticatedPeopleEnrollmentsNewRoute
   AuthenticatedPeopleResultsAnnualExamsRoute: typeof AuthenticatedPeopleResultsAnnualExamsRoute
   AuthenticatedSystemUsersAndRolesRolesRoute: typeof AuthenticatedSystemUsersAndRolesRolesRoute
   AuthenticatedAcademicsAcademicYearsIndexRoute: typeof AuthenticatedAcademicsAcademicYearsIndexRoute
@@ -1068,8 +1068,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSystemIndexRoute: AuthenticatedSystemIndexRoute,
   AuthenticatedAcademicsAcademicYearsTermsRoute:
     AuthenticatedAcademicsAcademicYearsTermsRoute,
-  AuthenticatedAcademicsClassesClassYearsRoute:
-    AuthenticatedAcademicsClassesClassYearsRoute,
   AuthenticatedAcademicsCoursesOfferingsRoute:
     AuthenticatedAcademicsCoursesOfferingsRoute,
   AuthenticatedFinanceFeesStructuresRoute:
@@ -1078,6 +1076,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedFinanceInvoicesBillingRoute,
   AuthenticatedPeopleAttendanceRecordsRoute:
     AuthenticatedPeopleAttendanceRecordsRoute,
+  AuthenticatedPeopleEnrollmentsNewRoute:
+    AuthenticatedPeopleEnrollmentsNewRoute,
   AuthenticatedPeopleResultsAnnualExamsRoute:
     AuthenticatedPeopleResultsAnnualExamsRoute,
   AuthenticatedSystemUsersAndRolesRolesRoute:

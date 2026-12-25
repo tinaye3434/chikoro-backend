@@ -2,7 +2,6 @@ package com.schoolmanagementsystem;
 
 import com.jayway.jsonpath.JsonPath;
 import com.schoolmanagementsystem.dto.AcademicYearRequest;
-import com.schoolmanagementsystem.dto.ClassAcademicYearRequest;
 import com.schoolmanagementsystem.dto.FeeStructureRequest;
 import com.schoolmanagementsystem.dto.FeeTypeRequest;
 import com.schoolmanagementsystem.dto.ProgrammeRequest;
@@ -12,6 +11,7 @@ import com.schoolmanagementsystem.dto.SchoolRequest;
 import com.schoolmanagementsystem.dto.StudentEnrollmentRequest;
 import com.schoolmanagementsystem.dto.StudentRequest;
 import com.schoolmanagementsystem.dto.TermRequest;
+import com.schoolmanagementsystem.dto.StudentClassPlacementRequest;
 import com.schoolmanagementsystem.dto.UserRequest;
 import com.schoolmanagementsystem.entity.Role;
 import com.schoolmanagementsystem.enums.CurrencyEnum;
@@ -21,7 +21,6 @@ import com.schoolmanagementsystem.enums.StatusEnum;
 import com.schoolmanagementsystem.repository.InvoiceRepository;
 import com.schoolmanagementsystem.repository.RoleRepository;
 import com.schoolmanagementsystem.service.AcademicYearService;
-import com.schoolmanagementsystem.service.ClassAcademicYearService;
 import com.schoolmanagementsystem.service.FeeStructureService;
 import com.schoolmanagementsystem.service.FeeTypeService;
 import com.schoolmanagementsystem.service.InvoiceBillingService;
@@ -29,6 +28,7 @@ import com.schoolmanagementsystem.service.ProgrammeService;
 import com.schoolmanagementsystem.service.SchoolClassService;
 import com.schoolmanagementsystem.service.SchoolService;
 import com.schoolmanagementsystem.service.StudentEnrollmentService;
+import com.schoolmanagementsystem.service.StudentClassPlacementService;
 import com.schoolmanagementsystem.service.StudentService;
 import com.schoolmanagementsystem.service.TermService;
 import com.schoolmanagementsystem.service.UserService;
@@ -52,7 +52,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.hamcrest.Matchers.startsWith;
+import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -84,22 +86,22 @@ class BulkBillingWorkflowTests {
     @Autowired TermService terms;
     @Autowired ProgrammeService programmes;
     @Autowired SchoolClassService classes;
-    @Autowired ClassAcademicYearService classYears;
     @Autowired StudentService students;
     @Autowired StudentEnrollmentService enrollments;
+    @Autowired StudentClassPlacementService placements;
     @Autowired FeeTypeService feeTypes;
     @Autowired FeeStructureService feeStructures;
     @Autowired UserService users;
     @Autowired RoleRepository roleRepository;
     @Autowired InvoiceRepository invoiceRepository;
 
-    /** One school, one academic year, one term, one class year and the students enrolled in it. */
+    /** One school, one academic year, one term, one class and the students enrolled in it. */
     record Fixture(
             Long schoolId,
             Long termId,
             Long programmeId,
             Long yearId,
-            Long classYearId,
+            Long schoolClassId,
             Long feeTypeId,
             List<Long> studentIds,
             List<Long> enrollmentIds) {}
@@ -129,15 +131,12 @@ class BulkBillingWorkflowTests {
                 null,
                 StatusEnum.ACTIVE));
         ResourceResponse year = years.create(new AcademicYearRequest(
-                "2030-" + suffix, LocalDate.of(2030, 1, 1), LocalDate.of(2030, 12, 31)));
+                "2026-" + suffix, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
         ResourceResponse term = terms.create(new TermRequest(
-                "Term 1", 1, LocalDate.of(2030, 1, 1), LocalDate.of(2030, 4, 30), year.id()));
+                "Term 1", 1, LocalDate.of(2026, 1, 4), LocalDate.of(2026, 4, 30), year.id()));
         ResourceResponse programme = programmes.create(
                 new ProgrammeRequest("P" + suffix, "Programme " + suffix, 3));
-        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
-                "Class " + suffix, school.id(), programme.id(), year.id(), year.id()));
-        ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest("Class " + suffix, school.id()));
         List<Long> studentIds = new ArrayList<>();
         List<Long> enrollmentIds = new ArrayList<>();
         for (int index = 0; index < studentCount; index++) {
@@ -145,8 +144,11 @@ class BulkBillingWorkflowTests {
                     suffix,
                     index,
                     school.id(),
-                    classYear.id(),
-                    LocalDate.of(2030, 1, 2),
+                    schoolClass.id(),
+                    programme.id(),
+                    term.id(),
+                    year.id(),
+                    LocalDate.of(2026, 1, 2),
                     enrollmentIds));
         }
         ResourceResponse feeType = feeTypes.create(
@@ -158,7 +160,7 @@ class BulkBillingWorkflowTests {
                 term.id(),
                 programme.id(),
                 year.id(),
-                classYear.id(),
+                schoolClass.id(),
                 feeType.id(),
                 studentIds,
                 enrollmentIds);
@@ -168,7 +170,10 @@ class BulkBillingWorkflowTests {
             String suffix,
             int index,
             Long schoolId,
-            Long classYearId,
+            Long schoolClassId,
+            Long programmeId,
+            Long termId,
+            Long academicYearId,
             LocalDate enrollmentDate,
             List<Long> enrollmentIds) {
         ResourceResponse account = users.create(new UserRequest(
@@ -181,8 +186,11 @@ class BulkBillingWorkflowTests {
                 null,
                 schoolId,
                 account.id()));
-        ResourceResponse enrollment = enrollments.create(
-                new StudentEnrollmentRequest(student.id(), classYearId, 1, enrollmentDate, null));
+        ResourceResponse enrollment = enrollments.create(new StudentEnrollmentRequest(
+                student.id(), programmeId, academicYearId, 1, enrollmentDate, null,
+                schoolClassId));
+        placements.create(new StudentClassPlacementRequest(
+                enrollment.id(), termId, schoolClassId, false));
         enrollmentIds.add(enrollment.id());
         return student.id();
     }
@@ -191,14 +199,14 @@ class BulkBillingWorkflowTests {
         return ids.stream().map(String::valueOf).collect(Collectors.joining(","));
     }
 
-    private static String selector(Long schoolId, List<Long> classYearIds) {
-        return "\"selector\":{\"schoolId\":" + schoolId + ",\"classAcademicYearIds\":["
-                + joined(classYearIds) + "]}";
+    private static String selector(Long schoolId, List<Long> schoolClassIds) {
+        return "\"selector\":{\"schoolId\":" + schoolId + ",\"schoolClassIds\":["
+                + joined(schoolClassIds) + "]}";
     }
 
     /** A selector that leaves the campus to the session - what a school office sends. */
-    private static String withoutSchool(List<Long> classYearIds) {
-        return "\"selector\":{\"classAcademicYearIds\":[" + joined(classYearIds) + "]}";
+    private static String withoutSchool(List<Long> schoolClassIds) {
+        return "\"selector\":{\"schoolClassIds\":[" + joined(schoolClassIds) + "]}";
     }
 
     private static String studentIds(List<Long> ids) {
@@ -212,6 +220,11 @@ class BulkBillingWorkflowTests {
 
     private static String pricedItem(Long feeTypeId, String amount) {
         return "{\"feeTypeId\":" + feeTypeId + ",\"amount\":" + amount + "}";
+    }
+
+    private static String quantifiedItem(Long feeTypeId, String amount, int quantity) {
+        return "{\"feeTypeId\":" + feeTypeId + ",\"amount\":" + amount
+                + ",\"quantity\":" + quantity + "}";
     }
 
     private static String run(boolean dryRun, Long termId, String items, String... extras) {
@@ -277,7 +290,7 @@ class BulkBillingWorkflowTests {
                         true,
                         fixture.termId(),
                         item(fixture.feeTypeId()),
-                        selector(fixture.schoolId(), List.of(fixture.classYearId()))))
+                        selector(fixture.schoolId(), List.of(fixture.schoolClassId()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dryRun").value(true))
                 .andExpect(jsonPath("$.termId").value(fixture.termId().intValue()))
@@ -304,7 +317,7 @@ class BulkBillingWorkflowTests {
                         false,
                         fixture.termId(),
                         item(fixture.feeTypeId()),
-                        selector(fixture.schoolId(), List.of(fixture.classYearId()))))
+                        selector(fixture.schoolId(), List.of(fixture.schoolClassId()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(2))
                 .andExpect(jsonPath("$.created").value(2))
@@ -329,23 +342,57 @@ class BulkBillingWorkflowTests {
     }
 
     @Test
+    void appliesSharedQuantityToEveryBulkInvoiceLine() throws Exception {
+        Fixture fixture = fixture("quantity_shared", 2);
+        var secondFee = feeTypes.create(new FeeTypeRequest("QTY_OVERRIDE", "Price override"));
+        String lines = quantifiedItem(fixture.feeTypeId(), "null", 3)
+                + "," + quantifiedItem(secondFee.id(), "10.00", 2);
+        String campus = selector(fixture.schoolId(), List.of(fixture.schoolClassId()));
+        bill(run(true, fixture.termId(), lines, campus))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(2));
+        for (Long studentId : fixture.studentIds()) {
+            assertFalse(billed(studentId, fixture.termId()));
+        }
+        MvcResult result = bill(run(false, fixture.termId(), lines, campus))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(2))
+                .andReturn();
+        List<Integer> ids = JsonPath.read(result.getResponse().getContentAsString(), "$.rows[*].invoiceId");
+        assertEquals(2, ids.size());
+        for (Integer id : ids) {
+            mvc.perform(get("/api/invoices/" + id).with(SCHOOL))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalAmount").value(95.00))
+                    .andExpect(jsonPath("$.items[?(@.quantity == 3)].unitPrice", contains(25.00)))
+                    .andExpect(jsonPath("$.items[?(@.quantity == 3)].amount", contains(75.00)))
+                    .andExpect(jsonPath("$.items[?(@.quantity == 2)].unitPrice", contains(10.00)))
+                    .andExpect(jsonPath("$.items[?(@.quantity == 2)].amount", contains(20.00)));
+        }
+    }
+
+    @Test
+    void rejectsFractionalBulkQuantity() throws Exception {
+        Fixture fixture = fixture("fractional_quantity", 1);
+        bill(run(false, fixture.termId(),
+                        "{\"feeTypeId\":" + fixture.feeTypeId()
+                                + ",\"amount\":\"25.00\",\"quantity\":1.5}",
+                        selector(fixture.schoolId(), List.of(fixture.schoolClassId()))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void aWithdrawnStudentIsOffTheRoster() throws Exception {
         Fixture fixture = fixture("withdrawn", 2);
         Long withdrawn = fixture.studentIds().get(1);
-        enrollments.update(
-                fixture.enrollmentIds().get(1),
-                new StudentEnrollmentRequest(
-                        withdrawn,
-                        fixture.classYearId(),
-                        1,
-                        LocalDate.of(2030, 1, 2),
-                        EnrollmentStatus.WITHDRAWN));
+        enrollments.interrupt(fixture.enrollmentIds().get(1), EnrollmentStatus.WITHDRAWN,
+                LocalDate.of(2026, 1, 3));
 
         bill(run(
                         false,
                         fixture.termId(),
                         item(fixture.feeTypeId()),
-                        selector(fixture.schoolId(), List.of(fixture.classYearId()))))
+                        selector(fixture.schoolId(), List.of(fixture.schoolClassId()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.created").value(1));
@@ -361,7 +408,7 @@ class BulkBillingWorkflowTests {
                         false,
                         fixture.termId(),
                         item(fixture.feeTypeId()),
-                        selector(fixture.schoolId(), List.of(fixture.classYearId())),
+                        selector(fixture.schoolId(), List.of(fixture.schoolClassId())),
                         studentIds(ticked)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(2))
@@ -375,27 +422,24 @@ class BulkBillingWorkflowTests {
     @Test
     void aStudentNamedOutsideTheSelectorIsReportedAndNotBilled() throws Exception {
         Fixture fixture = fixture("outside", 1);
-        ResourceResponse otherClass = classes.create(new SchoolClassRequest(
-                "Class B outside",
-                fixture.schoolId(),
-                fixture.programmeId(),
-                fixture.yearId(),
-                fixture.yearId()));
-        ResourceResponse otherClassYear = classYears.create(
-                new ClassAcademicYearRequest(otherClass.id(), fixture.yearId()));
+        ResourceResponse otherClass = classes.create(
+                new SchoolClassRequest("Class B outside", fixture.schoolId()));
         Long other = enrolled(
                 "outside_twin",
                 5,
                 fixture.schoolId(),
-                otherClassYear.id(),
-                LocalDate.of(2030, 1, 2),
+                otherClass.id(),
+                fixture.programmeId(),
+                fixture.termId(),
+                fixture.yearId(),
+                LocalDate.of(2026, 1, 2),
                 new ArrayList<>());
 
         bill(run(
                         false,
                         fixture.termId(),
                         item(fixture.feeTypeId()),
-                        selector(fixture.schoolId(), List.of(fixture.classYearId())),
+                        selector(fixture.schoolId(), List.of(fixture.schoolClassId())),
                         studentIds(List.of(fixture.studentIds().getFirst(), other))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(2))
@@ -404,7 +448,7 @@ class BulkBillingWorkflowTests {
                 .andExpect(jsonPath("$.rows[1].studentId").value(other.intValue()))
                 .andExpect(jsonPath("$.rows[1].status").value("FAILED"))
                 .andExpect(jsonPath("$.rows[1].message")
-                        .value("Not enrolled in the selected class years"));
+                        .value("Not enrolled in the selected classes"));
     }
 
     @Test
@@ -414,7 +458,7 @@ class BulkBillingWorkflowTests {
                 false,
                 fixture.termId(),
                 item(fixture.feeTypeId()),
-                selector(fixture.schoolId(), List.of(fixture.classYearId())));
+                selector(fixture.schoolId(), List.of(fixture.schoolClassId())));
         bill(body).andExpect(status().isOk()).andExpect(jsonPath("$.created").value(2));
 
         bill(body)
@@ -434,7 +478,7 @@ class BulkBillingWorkflowTests {
                         false,
                         fixture.termId(),
                         item(fixture.feeTypeId()),
-                        selector(fixture.schoolId(), List.of(fixture.classYearId()))))
+                        selector(fixture.schoolId(), List.of(fixture.schoolClassId()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.created").value(1));
 
@@ -442,7 +486,7 @@ class BulkBillingWorkflowTests {
                         false,
                         fixture.termId(),
                         item(fixture.feeTypeId()),
-                        selector(fixture.schoolId(), List.of(fixture.classYearId())),
+                        selector(fixture.schoolId(), List.of(fixture.schoolClassId())),
                         "\"onExisting\":\"FAIL\""))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.created").value(0))
@@ -463,7 +507,7 @@ class BulkBillingWorkflowTests {
                         false,
                         fixture.termId(),
                         item(unlisted.id()),
-                        selector(fixture.schoolId(), List.of(fixture.classYearId()))))
+                        selector(fixture.schoolId(), List.of(fixture.schoolClassId()))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("No USD price for UNLISTED_PRICE; "
                         + "add it to the price list or give the line an amount"));
@@ -472,7 +516,7 @@ class BulkBillingWorkflowTests {
                         false,
                         fixture.termId(),
                         pricedItem(fixture.feeTypeId(), "10.00"),
-                        selector(fixture.schoolId(), List.of(fixture.classYearId()))))
+                        selector(fixture.schoolId(), List.of(fixture.schoolClassId()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.created").value(1));
     }
@@ -500,19 +544,19 @@ class BulkBillingWorkflowTests {
         Fixture fixture = fixture("years", 1);
         ResourceResponse nextYear = years.create(new AcademicYearRequest(
                 "2031-years", LocalDate.of(2031, 1, 1), LocalDate.of(2031, 12, 31)));
-        ResourceResponse laterClass = classes.create(new SchoolClassRequest(
-                "Class 2031 years",
-                fixture.schoolId(),
-                fixture.programmeId(),
-                fixture.yearId(),
-                nextYear.id()));
-        ResourceResponse laterClassYear = classYears.create(
-                new ClassAcademicYearRequest(laterClass.id(), nextYear.id()));
+        ResourceResponse laterClass = classes.create(
+                new SchoolClassRequest("Class 2031 years", fixture.schoolId()));
+        ResourceResponse laterTerm = terms.create(new TermRequest(
+                "Term 2031 years", 1, LocalDate.of(2031, 1, 1),
+                LocalDate.of(2031, 4, 30), nextYear.id()));
         enrolled(
                 "years_twin",
                 7,
                 fixture.schoolId(),
-                laterClassYear.id(),
+                laterClass.id(),
+                fixture.programmeId(),
+                laterTerm.id(),
+                nextYear.id(),
                 LocalDate.of(2031, 1, 2),
                 new ArrayList<>());
 
@@ -526,6 +570,35 @@ class BulkBillingWorkflowTests {
                 .andExpect(jsonPath("$.created").value(1));
     }
 
+    /**
+     * D24: a named class must exist, run the term's academic year and belong to the run's campus - a
+     * class from another year or another school would otherwise silently bill the wrong children.
+     */
+    @Test
+    void aNamedClassMustRunTheTermsYearAndBeOnTheCampus() throws Exception {
+        Fixture fixture = fixture("classes", 1);
+        ResourceResponse nextYear = years.create(new AcademicYearRequest(
+                "2031-classes", LocalDate.of(2031, 1, 1), LocalDate.of(2031, 12, 31)));
+        ResourceResponse laterClass = classes.create(
+                new SchoolClassRequest("Class 2031 classes", fixture.schoolId()));
+        bill(run(
+                        true,
+                        fixture.termId(),
+                        item(fixture.feeTypeId()),
+                        selector(fixture.schoolId(), List.of(999999L))))
+                .andExpect(status().isNotFound());
+
+        Fixture elsewhere = fixture("classesother", 1);
+        bill(run(
+                        true,
+                        fixture.termId(),
+                        item(fixture.feeTypeId()),
+                        selector(fixture.schoolId(), List.of(elsewhere.schoolClassId()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Class " + elsewhere.schoolClassId() + " belongs to another school"));
+    }
+
     /** A school office ticks classes on its own campus and never names the school (D19). */
     @Test
     void aSchoolOfficeBillsItsOwnCampusWithoutNamingIt() throws Exception {
@@ -536,7 +609,7 @@ class BulkBillingWorkflowTests {
                         false,
                         fixture.termId(),
                         item(fixture.feeTypeId()),
-                        withoutSchool(List.of(fixture.classYearId()))))
+                        withoutSchool(List.of(fixture.schoolClassId()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(2))
                 .andExpect(jsonPath("$.created").value(2))
@@ -558,7 +631,7 @@ class BulkBillingWorkflowTests {
                         false,
                         elsewhere.termId(),
                         item(elsewhere.feeTypeId()),
-                        selector(elsewhere.schoolId(), List.of(elsewhere.classYearId()))))
+                        selector(elsewhere.schoolId(), List.of(elsewhere.schoolClassId()))))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("A school office bills its own school"));
 
@@ -576,7 +649,7 @@ class BulkBillingWorkflowTests {
                         false,
                         fixture.termId(),
                         item(fixture.feeTypeId()),
-                        withoutSchool(List.of(fixture.classYearId()))))
+                        withoutSchool(List.of(fixture.schoolClassId()))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("A billing run needs a school"));
     }
@@ -612,7 +685,7 @@ class BulkBillingWorkflowTests {
                 true,
                 fixture.termId(),
                 item(fixture.feeTypeId()),
-                selector(fixture.schoolId(), List.of(fixture.classYearId())));
+                selector(fixture.schoolId(), List.of(fixture.schoolClassId())));
         // An anonymous unsafe call stops at the token filter first: 403, like every other write.
         mvc.perform(post("/api/invoices/bulk")
                         .contentType(MediaType.APPLICATION_JSON)

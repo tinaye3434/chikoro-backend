@@ -1,6 +1,6 @@
 # 00 — Domain, scope and status
 
-Last verified: 2026-12-18
+Last verified: 2026-12-22
 
 ## Scope
 
@@ -35,10 +35,12 @@ another is a `403`.
 
 ```
 School ─┬─ AcademicYear ─ Term
-        ├─ Programme ─ SchoolClass ─ ClassAcademicYear ─ ClassCourse ─┬─ AttendanceSession ─ AttendanceRecord
-        │                                                            ├─ CourseworkResult
-        │                                                            └─ AnnualExamResult
-        ├─ Student ─┬─ StudentEnrollment ─ ClassAcademicYear
+        ├─ Programme
+        ├─ Student ─┬─ StudentEnrollment ─┬─ Programme
+        │           │                      ├─ AcademicYear
+        │           │                      └─ StudentClassPlacement ─ SchoolClass ─ ClassCourse ─┬─ AttendanceSession ─ AttendanceRecord
+        │           │                                                                            ├─ CourseworkResult
+        │           │                                                                            └─ AnnualExamResult
         │           ├─ AttendanceRecord
         │           └─ Invoice ─┬─ InvoiceItem ─ FeeType
         │                       └─ Payment
@@ -48,12 +50,17 @@ School ─┬─ AcademicYear ─ Term
 
 Rules of the graph worth remembering:
 
-- A `Term` belongs to an `AcademicYear`; a `ClassAcademicYear` links one `SchoolClass` to one
-  `AcademicYear`, and a `StudentEnrollment` sits in a `ClassAcademicYear` at its own `studyYear`
-  (D23: the level is per student, so one class year can hold a repeater next to a promoted classmate).
-- A `ClassCourse` = (class-academic-year, course, staff member) — the teaching assignment. The staff row
+- A `Term` belongs to an `AcademicYear`. A class is a programme-neutral school grouping (D26).
+  `StudentEnrollment` names the student's programme, academic year and own `studyYear`; a student
+  holds one enrolment per academic year. `StudentClassPlacement` assigns an enrolment to a class for
+  one term, so students from different programmes can share a class and students can change classes
+  between terms. There is no class-academic-year row any more.
+- A `ClassCourse` = (class, term, course, staff member) — the teaching assignment, one offering per
+  class, term and course (D25); it is available to all students placed in that class for the term,
+  regardless of programme. The staff row
   must be of type `LECTURER` (D20): the marks of the course belong to whoever teaches it.
-- `AttendanceRecord` hangs off an `AttendanceSession` (class-course + term + date).
+- `AttendanceRecord` hangs off an `AttendanceSession` (class-course + date); the student must have a
+  placement in the offering's class and term.
 - `Invoice` is (student, term, currency, items); `Payment` belongs to an `Invoice`; an invoice's
   `school` is derived from its student.
 
@@ -73,8 +80,8 @@ Rules of the graph worth remembering:
 | Area | Rule | Where | Failure |
 | --- | --- | --- | --- |
 | Uniqueness | `Role.name`, `User.username`, `AcademicYear.name` (national), `Term.termNumber` per year, `Programme.code`, `Course.code`, `FeeType.code`, `FeeStructure` per `(fee type, currency)` (national), `Payment.receiptNumber` | each `*Service` | `409` |
-| Uniqueness | one `ClassAcademicYear` per (class, year); one `ClassCourse` per (class-year, course); one coursework/annual result per (student, key); one attendance record per (student, session); one student/staff member per `User`; one enrolment per (student, class-year); duplicate student email | each `*Service` | `409` |
-| Calendar | `endDate` on/after `startDate`; term dates inside the academic year; attendance session inside the term; enrolment date inside the academic year; academic year inside the class duration; enrolment `studyYear` ≥ 1 and ≤ programme `durationYears` | `DomainSupport.ordered`, `TermService`, `AttendanceSessionService`, `StudentEnrollmentService`, `ClassAcademicYearService` | `400` |
+| Uniqueness | one `ClassCourse` per (class, course); one coursework/annual result per (student, key); one attendance record per (student, session); one student/staff member per `User`; one enrolment per (student, academic year) (`uk_student_academic_year`); duplicate student email | each `*Service` | `409` |
+| Calendar | `endDate` on/after `startDate`; term dates inside the academic year; attendance session inside the offering's term; enrolment date inside the academic year; enrolment `studyYear` ≥ 1 and ≤ programme `durationYears`; placement term belongs to the enrolment's academic year | `DomainSupport.ordered`, `TermService`, `AttendanceSessionService`, `StudentEnrollmentService`, `StudentClassPlacementService` | `400` |
 | Marks | `0 ≤ mark ≤ maxMark`, `maxMark > 0` | `ResultSupport` | `400` |
 | Staff | a `ClassCourse` names a `staff` row whose `type` is `LECTURER`; the other types are profiles, not teaching qualifications (D20) | `ClassCourseService` | `400` |
 | Invoices | `totalAmount` = sum of active item amounts; `amountPaid` = sum of `COMPLETED` payments; `balance = total − paid`; status `UNPAID` (paid = 0) / `PARTIALLY_PAID` / `PAID` (paid ≥ total) | `InvoiceTotals.apply` | — |
@@ -96,13 +103,13 @@ serves the placeholder **inside that shell**; there is no feature folder for it 
 | Group | Route | Backend endpoints | Frontend |
 | --- | --- | --- | --- |
 | — | `/` | — (the home dashboard is static; the group dashboards only count) | `features/dashboard/home.tsx` |
-| Academics | `/academics` | counts over `/api/schools`, `/api/programmes`, `/api/courses`, `/api/academic-years`, `/api/school-classes`, `/api/class-academic-years`, `/api/class-courses` | dashboard, `features/dashboard/groups/academics.tsx` |
+| Academics | `/academics` | counts over `/api/schools`, `/api/programmes`, `/api/courses`, `/api/academic-years`, `/api/school-classes`, `/api/class-courses` | dashboard, `features/dashboard/groups/academics.tsx` |
 | Academics | `/academics/zones` | `/api/zones`, `PUT /api/zones/{zoneId}/schools/{schoolId}`, `GET /api/schools?zoneId=` | **implemented** (`features/zones/`) — the simplest national module (no filter, `name`/`status` sort) plus the *Schools in this zone* dialog (D21) |
 | Academics | `/academics/schools` | `/api/schools` | **implemented** (`features/schools/`) |
 | Academics | `/academics/programmes` | `/api/programmes` | **implemented** (`features/programmes/`) |
 | Academics | `/academics/courses` | `/api/courses`, `/api/class-courses` | **implemented** (`features/courses/`, `features/class-courses/`) |
 | Academics | `/academics/academic-years` | `/api/academic-years`, `/api/terms` | **implemented** (`features/academic-years/`, `features/terms/`) |
-| Academics | `/academics/classes` | `/api/school-classes`, `/api/class-academic-years` | **implemented** (`features/classes/`, `features/class-academic-years/`) |
+| Academics | `/academics/classes` | `/api/school-classes` | **implemented** (`features/classes/`) |
 | People | `/people` | counts over `/api/students`, `/api/staff`, `/api/student-enrollments`, `/api/attendance-sessions`, `/api/attendance-records`, `/api/coursework-results`, `/api/annual-exam-results` | dashboard, `features/dashboard/groups/people.tsx` |
 | People | `/people/students` | `/api/students` | **implemented** (`features/students/`) |
 | People | `/people/staff` | `/api/staff` | **implemented** (`features/staff/`) — one campus table for lecturers and the rest of the staff, with a `type` facet (D20) |

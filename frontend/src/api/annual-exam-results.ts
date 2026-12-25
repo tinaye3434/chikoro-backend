@@ -9,8 +9,8 @@ import type { Reference, ResourceResponse, SpringPage } from './types'
  * from `listClassCourseOptions()`.
  */
 type AnnualExamResultFields = {
-  student: Reference
-  classCourseId: number
+  studentEnrollment: Reference
+  course: Reference
   mark: number
   maxMark: number
   status: ResultStatus
@@ -25,8 +25,8 @@ export type AnnualExamResult = ResourceResponse<AnnualExamResultFields>
  * must be actively `ENROLLED` in the offering's class (`400`).
  */
 export type AnnualExamResultInput = {
-  studentId: number
-  classCourseId: number
+  studentEnrollmentId: number
+  courseId: number
   mark: number
   maxMark: number
 }

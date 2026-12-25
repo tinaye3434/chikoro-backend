@@ -1,5 +1,5 @@
 package com.schoolmanagementsystem.enums;
 
 public enum EnrollmentStatus {
-    ENROLLED, COMPLETED, WITHDRAWN
+    ENROLLED, COMPLETED, WITHDRAWN, DEFERRED
 }

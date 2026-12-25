@@ -6,12 +6,15 @@ import com.schoolmanagementsystem.dto.ResourceResponse;
 import com.schoolmanagementsystem.entity.AttendanceRecord;
 import com.schoolmanagementsystem.entity.AttendanceSession;
 import com.schoolmanagementsystem.entity.Student;
-import com.schoolmanagementsystem.enums.EnrollmentStatus;
 import com.schoolmanagementsystem.exception.BusinessValidationException;
 import com.schoolmanagementsystem.exception.ConflictException;
+import com.schoolmanagementsystem.exception.ForbiddenException;
+import com.schoolmanagementsystem.enums.RoleEnum;
+import com.schoolmanagementsystem.security.CurrentUsers;
+import java.time.LocalDate;
 import com.schoolmanagementsystem.repository.AttendanceRecordRepository;
 import com.schoolmanagementsystem.repository.AttendanceSessionRepository;
-import com.schoolmanagementsystem.repository.StudentEnrollmentRepository;
+import com.schoolmanagementsystem.repository.ClassAssignmentRepository;
 import com.schoolmanagementsystem.repository.StudentRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,18 +27,18 @@ public class AttendanceRecordService
     private final AttendanceRecordRepository recordRepository;
     private final AttendanceSessionRepository sessionRepository;
     private final StudentRepository studentRepository;
-    private final StudentEnrollmentRepository enrollmentRepository;
+    private final ClassAssignmentRepository assignmentRepository;
 
     public AttendanceRecordService(
             AttendanceRecordRepository recordRepository,
             AttendanceSessionRepository sessionRepository,
             StudentRepository studentRepository,
-            StudentEnrollmentRepository enrollmentRepository) {
+            ClassAssignmentRepository assignmentRepository) {
         super(recordRepository, "Attendance record");
         this.recordRepository = recordRepository;
         this.sessionRepository = sessionRepository;
         this.studentRepository = studentRepository;
-        this.enrollmentRepository = enrollmentRepository;
+        this.assignmentRepository = assignmentRepository;
     }
 
     @Transactional
@@ -47,6 +50,7 @@ public class AttendanceRecordService
     @Transactional
     public ResourceResponse update(Long id, AttendanceRecordRequest request) {
         AttendanceRecord record = requireActive(id);
+        requireRepresentativeScope(record.getAttendanceSession());
         ensureRecordAvailable(request.attendanceSessionId(), request.studentId(), record);
         return save(record, request);
     }
@@ -66,10 +70,12 @@ public class AttendanceRecordService
         AttendanceSession session = require(
                 sessionRepository, request.attendanceSessionId(), "Attendance session");
         Student student = require(studentRepository, request.studentId(), "Student");
-        Long classYearId = session.getClassCourse().getClassAcademicYear().getId();
-        boolean enrolled = enrollmentRepository
-                .existsByStudentIdAndClassAcademicYearIdAndStatusAndActiveTrue(
-                        student.getId(), classYearId, EnrollmentStatus.ENROLLED);
+        requireRepresentativeScope(session);
+        boolean enrolled = assignmentRepository.studentWasInClassOn(
+                student.getId(),
+                session.getClassCourse().getSchoolClass().getId(),
+                session.getSessionDate(),
+                session.getClassCourse().getTerm().getAcademicYear().getId());
         if (!enrolled) {
             throw new BusinessValidationException(
                     "Student is not actively enrolled in this session's class");
@@ -78,6 +84,23 @@ public class AttendanceRecordService
         record.setStudent(student);
         record.setStatus(request.status());
         return toResponse(recordRepository.save(record));
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        requireRepresentativeScope(requireActive(id).getAttendanceSession());
+        super.delete(id);
+    }
+
+    private void requireRepresentativeScope(AttendanceSession session) {
+        CurrentUsers.principal().filter(user -> user.role() == RoleEnum.CLASS_REP).ifPresent(user -> {
+            Long classId = session.getClassCourse().getSchoolClass().getId();
+            if (user.studentId() == null || assignmentRepository.findRepresentedByStudentOn(
+                    user.studentId(), LocalDate.now()).stream().noneMatch(a -> a.getSchoolClass().getId().equals(classId))) {
+                throw new ForbiddenException("A class representative records attendance for their current class");
+            }
+        });
     }
 
     @Override

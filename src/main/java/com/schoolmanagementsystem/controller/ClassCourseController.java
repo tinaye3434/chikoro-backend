@@ -17,7 +17,8 @@ public class ClassCourseController
     private record Filter(
             Long schoolId,
             Long classCourseId,
-            Long classAcademicYearId,
+            Long schoolClassId,
+            Long termId,
             Long courseId,
             Long lecturerId) {}
 
@@ -32,17 +33,19 @@ public class ClassCourseController
         Filter filter = new Filter(
                 parameters.schoolId(),
                 parameters.classCourseId(),
-                parameters.classAcademicYearId(),
+                parameters.schoolClassId(),
+                parameters.termId(),
                 parameters.courseId(),
                 parameters.lecturerId());
         return Specifications.all(
-                Specifications.equal("classAcademicYear.schoolClass.school.id", filter.schoolId()),
-                Specifications.equal("classAcademicYear.id", filter.classAcademicYearId()),
+                Specifications.equal("schoolClass.school.id", filter.schoolId()),
+                Specifications.equal("schoolClass.id", filter.schoolClassId()),
+                Specifications.equal("term.id", filter.termId()),
                 Specifications.equal("course.id", filter.courseId()),
                 Specifications.equal("lecturer.id", filter.lecturerId()),
                 Specifications.equal("id", filter.classCourseId()));
     }
     @Override protected Set<String> sortableFields() {
-        return sortableFields("course.name", "lecturer.lastName", "classAcademicYear.schoolClass.name");
+        return sortableFields("term.startDate", "course.name", "lecturer.lastName", "schoolClass.name");
     }
 }

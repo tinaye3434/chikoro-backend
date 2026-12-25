@@ -110,7 +110,7 @@ type AuthUser = {
   school: Reference | null
   studentId: number | null
   staffId: number | null
-  classRepOf: Reference[]
+  classRepOf: { placementId: number; schoolClass: Reference; term: Reference }[]
   permissions: Permission[]
   provisionableRoles: RoleName[]
 }

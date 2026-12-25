@@ -1,39 +1,34 @@
 import type { ColumnDef } from '@tanstack/react-table'
-import { Eye, Pencil, Trash2 } from 'lucide-react'
+import { Eye } from 'lucide-react'
 import type { StudentEnrollment } from '@/api/student-enrollments'
 import { formatIsoDate } from '@/lib/dates'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Can } from '@/components/crud'
 import { DataTableColumnHeader } from '@/components/data-table'
 import { ENROLLMENT_STATUS_LABELS } from './schema'
 
 type EnrollmentColumnActions = {
   onView: (enrollment: StudentEnrollment) => void
-  onEdit: (enrollment: StudentEnrollment) => void
-  onDelete: (enrollment: StudentEnrollment) => void
 }
 
 const STATUS_VARIANTS = {
   ENROLLED: 'default',
   COMPLETED: 'secondary',
   WITHDRAWN: 'outline',
+  DEFERRED: 'outline',
 } as const
 
 /**
  * Column definitions for the enrollments table. Column ids **are** the backend
- * sort keys, which is why the two `Reference` columns (`student`,
- * `classAcademicYear`) are unsortable: they are joins, not columns.
+ * sort keys, which is why the three `Reference` columns (`student`,
+ * `schoolClass`, `academicYear`) are unsortable: they are joins, not columns.
  *
- * The `student` `Reference` carries only the student number and the
- * `classAcademicYear` one only the class name (see `EntityMapper`), so the
- * facets — which are built from `listStudentOptions()`/`listClassYearOptions()`
- * — are where the full labels live.
+ * The `student` `Reference` carries only the student number (see `EntityMapper`),
+ * so the student facet — built from `listStudentOptions()` — is where the full
+ * label lives; `schoolClass` and `academicYear` carry their names directly.
  */
 export function enrollmentColumns({
   onView,
-  onEdit,
-  onDelete,
 }: EnrollmentColumnActions): ColumnDef<StudentEnrollment>[] {
   return [
     {
@@ -46,8 +41,20 @@ export function enrollmentColumns({
       ),
     },
     {
-      id: 'classAcademicYear',
-      accessorFn: (enrollment) => enrollment.fields.classAcademicYear.label,
+      id: 'programme',
+      accessorFn: (enrollment) => enrollment.fields.programme.label,
+      enableSorting: false,
+      header: () => <span>Programme</span>,
+    },
+    {
+      id: 'academicYear',
+      accessorFn: (enrollment) => enrollment.fields.academicYear.label,
+      enableSorting: false,
+      header: () => <span>Academic year</span>,
+    },
+    {
+      id: 'schoolClassName',
+      accessorFn: (enrollment) => enrollment.fields.schoolClassName,
       enableSorting: false,
       header: () => <span>Class</span>,
     },
@@ -107,26 +114,6 @@ export function enrollmentColumns({
             >
               <Eye />
             </Button>
-            <Can permission='school-data:write'>
-              <Button
-                size='icon'
-                variant='ghost'
-                aria-label='Edit enrollment'
-                onClick={() => onEdit(enrollment)}
-              >
-                <Pencil />
-              </Button>
-            </Can>
-            <Can permission='school-data:write'>
-              <Button
-                size='icon'
-                variant='ghost'
-                aria-label='Delete enrollment'
-                onClick={() => onDelete(enrollment)}
-              >
-                <Trash2 />
-              </Button>
-            </Can>
           </div>
         )
       },

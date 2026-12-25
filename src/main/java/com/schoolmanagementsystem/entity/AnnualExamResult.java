@@ -10,7 +10,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "annual_exam_results", uniqueConstraints = @UniqueConstraint(name = "uk_annual_student_course", columnNames = {"student_id", "class_course_id"}))
+@Table(name = "annual_exam_results", uniqueConstraints = @UniqueConstraint(name = "uk_annual_enrollment_course", columnNames = {"student_enrollment_id", "course_id"}))
 @Getter
 @Setter
 @AllArgsConstructor
@@ -23,12 +23,12 @@ public class AnnualExamResult extends BaseEntity {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "student_id", nullable = false)
-    private Student student;
+    @JoinColumn(name = "student_enrollment_id", nullable = false)
+    private StudentEnrollment studentEnrollment;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "class_course_id", nullable = false)
-    private ClassCourse classCourse;
+    @JoinColumn(name = "course_id", nullable = false)
+    private Course course;
 
     @Column(nullable = false)
     private BigDecimal mark;

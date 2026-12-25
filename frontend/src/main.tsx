@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import ReactDOM from 'react-dom/client'
 import {
+  MutationCache,
   QueryCache,
   QueryClient,
   QueryClientProvider,
@@ -49,6 +50,11 @@ const queryClient = new QueryClient({
     onError: (error) => {
       if (handleExpiredSession(error)) return
       handleServerError(error)
+    },
+  }),
+  mutationCache: new MutationCache({
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['role-dashboard'] })
     },
   }),
 })

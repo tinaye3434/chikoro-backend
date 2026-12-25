@@ -17,8 +17,8 @@ export type AttendanceRecord = ResourceResponse<AttendanceRecordFields>
 
 /**
  * `status` is the stored boolean (`true` = present). The student must be
- * actively `ENROLLED` in the session's class year (`400`) and a student can hold
- * only one record per session (`409`).
+ * actively `ENROLLED` in the session's class for the term's academic year (`400`)
+ * and a student can hold only one record per session (`409`).
  */
 export type AttendanceRecordInput = {
   attendanceSessionId: number

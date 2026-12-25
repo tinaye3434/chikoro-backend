@@ -9,11 +9,7 @@ import {
 } from '@tanstack/react-table'
 import { Plus } from 'lucide-react'
 import { normalizeApiError } from '@/api/client'
-import {
-  listAcademicYearOptions,
-  listProgrammeOptions,
-  listSchoolOptions,
-} from '@/api/lookups'
+import { listSchoolOptions } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import {
   createSchoolClass,
@@ -41,7 +37,6 @@ import {
   ListEmpty,
   ListError,
   ListSkeleton,
-  ModuleTabs,
   PageHeading,
   RecordDetailsDialog,
   useDeleteMutation,
@@ -60,7 +55,6 @@ import {
   CLASS_SORT_FIELDS,
   type ClassSearch,
 } from './search'
-import { CLASS_TABS } from './tabs'
 
 type Props = {
   search: ClassSearch
@@ -81,15 +75,6 @@ export function ClassesPage({ search, onSearchChange }: Props) {
     queryKey: queryKeys.schoolOptions,
     queryFn: listSchoolOptions,
   })
-  const programmesQuery = useQuery({
-    queryKey: queryKeys.programmeOptions,
-    queryFn: listProgrammeOptions,
-  })
-  const academicYearsQuery = useQuery({
-    queryKey: queryKeys.academicYearOptions,
-    queryFn: listAcademicYearOptions,
-  })
-
   const saveMutation = useSaveMutation<SchoolClassInput>({
     resourceKey: ['school-classes'],
     create: createSchoolClass,
@@ -207,9 +192,6 @@ export function ClassesPage({ search, onSearchChange }: Props) {
     ? [
         { label: 'Name', value: viewing.fields.name },
         { label: 'School', value: viewing.fields.school.label },
-        { label: 'Programme', value: viewing.fields.programme.label },
-        { label: 'Runs from', value: viewing.fields.startAcademicYear.label },
-        { label: 'Runs to', value: viewing.fields.endAcademicYear.label },
         {
           label: 'Created',
           value: new Date(viewing.audit.createdAt).toLocaleString(),
@@ -221,10 +203,7 @@ export function ClassesPage({ search, onSearchChange }: Props) {
       ]
     : []
 
-  const optionsReady =
-    !schoolsQuery.isPending &&
-    !programmesQuery.isPending &&
-    !academicYearsQuery.isPending
+  const optionsReady = !schoolsQuery.isPending
 
   return (
     <>
@@ -239,7 +218,7 @@ export function ClassesPage({ search, onSearchChange }: Props) {
         <PageHeading
           permission='school-data:write'
           title='Classes'
-          description='Manage the classes a programme runs, and the academic years each one covers.'
+          description='Manage school classes and their term-based course offerings.'
         >
           <Button
             onClick={() => {
@@ -252,8 +231,6 @@ export function ClassesPage({ search, onSearchChange }: Props) {
             Add class
           </Button>
         </PageHeading>
-
-        <ModuleTabs value='/academics/classes' tabs={CLASS_TABS} />
 
         <Card>
           <CardContent className='space-y-4 pt-6'>
@@ -348,8 +325,6 @@ export function ClassesPage({ search, onSearchChange }: Props) {
         open={formOpen}
         schoolClass={editing}
         schools={schoolsQuery.data ?? []}
-        programmes={programmesQuery.data ?? []}
-        academicYears={academicYearsQuery.data ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>
           saveMutation.mutateAsync({ id: editing?.id ?? null, input })
@@ -368,7 +343,7 @@ export function ClassesPage({ search, onSearchChange }: Props) {
         description={
           <>
             This will remove {deleting?.fields.name} from active class records.
-            Class years and offerings that reference it keep working, but the
+            Enrollments and offerings that reference it keep working, but the
             class disappears from every option list.
           </>
         }

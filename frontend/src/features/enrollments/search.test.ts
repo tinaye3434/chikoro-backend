@@ -12,7 +12,8 @@ describe('parseEnrollmentSearch', () => {
       size: ENROLLMENT_DEFAULT_PAGE_SIZE,
       sort: ENROLLMENT_DEFAULT_SORT,
       studentId: undefined,
-      classAcademicYearId: undefined,
+      programmeId: undefined,
+      academicYearId: undefined,
       status: undefined,
     })
   })
@@ -24,7 +25,8 @@ describe('parseEnrollmentSearch', () => {
         size: '50',
         sort: 'status,asc',
         studentId: '8',
-        classAcademicYearId: '4',
+        programmeId: '4',
+        academicYearId: '7',
         status: 'WITHDRAWN',
       })
     ).toEqual({
@@ -32,7 +34,8 @@ describe('parseEnrollmentSearch', () => {
       size: 50,
       sort: 'status,asc',
       studentId: 8,
-      classAcademicYearId: 4,
+      programmeId: 4,
+      academicYearId: 7,
       status: 'WITHDRAWN',
     })
   })
@@ -57,7 +60,7 @@ describe('parseEnrollmentSearch', () => {
   it('rejects a sort the backend would refuse', () => {
     for (const sort of [
       'student,asc',
-      'classAcademicYear.studyYear,asc',
+      'schoolClass.name,asc',
       'enrollmentDate',
     ]) {
       expect(parseEnrollmentSearch({ sort })).toMatchObject({
@@ -70,12 +73,14 @@ describe('parseEnrollmentSearch', () => {
     expect(
       parseEnrollmentSearch({
         studentId: 'abc',
-        classAcademicYearId: -1,
+        programmeId: -1,
+        academicYearId: 0,
         status: 'DROPPED_OUT',
       })
     ).toMatchObject({
       studentId: undefined,
-      classAcademicYearId: undefined,
+      programmeId: undefined,
+      academicYearId: undefined,
       status: undefined,
     })
   })

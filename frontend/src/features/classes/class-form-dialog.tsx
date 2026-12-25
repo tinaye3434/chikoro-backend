@@ -37,26 +37,18 @@ type Props = {
   open: boolean
   schoolClass: SchoolClass | null
   schools: Reference[]
-  programmes: Reference[]
-  academicYears: Reference[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: SchoolClassInput) => Promise<unknown>
 }
-
 const emptyValues: ClassFormValues = {
   name: '',
   schoolId: 0,
-  programmeId: 0,
-  startAcademicYearId: 0,
-  endAcademicYearId: 0,
 }
 
 export function ClassFormDialog({
   open,
   schoolClass,
   schools,
-  programmes,
-  academicYears,
   onOpenChange,
   onSubmit,
 }: Props) {
@@ -75,9 +67,6 @@ export function ClassFormDialog({
         ? {
             name: schoolClass.fields.name,
             schoolId: ownSchool?.id ?? schoolClass.fields.school.id,
-            programmeId: schoolClass.fields.programme.id,
-            startAcademicYearId: schoolClass.fields.startAcademicYear.id,
-            endAcademicYearId: schoolClass.fields.endAcademicYear.id,
           }
         : { ...emptyValues, schoolId: ownSchool?.id ?? 0 }
     )
@@ -88,8 +77,6 @@ export function ClassFormDialog({
       await onSubmit(values)
       onOpenChange(false)
     } catch (error) {
-      // Cross-school years and an end year before the start year are messages,
-      // not field errors, so they land in the root slot.
       const normalized = normalizeApiError(error)
       for (const [field, message] of Object.entries(normalized.fieldErrors)) {
         if (field in values)
@@ -109,7 +96,7 @@ export function ClassFormDialog({
           <DialogDescription>
             {schoolClass
               ? 'Update the class record.'
-              : 'Create a class. Its class years are added from the Class years tab.'}
+              : 'Create a reusable class for a school.'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -168,27 +155,6 @@ export function ClassFormDialog({
                 </FormItem>
               )}
             />
-            <SelectField
-              control={form.control}
-              name='programmeId'
-              label='Programme'
-              placeholder='Select a programme'
-              options={programmes}
-            />
-            <SelectField
-              control={form.control}
-              name='startAcademicYearId'
-              label='Start academic year'
-              placeholder='Select the start year'
-              options={academicYears}
-            />
-            <SelectField
-              control={form.control}
-              name='endAcademicYearId'
-              label='End academic year'
-              placeholder='Select the end year'
-              options={academicYears}
-            />
             {form.formState.errors.root?.message && (
               <p className='text-sm text-destructive sm:col-span-2'>
                 {form.formState.errors.root.message}
@@ -210,51 +176,5 @@ export function ClassFormDialog({
         </Form>
       </DialogContent>
     </Dialog>
-  )
-}
-
-type SelectFieldProps = {
-  control: ReturnType<typeof useForm<ClassFormValues>>['control']
-  name: 'programmeId' | 'startAcademicYearId' | 'endAcademicYearId'
-  label: string
-  placeholder: string
-  options: Reference[]
-}
-
-function SelectField({
-  control,
-  name,
-  label,
-  placeholder,
-  options,
-}: SelectFieldProps) {
-  return (
-    <FormField
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>{label}</FormLabel>
-          <Select
-            value={field.value ? String(field.value) : ''}
-            onValueChange={(value) => field.onChange(Number(value))}
-          >
-            <FormControl>
-              <SelectTrigger>
-                <SelectValue placeholder={placeholder} />
-              </SelectTrigger>
-            </FormControl>
-            <SelectContent>
-              {options.map((option) => (
-                <SelectItem key={option.id} value={String(option.id)}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
   )
 }

@@ -16,11 +16,13 @@ import org.springframework.security.core.userdetails.UserDetails;
  *
  * <p>{@code studentId} and {@code staffId} are the person rows behind the account: a student, a class
  * representative and a member of staff each have one, and the self-service screens are filtered by them.
- * {@code classRepOf} lists the class years this account represents (D17) - empty for everyone else.
+ * {@code classRepOf} lists the classes this account represents (D17) - empty for everyone else.
  *
  * <p>The serial form changed in D20 ({@code lecturerId} became {@code staffId}), hence
- * {@code serialVersionUID = 4L}: a session written by the previous build fails to deserialize and the
- * browser is asked to sign in again, which is a better answer than a principal that lost its person.
+ * {@code serialVersionUID = 4L}, and again in D24 ({@code ClassYear} became {@code RepresentedClass}
+ * when class academic years were dropped), hence {@code 5L}: a session written by the previous build
+ * fails to deserialize and the browser is asked to sign in again, which is a better answer than a
+ * principal that lost its person.
  */
 public record CurrentUser(
         Long id,
@@ -33,14 +35,23 @@ public record CurrentUser(
         String schoolName,
         Long studentId,
         Long staffId,
-        List<ClassYear> classRepOf)
+        List<RepresentedClass> classRepOf)
         implements UserDetails, Serializable {
 
     @Serial
-    private static final long serialVersionUID = 4L;
+    private static final long serialVersionUID = 6L;
 
-    /** A class year this account represents; only the label is needed, and only by the SPA. */
-    public record ClassYear(Long id, String label) implements Serializable {
+    /**
+     * A class this account represents (D24: the id is the class id and the label carries the academic year,
+     * because one class can be represented in more than one year); only the label is needed, and only by
+     * the SPA.
+     */
+    public record RepresentedClass(
+            Long placementId,
+            Long classId,
+            String className,
+            Long termId,
+            String termName) implements Serializable {
         @Serial
         private static final long serialVersionUID = 1L;
     }

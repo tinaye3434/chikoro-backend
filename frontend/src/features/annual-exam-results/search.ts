@@ -17,8 +17,8 @@ export type AnnualExamResultSearch = {
   page: number
   size: number
   sort: string
-  studentId?: number
-  classCourseId?: number
+  studentEnrollmentId?: number
+  courseId?: number
   status?: ResultStatus
 }
 
@@ -53,8 +53,8 @@ export function parseAnnualExamResultSearch(
       ANNUAL_EXAM_RESULT_SORT_FIELDS,
       ANNUAL_EXAM_RESULT_DEFAULT_SORT
     ),
-    studentId: parsePositiveInt(search.studentId),
-    classCourseId: parsePositiveInt(search.classCourseId),
+    studentEnrollmentId: parsePositiveInt(search.studentEnrollmentId),
+    courseId: parsePositiveInt(search.courseId),
     status: parseOptionalEnum(search.status, RESULT_STATUSES),
   }
 }

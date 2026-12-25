@@ -16,13 +16,6 @@ type LookupParams = {
    * a parent can be scoped to it instead of offering every row in the country.
    */
   filters?: Record<string, number | string | undefined>
-  /**
-   * Extra fields copied onto the option, for a caller that needs more than
-   * `id`/`label` — the billing run filters class years by the term's academic
-   * year, and a term option only carries its name. The loader that uses this
-   * narrows the result to its own option type.
-   */
-  detail?: (fields: Record<string, unknown>) => Record<string, unknown>
 }
 
 /**
@@ -32,7 +25,7 @@ type LookupParams = {
  */
 async function listOptions(
   path: string,
-  { sort, labelField = 'id', label, size = 100, filters, detail }: LookupParams
+  { sort, labelField = 'id', label, size = 100, filters }: LookupParams
 ): Promise<Reference[]> {
   const response = await apiClient.get<
     SpringPage<ResourceResponse<Record<string, unknown>>>
@@ -42,7 +35,6 @@ async function listOptions(
     label: label
       ? label(item.fields)
       : String(item.fields[labelField] ?? `${labelField} ${item.id}`),
-    ...(detail?.(item.fields) ?? {}),
   }))
 }
 
@@ -113,72 +105,77 @@ export function listStudentOptions(): Promise<Reference[]> {
   })
 }
 
-/** The `Reference` label only carries the class name; the option adds the academic year. */
-function classYearLabel(fields: Record<string, unknown>): string {
-  const schoolClass = fields.schoolClass as Reference
-  const academicYear = fields.academicYear as Reference
-  return `${schoolClass.label} · ${academicYear.label}`
+/** Student options narrowed to the campus of a combined enrollment run. */
+export function listStudentOptionsForSchool(
+  schoolId: number
+): Promise<Reference[]> {
+  return listOptions('/students', {
+    sort: 'studentNumber,asc',
+    label: (fields) =>
+      `${fields.studentNumber} Â· ${fields.firstName} ${fields.surname}`,
+    filters: { schoolId },
+  })
 }
 
-/** Class-academic-year options, oldest academic year first. */
-export function listClassYearOptions(): Promise<Reference[]> {
-  return listOptions('/class-academic-years', {
-    sort: 'academicYear.startDate,asc',
-    label: classYearLabel,
+/** Annual records used for result entry, keeping historical and current years selectable. */
+export function listStudentEnrollmentYearOptions(): Promise<Reference[]> {
+  return listOptions('/student-enrollments/years', {
+    sort: 'enrollmentDate,desc',
+    label: (fields) => {
+      const student = fields.student as Reference
+      const year = fields.academicYear as Reference
+      return `${student.label} · ${year.label}`
+    },
   })
 }
 
 /**
- * The same list scoped to one campus and one academic year. A billing run bills
- * one campus (D19) and only the classes of the term's own academic year, so
- * offering every class in the country — or a class of another year — would be
- * noise the server then has to refuse.
+ * The classes of one campus. A billing run bills one campus (D19), so offering
+ * every class in the country would be noise the server then has to refuse.
  */
-export function listClassYearOptionsForSchool(
-  schoolId: number,
-  academicYearId: number
+export function listClassOptionsForSchool(
+  schoolId: number
 ): Promise<Reference[]> {
-  return listOptions('/class-academic-years', {
-    sort: 'id,asc',
-    label: classYearLabel,
-    filters: { schoolId, academicYearId },
+  return listOptions('/school-classes', {
+    sort: 'name,asc',
+    labelField: 'name',
+    filters: { schoolId },
   })
 }
 
-/** A term option that also carries the academic year it belongs to. */
-export type TermOption = Reference & { academicYearId: number }
+/** All class options for senior offices. The server enforces campus scope on writes. */
+export function listAllClassOptions(): Promise<Reference[]> {
+  return listOptions('/school-classes', {
+    sort: 'name,asc',
+    labelField: 'name',
+  })
+}
 
 /**
  * Term options, newest first; the backend `Reference` label is only the term
- * name, so the option adds the academic year it belongs to — and keeps its id,
- * because a billing run ticks the classes of that year.
+ * name, so the option adds the academic year it belongs to.
  */
-export async function listTermOptions(): Promise<TermOption[]> {
-  const options = await listOptions('/terms', {
+export function listTermOptions(): Promise<Reference[]> {
+  return listOptions('/terms', {
     sort: 'startDate,desc',
     label: (fields) => {
       const academicYear = fields.academicYear as Reference
       return `${academicYear.label} · ${fields.name}`
     },
-    detail: (fields) => ({
-      academicYearId: (fields.academicYear as Reference).id,
-    }),
   })
-  // `detail` adds `academicYearId`; `listOptions` is typed on a bare reference.
-  return options as TermOption[]
 }
 
 /**
- * Class-course options sorted by course name. The `classAcademicYear` reference
- * only carries the class name, so the option adds the course it is taught for.
+ * Class-course options sorted by course name. The `schoolClass` reference only
+ * carries the class name, so the option adds the course it is taught for.
  */
 export function listClassCourseOptions(): Promise<Reference[]> {
   return listOptions('/class-courses', {
     sort: 'course.name,asc',
     label: (fields) => {
       const course = fields.course as Reference
-      const classAcademicYear = fields.classAcademicYear as Reference
-      return `${course.label} · ${classAcademicYear.label}`
+      const schoolClass = fields.schoolClass as Reference
+      return `${course.label} · ${schoolClass.label}`
     },
   })
 }

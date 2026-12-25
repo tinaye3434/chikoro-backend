@@ -6,4 +6,9 @@ import java.math.BigDecimal;
 
 public record InvoiceItemRequest(
         @NotNull Long feeTypeId,
-        @NotNull @DecimalMin(value = "0", inclusive = false) BigDecimal amount) {}
+        @NotNull @DecimalMin(value = "0", inclusive = false) BigDecimal amount,
+        BigDecimal quantity) {
+    public InvoiceItemRequest(Long feeTypeId, BigDecimal amount) {
+        this(feeTypeId, amount, null);
+    }
+}

@@ -56,14 +56,16 @@ class BackendWorkflowTests {
     @Autowired ProgrammeService programmes;
     @Autowired CourseService courses;
     @Autowired SchoolClassService classes;
-    @Autowired ClassAcademicYearService classYears;
     @Autowired StaffService staff;
     @Autowired StudentService students;
     @Autowired StudentEnrollmentService enrollments;
+    @Autowired StudentClassPlacementService placements;
     @Autowired ClassCourseService classCourses;
     @Autowired AttendanceSessionService sessions;
     @Autowired AttendanceRecordService attendance;
     @Autowired CourseworkResultService coursework;
+    @Autowired AnnualExamResultService annualResults;
+    @Autowired ProgressionService progression;
     @Autowired FeeTypeService feeTypes;
     @Autowired FeeStructureService feeStructures;
     @Autowired InvoiceService invoices;
@@ -130,19 +132,19 @@ class BackendWorkflowTests {
         ResourceResponse programme = programmes.create(
                 new ProgrammeRequest("P" + suffix, "Programme " + suffix, 3));
         ResourceResponse course = courses.create(new CourseRequest("C" + suffix, "Course " + suffix));
-        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
-                "Class " + suffix, school.id(), programme.id(), year.id(), year.id()));
-        ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest("Class " + suffix, school.id()));
         ResourceResponse lecturer = staff.create(new StaffRequest(
                 "John", "Smith", 'M', "lecturer" + suffix + "@example.com", null,
                 StaffType.LECTURER, lecturerUser.id(), school.id()));
-        enrollments.create(new StudentEnrollmentRequest(
-                student.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null));
+        ResourceResponse enrollment = enrollments.create(new StudentEnrollmentRequest(
+                student.id(), programme.id(), year.id(), 1, LocalDate.of(2026, 1, 2), null,
+                schoolClass.id()));
+        placements.create(new StudentClassPlacementRequest(
+                enrollment.id(), term.id(), schoolClass.id(), false));
         ResourceResponse classCourse = classCourses.create(
-                new ClassCourseRequest(classYear.id(), course.id(), lecturer.id()));
+                new ClassCourseRequest(schoolClass.id(), term.id(), course.id(), lecturer.id()));
         ResourceResponse session = sessions.create(new AttendanceSessionRequest(
-                classCourse.id(), term.id(), LocalDate.of(2026, 2, 1)));
+                classCourse.id(), LocalDate.of(2026, 2, 1)));
         return new Fixture(school.id(), student.id(), term.id(), classCourse.id(), session.id());
     }
 
@@ -153,6 +155,99 @@ class BackendWorkflowTests {
         assertNotNull(migrations);
         assertTrue(migrations >= 1);
         assertNotNull(jdbcTemplate.queryForObject("select count(*) from invoices", Integer.class));
+    }
+
+    @Test
+    @Transactional
+    void progressesAcrossAClassTransferAndReviewsAGraduationCorrection() {
+        LocalDate start = LocalDate.of(2090, 1, 1);
+        LocalDate transferOn = start.plusMonths(2);
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Progression School", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse student = studentIn(school, "auto_progress_student", "Progression");
+        ResourceResponse lecturerUser = users.create(new UserRequest(
+                "auto_progress_lecturer", "password1", roleId(RoleEnum.LECTURER)));
+        ResourceResponse lecturer = staff.create(new StaffRequest(
+                "Annual", "Lecturer", 'M', "annual@example.test", null,
+                StaffType.LECTURER, lecturerUser.id(), school.id()));
+        ResourceResponse programme = programmes.create(new ProgrammeRequest("AUTO", "Automatic", 2));
+        ResourceResponse firstYear = years.create(new AcademicYearRequest("2090", start, start.plusYears(1).minusDays(1)));
+        ResourceResponse firstTerm = terms.create(new TermRequest("First term", 1, start, start.plusMonths(4), firstYear.id()));
+        ResourceResponse firstClass = classes.create(new SchoolClassRequest("Before transfer", school.id()));
+        ResourceResponse secondClass = classes.create(new SchoolClassRequest("After transfer", school.id()));
+        ResourceResponse firstCourse = courses.create(new CourseRequest("AUTO1", "First course"));
+        ResourceResponse secondCourse = courses.create(new CourseRequest("AUTO2", "Second course"));
+        ResourceResponse firstOffering = classCourses.create(new ClassCourseRequest(
+                firstClass.id(), firstTerm.id(), firstCourse.id(), lecturer.id()));
+        ResourceResponse secondOffering = classCourses.create(new ClassCourseRequest(
+                secondClass.id(), firstTerm.id(), secondCourse.id(), lecturer.id()));
+        ResourceResponse enrollment = enrollments.create(new StudentEnrollmentRequest(
+                student.id(), programme.id(), firstYear.id(), 1, start, null, firstClass.id()));
+
+        enrollments.transfer(enrollment.id(), secondClass.id(), transferOn);
+        ResourceResponse before = sessions.create(new AttendanceSessionRequest(firstOffering.id(), transferOn.minusDays(1)));
+        ResourceResponse after = sessions.create(new AttendanceSessionRequest(secondOffering.id(), transferOn));
+        assertEquals(student.id(), sessions.roster(before.id()).getFirst().id());
+        assertEquals(student.id(), sessions.roster(after.id()).getFirst().id());
+
+        var pass = BigDecimal.valueOf(70);
+        var fail = BigDecimal.valueOf(40);
+        var maximum = BigDecimal.valueOf(100);
+        annualResults.create(new AnnualExamResultRequest(enrollment.id(), firstCourse.id(), pass, maximum));
+        assertNull(progression.summary(enrollment.id()).status());
+        ResourceResponse failed = annualResults.create(new AnnualExamResultRequest(
+                enrollment.id(), secondCourse.id(), fail, maximum));
+        assertNull(progression.summary(enrollment.id()).status());
+        annualResults.update(failed.id(), new AnnualExamResultRequest(enrollment.id(), secondCourse.id(), pass, maximum));
+        assertEquals(ProgressionDecisionStatus.AWAITING_NEXT_YEAR, progression.summary(enrollment.id()).status());
+
+        LocalDate nextStart = start.plusYears(1);
+        ResourceResponse nextYear = years.create(new AcademicYearRequest("2091", nextStart, nextStart.plusYears(1).minusDays(1)));
+        ProgressionSummary promotion = progression.summary(enrollment.id());
+        assertEquals(ProgressionDecisionStatus.PROMOTED, promotion.status());
+        assertEquals(2, enrollments.get(promotion.nextEnrollmentId()).fields().get("studyYear"));
+        assertEquals(2, enrollments.history(enrollment.id()).years().size());
+        assertEquals(2, enrollments.history(enrollment.id()).assignments().size());
+
+        ResourceResponse nextTerm = terms.create(new TermRequest("First term", 1, nextStart, nextStart.plusMonths(4), nextYear.id()));
+        classCourses.create(new ClassCourseRequest(secondClass.id(), nextTerm.id(), secondCourse.id(), lecturer.id()));
+        var graduationRequest = new AnnualExamResultRequest(promotion.nextEnrollmentId(), secondCourse.id(), pass, maximum);
+        ResourceResponse finalResult = annualResults.create(graduationRequest);
+        assertEquals(ProgressionDecisionStatus.GRADUATED, progression.summary(promotion.nextEnrollmentId()).status());
+        assertEquals(EnrollmentStatus.COMPLETED, enrollments.get(enrollment.id()).fields().get("status"));
+        annualResults.update(finalResult.id(), new AnnualExamResultRequest(
+                promotion.nextEnrollmentId(), secondCourse.id(), fail, maximum));
+        ProgressionSummary review = progression.summary(promotion.nextEnrollmentId());
+        assertEquals(ProgressionDecisionStatus.REVIEW_REQUIRED, review.status());
+        assertEquals(EnrollmentStatus.COMPLETED, enrollments.get(enrollment.id()).fields().get("status"));
+        progression.review(review.decisionId(), new ProgressionReviewRequest("REVERSE", "Corrected final mark"));
+        assertEquals(EnrollmentStatus.ENROLLED, enrollments.get(enrollment.id()).fields().get("status"));
+    }
+
+    @Test
+    @Transactional
+    void reEnrollsAnInterruptedStudentInTheSameYearWithSeparateHistory() {
+        LocalDate start = LocalDate.now().minusMonths(3);
+        ResourceResponse school = schools.create(new SchoolRequest(
+                "Return School", null, null, null, StatusEnum.ACTIVE));
+        ResourceResponse student = studentIn(school, "returning_student", "Returning");
+        ResourceResponse programme = programmes.create(new ProgrammeRequest("RETURN", "Return programme", 2));
+        ResourceResponse year = years.create(new AcademicYearRequest("Return year", start, start.plusYears(1)));
+        ResourceResponse initialClass = classes.create(new SchoolClassRequest("Initial", school.id()));
+        ResourceResponse returnClass = classes.create(new SchoolClassRequest("Return", school.id()));
+        ResourceResponse initial = enrollments.create(new StudentEnrollmentRequest(
+                student.id(), programme.id(), year.id(), 1, start, null, initialClass.id()));
+        LocalDate deferredOn = start.plusMonths(1);
+        enrollments.interrupt(initial.id(), EnrollmentStatus.DEFERRED, deferredOn);
+        StudentEnrollmentRequest returnRequest = new StudentEnrollmentRequest(
+                student.id(), programme.id(), year.id(), 1, start.plusMonths(2), null, returnClass.id());
+        assertThrows(ConflictException.class, () -> enrollments.create(returnRequest));
+        ResourceResponse returned = enrollments.reEnroll(initial.id(), returnRequest);
+        assertEquals(initial.fields().get("programmeEnrollmentId"), returned.fields().get("previousEnrollmentId"));
+        assertEquals(returnClass.id(), returned.fields().get("schoolClassId"));
+        assertEquals(deferredOn, enrollments.history(initial.id()).assignments().getFirst().endDate());
+        assertEquals(EnrollmentStatus.DEFERRED, enrollments.get(initial.id()).fields().get("status"));
+        assertThrows(ConflictException.class, () -> enrollments.reEnroll(initial.id(), returnRequest));
     }
 
     /**
@@ -287,12 +382,12 @@ class BackendWorkflowTests {
                 new AttendanceRecordRequest(fixture.sessionId(), fixture.studentId(), false)));
 
         ResourceResponse pass = coursework.create(new CourseworkResultRequest(
-                fixture.studentId(), fixture.classCourseId(), fixture.termId(),
+                fixture.studentId(), fixture.classCourseId(),
                 new BigDecimal("50"), new BigDecimal("100")));
         assertEquals(ResultStatus.PASS, pass.fields().get("status"));
         assertThrows(BusinessValidationException.class, () -> coursework.update(
                 pass.id(), new CourseworkResultRequest(
-                        fixture.studentId(), fixture.classCourseId(), fixture.termId(),
+                        fixture.studentId(), fixture.classCourseId(),
                         new BigDecimal("101"), new BigDecimal("100"))));
         assertThrows(BusinessValidationException.class, () -> years.create(
                 new AcademicYearRequest(
@@ -338,6 +433,52 @@ class BackendWorkflowTests {
                 invoice.id(), new InvoiceRequest(
                         fixture.studentId(), fixture.termId(), CurrencyEnum.ZAR,
                         List.of(new InvoiceItemRequest(type.id(), new BigDecimal("100"))))));
+    }
+
+    @Test
+    void multipliesInvoiceLineUnitPriceByPositiveWholeQuantity() {
+        Fixture fixture = fixture("QUANTITY");
+        ResourceResponse type = feeTypes.create(new FeeTypeRequest("QUANTITY_FEE", "Quantity fee"));
+        InvoiceResponse invoice = invoices.create(new InvoiceRequest(
+                fixture.studentId(), fixture.termId(), CurrencyEnum.USD,
+                List.of(new InvoiceItemRequest(type.id(), new BigDecimal("12.50"),
+                        new BigDecimal("3")))));
+
+        assertEquals(new BigDecimal("37.50"), invoice.totalAmount());
+        assertEquals(3, invoice.items().getFirst().quantity());
+        assertEquals(new BigDecimal("12.50"), invoice.items().getFirst().unitPrice());
+        assertEquals(new BigDecimal("37.50"), invoice.items().getFirst().amount());
+
+        Fixture defaultFixture = fixture("QUANTITY_DEFAULT");
+        InvoiceResponse defaulted = invoices.create(new InvoiceRequest(
+                defaultFixture.studentId(), defaultFixture.termId(), CurrencyEnum.USD,
+                List.of(new InvoiceItemRequest(
+                        feeTypes.create(new FeeTypeRequest("QUANTITY_DEFAULT", "Default quantity")).id(),
+                        new BigDecimal("7.00")))));
+        assertEquals(1, defaulted.items().getFirst().quantity());
+        assertEquals(new BigDecimal("7.00"), defaulted.totalAmount());
+
+        assertThrows(BusinessValidationException.class, () -> invoices.create(new InvoiceRequest(
+                fixture.studentId(), fixture.termId(), CurrencyEnum.USD,
+                List.of(new InvoiceItemRequest(type.id(), new BigDecimal("10"),
+                        new BigDecimal("1.5"))))));
+        assertThrows(BusinessValidationException.class, () -> invoices.create(new InvoiceRequest(
+                fixture.studentId(), fixture.termId(), CurrencyEnum.USD,
+                List.of(new InvoiceItemRequest(type.id(), new BigDecimal("10"),
+                        new BigDecimal("0"))))));
+
+        payments.create(new PaymentRequest(invoice.id(), new BigDecimal("20"), null, PaymentStatus.COMPLETED));
+        assertThrows(BusinessValidationException.class, () -> invoices.update(invoice.id(),
+                new InvoiceRequest(fixture.studentId(), fixture.termId(), CurrencyEnum.USD,
+                        List.of(new InvoiceItemRequest(type.id(), new BigDecimal("10"),
+                                new BigDecimal("1"))))));
+        InvoiceResponse updated = invoices.update(invoice.id(),
+                new InvoiceRequest(fixture.studentId(), fixture.termId(), CurrencyEnum.USD,
+                        List.of(new InvoiceItemRequest(type.id(), new BigDecimal("10"),
+                                new BigDecimal("3")))));
+        assertEquals(new BigDecimal("30.00"), updated.totalAmount());
+        assertEquals(new BigDecimal("20.00"), updated.amountPaid());
+        assertEquals(new BigDecimal("10.00"), updated.balance());
     }
 
     @Test
@@ -401,7 +542,7 @@ class BackendWorkflowTests {
         for (String route : List.of(
                 "/api/schools", "/api/roles", "/api/users", "/api/academic-years",
                 "/api/terms", "/api/programmes", "/api/courses", "/api/school-classes",
-                "/api/class-academic-years", "/api/staff", "/api/students",
+                "/api/staff", "/api/students",
                 "/api/student-enrollments", "/api/class-courses", "/api/attendance-sessions",
                 "/api/attendance-records", "/api/coursework-results", "/api/annual-exam-results",
                 "/api/fee-types", "/api/fee-structures", "/api/invoices", "/api/payments")) {
@@ -504,44 +645,7 @@ class BackendWorkflowTests {
     }
 
     @Test
-    void filtersClassAcademicYearsByClassAndYear() throws Exception {
-        ResourceResponse school = schools.create(new SchoolRequest(
-                "CAY School", null, null, null, StatusEnum.ACTIVE));
-        ResourceResponse programme =
-                programmes.create(new ProgrammeRequest("CAY", "Programme CAY", 3));
-        ResourceResponse year = years.create(new AcademicYearRequest(
-                "2026-CAY", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
-        ResourceResponse nextYear = years.create(new AcademicYearRequest(
-                "2027-CAY", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31)));
-        ResourceResponse first = classes.create(new SchoolClassRequest(
-                "Class CAY 1", school.id(), programme.id(), year.id(), nextYear.id()));
-        ResourceResponse second = classes.create(new SchoolClassRequest(
-                "Class CAY 2", school.id(), programme.id(), year.id(), nextYear.id()));
-        ResourceResponse firstLink = classYears.create(
-                new ClassAcademicYearRequest(first.id(), year.id()));
-        classYears.create(new ClassAcademicYearRequest(first.id(), nextYear.id()));
-        classYears.create(new ClassAcademicYearRequest(second.id(), year.id()));
-
-        MockMvc mvc = mvc();
-        mvc.perform(adminGet("/api/class-academic-years")
-                        .param("schoolClassId", first.id().toString()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(2));
-        mvc.perform(adminGet("/api/class-academic-years")
-                        .param("schoolClassId", first.id().toString())
-                        .param("academicYearId", year.id().toString())
-                        .param("sort", "academicYear.startDate,desc"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.content[0].id").value(firstLink.id()));
-        mvc.perform(adminGet("/api/class-academic-years")
-                        .param("schoolId", school.id().toString()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(3));
-    }
-
-    @Test
-    void filtersStudentEnrollmentsByClassYear() throws Exception {
+    void filtersStudentEnrollmentsByClassAndYear() throws Exception {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Enrollment School", null, null, null, StatusEnum.ACTIVE));
         Long role = roleId(RoleEnum.STUDENT);
@@ -554,45 +658,39 @@ class BackendWorkflowTests {
                 programmes.create(new ProgrammeRequest("ENR", "Programme ENR", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
                 "2026-ENR", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
-        ResourceResponse nextYear = years.create(new AcademicYearRequest(
-                "2027-ENR", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 12, 31)));
-        ResourceResponse firstClass = classes.create(new SchoolClassRequest(
-                "Class ENR 1", school.id(), programme.id(), year.id(), nextYear.id()));
-        ResourceResponse secondClass = classes.create(new SchoolClassRequest(
-                "Class ENR 2", school.id(), programme.id(), year.id(), nextYear.id()));
-        ResourceResponse firstLink = classYears.create(
-                new ClassAcademicYearRequest(firstClass.id(), year.id()));
-        ResourceResponse secondLink = classYears.create(
-                new ClassAcademicYearRequest(secondClass.id(), nextYear.id()));
-
-        // One ENROLLED row per academic year, so the same student can hold both.
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest("Class ENR", school.id()));
+        // One continuous enrollment stores the student's history across academic years.
         ResourceResponse firstEnrollment = enrollments.create(new StudentEnrollmentRequest(
-                student.id(), firstLink.id(), 1, LocalDate.of(2026, 1, 2), null));
-        enrollments.create(new StudentEnrollmentRequest(
-                student.id(), secondLink.id(), 2, LocalDate.of(2027, 1, 2), null));
+                student.id(), programme.id(), year.id(), 1, LocalDate.of(2026, 1, 2), null,
+                schoolClass.id()));
 
         MockMvc mvc = mvc();
         mvc.perform(adminGet("/api/student-enrollments")
-                        .param("classAcademicYearId", firstLink.id().toString())
+                        .param("programmeId", programme.id().toString())
+                        .param("academicYearId", year.id().toString())
                         .param("sort", "enrollmentDate,asc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(firstEnrollment.id()))
+                .andExpect(jsonPath("$.content[0].fields.programme.id").value(programme.id()))
+                .andExpect(jsonPath("$.content[0].fields.academicYear.id").value(year.id()))
                 .andExpect(jsonPath("$.content[0].fields.status").value("ENROLLED"));
         mvc.perform(adminGet("/api/student-enrollments")
                         .param("studentId", student.id().toString()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(2));
+                .andExpect(jsonPath("$.totalElements").value(1));
         mvc.perform(adminGet("/api/student-enrollments")
-                        .param("classAcademicYearId", "999999"))
+                        .param("programmeId", "999999"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 
     /**
-     * D23: the study year lives on the enrolment, not on the class year, so two students of one class
-     * year can sit at different levels (a repeater next to a promoted classmate). The level is
-     * required, positive and bounded by the programme's duration, and the list sorts by it.
+     * D23/D24: the study year lives on the enrolment, not on the class, so two students of one class
+     * can sit at different levels (a repeater next to a promoted classmate). The level is required,
+     * positive and bounded by the programme's duration, the enrolment's academic year must lie inside
+     * the class's own range (the rule class-academic-years used to carry), one enrolment per student
+     * and academic year is a 409, and the list sorts by the level.
      */
     @Test
     void placesEachStudentAtItsOwnStudyYear() throws Exception {
@@ -602,29 +700,36 @@ class BackendWorkflowTests {
                 programmes.create(new ProgrammeRequest("STY", "Programme STY", 2));
         ResourceResponse year = years.create(new AcademicYearRequest(
                 "2026-STY", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
-        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
-                "Class STY", school.id(), programme.id(), year.id(), year.id()));
-        ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
         ResourceResponse repeater = studentIn(school, "study_repeater", "Repeater");
         ResourceResponse advanced = studentIn(school, "study_advanced", "Advanced");
         ResourceResponse newcomer = studentIn(school, "study_newcomer", "Newcomer");
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest("Class STY", school.id()));
 
         ResourceResponse first = enrollments.create(new StudentEnrollmentRequest(
-                repeater.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null));
+                repeater.id(), programme.id(), year.id(), 1, LocalDate.of(2026, 1, 2), null,
+                schoolClass.id()));
         enrollments.create(new StudentEnrollmentRequest(
-                advanced.id(), classYear.id(), 2, LocalDate.of(2026, 1, 2), null));
+                advanced.id(), programme.id(), year.id(), 2, LocalDate.of(2026, 1, 2), null,
+                schoolClass.id()));
         assertEquals(1, first.fields().get("studyYear"));
 
         // The level cannot go past the programme's duration.
         BusinessValidationException tooHigh = assertThrows(BusinessValidationException.class,
                 () -> enrollments.create(new StudentEnrollmentRequest(
-                        newcomer.id(), classYear.id(), 3, LocalDate.of(2026, 1, 2), null)));
+                        newcomer.id(), programme.id(), year.id(), 3,
+                        LocalDate.of(2026, 1, 2), null, schoolClass.id())));
         assertEquals("Study year exceeds programme duration", tooHigh.getMessage());
+
+        // One enrolment per student and academic year.
+        ConflictException duplicate = assertThrows(ConflictException.class,
+                () -> enrollments.create(new StudentEnrollmentRequest(
+                        repeater.id(), programme.id(), year.id(), 2,
+                        LocalDate.of(2026, 1, 2), null, schoolClass.id())));
+        assertEquals("Student already has an active enrollment", duplicate.getMessage());
 
         MockMvc mvc = mvc();
         mvc.perform(adminGet("/api/student-enrollments")
-                        .param("classAcademicYearId", classYear.id().toString())
+                        .param("programmeId", programme.id().toString())
                         .param("sort", "studyYear,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2))
@@ -633,14 +738,16 @@ class BackendWorkflowTests {
         mvc.perform(adminPost("/api/student-enrollments")
                         .contentType("application/json")
                         .content("{\"studentId\":" + repeater.id()
-                                + ",\"classAcademicYearId\":" + classYear.id()
+                                + ",\"programmeId\":" + programme.id()
+                                + ",\"academicYearId\":" + year.id()
                                 + ",\"enrollmentDate\":\"2026-01-02\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message.studyYear").exists());
         mvc.perform(adminPost("/api/student-enrollments")
                         .contentType("application/json")
                         .content("{\"studentId\":" + repeater.id()
-                                + ",\"classAcademicYearId\":" + classYear.id()
+                                + ",\"programmeId\":" + programme.id()
+                                + ",\"academicYearId\":" + year.id()
                                 + ",\"studyYear\":0,\"enrollmentDate\":\"2026-01-02\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message.studyYear").exists());
@@ -655,39 +762,48 @@ class BackendWorkflowTests {
                 school.id(), user.id()));
     }
 
-    /**
-     * One class year has at most one class representative (D17): the flag decides whose register a
-     * {@code CLASS_REP} account may fill, so two of them would leave the service unable to answer.
-     */
+    /** A programme-neutral class accepts both programmes, but still has one representative per term. */
     @Test
-    void allowsOneClassRepresentativePerClassYear() {
+    void allowsMixedProgrammesAndOneClassRepresentativePerTerm() {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Representative School", null, null, null, StatusEnum.ACTIVE));
         ResourceResponse programme =
                 programmes.create(new ProgrammeRequest("REP", "Programme REP", 3));
+        ResourceResponse otherProgramme =
+                programmes.create(new ProgrammeRequest("REP2", "Programme REP 2", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
                 "2026-REP", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
-        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
-                "Class REP 1", school.id(), programme.id(), year.id(), year.id()));
-        ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
+        ResourceResponse term = terms.create(new TermRequest(
+                "Term REP", 1, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 4, 30), year.id()));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest("Class REP 1", school.id()));
+        assertFalse(schoolClass.fields().containsKey("programme"));
         ResourceResponse firstStudent = studentIn(school, "rep_first", "First");
         ResourceResponse secondStudent = studentIn(school, "rep_second", "Second");
 
-        ResourceResponse representative = enrollments.create(new StudentEnrollmentRequest(
-                firstStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null, true));
-        assertThrows(ConflictException.class, () -> enrollments.create(
-                new StudentEnrollmentRequest(
-                        secondStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null, true)));
+        ResourceResponse firstEnrollment = enrollments.create(new StudentEnrollmentRequest(
+                firstStudent.id(), programme.id(), year.id(), 1, LocalDate.of(2026, 1, 2), null,
+                schoolClass.id()));
+        ResourceResponse secondEnrollment = enrollments.create(new StudentEnrollmentRequest(
+                secondStudent.id(), otherProgramme.id(), year.id(), 1, LocalDate.of(2026, 1, 2), null,
+                schoolClass.id()));
+        ResourceResponse representative = placements.create(new StudentClassPlacementRequest(
+                firstEnrollment.id(), term.id(), schoolClass.id(), true));
+        ConflictException taken = assertThrows(ConflictException.class, () -> placements.create(
+                new StudentClassPlacementRequest(
+                        secondEnrollment.id(), term.id(), schoolClass.id(), true)));
+        assertEquals("This class already has a representative for this term",
+                taken.getMessage());
 
-        // Clearing the flag frees the class year again, so the duty can be handed over.
-        enrollments.update(representative.id(), new StudentEnrollmentRequest(
-                firstStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null, false));
-        ResourceResponse second = enrollments.create(new StudentEnrollmentRequest(
-                secondStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null, true));
+        // Clearing the flag frees the class again, so the duty can be handed over.
+        placements.update(representative.id(), new StudentClassPlacementRequest(
+                firstEnrollment.id(), term.id(), schoolClass.id(), false));
+        ResourceResponse second = placements.create(new StudentClassPlacementRequest(
+                secondEnrollment.id(), term.id(), schoolClass.id(), true));
         assertEquals(Boolean.TRUE, second.fields().get("classRepresentative"));
-    }    @Test
-    void filtersAndSortsClassCoursesByYearCourseAndStaff() throws Exception {
+    }
+
+    @Test
+    void filtersAndSortsClassCoursesByClassCourseAndStaff() throws Exception {
         ResourceResponse school = schools.create(new SchoolRequest(
                 "Offering School", null, null, null, StatusEnum.ACTIVE));
         Long role = roleId(RoleEnum.LECTURER);
@@ -699,10 +815,9 @@ class BackendWorkflowTests {
                 programmes.create(new ProgrammeRequest("OFF", "Programme OFF", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
                 "2026-OFF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
-        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
-                "Class OFF", school.id(), programme.id(), year.id(), year.id()));
-        ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
+        ResourceResponse term = terms.create(new TermRequest(
+                "Term OFF", 1, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 4, 30), year.id()));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest("Class OFF", school.id()));
         ResourceResponse lecturerA = staff.create(new StaffRequest(
                 "Grace", "Hopper", 'F', "grace@example.com", null,
                 StaffType.LECTURER, firstUser.id(), school.id()));
@@ -712,12 +827,17 @@ class BackendWorkflowTests {
         ResourceResponse zoology = courses.create(new CourseRequest("ZOO", "Zoology"));
         ResourceResponse algebra = courses.create(new CourseRequest("ALG", "Algebra"));
         ResourceResponse algebraOffering = classCourses.create(
-                new ClassCourseRequest(classYear.id(), algebra.id(), lecturerB.id()));
-        classCourses.create(new ClassCourseRequest(classYear.id(), zoology.id(), lecturerA.id()));
+                new ClassCourseRequest(schoolClass.id(), term.id(), algebra.id(), lecturerB.id()));
+        classCourses.create(new ClassCourseRequest(schoolClass.id(), term.id(), zoology.id(), lecturerA.id()));
+        // D24: one offering per class and course - the same course twice is a 409.
+        ConflictException duplicateOffering = assertThrows(ConflictException.class,
+                () -> classCourses.create(
+                        new ClassCourseRequest(schoolClass.id(), term.id(), algebra.id(), lecturerA.id())));
+        assertEquals("Course already assigned to class for this term", duplicateOffering.getMessage());
 
         MockMvc mvc = mvc();
         mvc.perform(adminGet("/api/class-courses")
-                        .param("classAcademicYearId", classYear.id().toString()))
+                        .param("schoolClassId", schoolClass.id().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2));
         mvc.perform(adminGet("/api/class-courses")
@@ -732,16 +852,18 @@ class BackendWorkflowTests {
                 .andExpect(jsonPath("$.content[0].fields.lecturer.label")
                         .value("Grace Hopper"));
         mvc.perform(adminGet("/api/class-courses")
-                        .param("classAcademicYearId", classYear.id().toString())
+                        .param("schoolClassId", schoolClass.id().toString())
                         .param("sort", "course.name,asc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].fields.course.label").value("Algebra"))
                 .andExpect(jsonPath("$.content[1].fields.course.label").value("Zoology"));
         mvc.perform(adminGet("/api/class-courses")
-                        .param("classAcademicYearId", classYear.id().toString())
-                        .param("sort", "classAcademicYear.schoolClass.name,desc"))
+                        .param("schoolClassId", schoolClass.id().toString())
+                        .param("sort", "schoolClass.name,desc"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(2));
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].fields.schoolClass.label")
+                        .value("Class OFF"));
         mvc.perform(adminGet("/api/class-courses").param("sort", "lecturer,asc"))
                 .andExpect(status().isBadRequest());
     }
@@ -784,18 +906,17 @@ class BackendWorkflowTests {
                 programmes.create(new ProgrammeRequest("TYP", "Programme TYP", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
                 "2026-TYP", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
-        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
-                "Class TYP", school.id(), programme.id(), year.id(), year.id()));
-        ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
+        ResourceResponse term = terms.create(new TermRequest(
+                "Term TYP", 1, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 4, 30), year.id()));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest("Class TYP", school.id()));
         ResourceResponse course = courses.create(new CourseRequest("TYP1", "Course TYP 1"));
         BusinessValidationException refused = assertThrows(
                 BusinessValidationException.class,
                 () -> classCourses.create(new ClassCourseRequest(
-                        classYear.id(), course.id(), registrar.id())));
+                        schoolClass.id(), term.id(), course.id(), registrar.id())));
         assertEquals("Class course lecturer must be a LECTURER", refused.getMessage());
         assertNotNull(classCourses.create(new ClassCourseRequest(
-                classYear.id(), course.id(), lecturer.id())).id());
+                schoolClass.id(), term.id(), course.id(), lecturer.id())).id());
     }
 
     @Test
@@ -809,29 +930,28 @@ class BackendWorkflowTests {
                 programmes.create(new ProgrammeRequest("SEF", "Programme SEF", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
                 "2026-SEF", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
-        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
-                "Class SEF", school.id(), programme.id(), year.id(), year.id()));
-        ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest("Class SEF", school.id()));
         ResourceResponse lecturer = staff.create(new StaffRequest(
                 "Ada", "Byron", 'F', "ada.session@example.com", null,
                 StaffType.LECTURER, lecturerUser.id(), school.id()));
         ResourceResponse firstCourse = courses.create(new CourseRequest("SEF1", "Course SEF 1"));
         ResourceResponse secondCourse = courses.create(new CourseRequest("SEF2", "Course SEF 2"));
-        ResourceResponse firstOffering = classCourses.create(
-                new ClassCourseRequest(classYear.id(), firstCourse.id(), lecturer.id()));
-        ResourceResponse secondOffering = classCourses.create(
-                new ClassCourseRequest(classYear.id(), secondCourse.id(), lecturer.id()));
         ResourceResponse firstTerm = terms.create(new TermRequest(
                 "Term 1", 1, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 4, 30), year.id()));
         ResourceResponse secondTerm = terms.create(new TermRequest(
                 "Term 2", 2, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 8, 31), year.id()));
+        ResourceResponse firstOffering = classCourses.create(
+                new ClassCourseRequest(schoolClass.id(), firstTerm.id(), firstCourse.id(), lecturer.id()));
+        ResourceResponse secondOffering = classCourses.create(
+                new ClassCourseRequest(schoolClass.id(), firstTerm.id(), secondCourse.id(), lecturer.id()));
+        ResourceResponse thirdOffering = classCourses.create(
+                new ClassCourseRequest(schoolClass.id(), secondTerm.id(), firstCourse.id(), lecturer.id()));
         ResourceResponse firstSession = sessions.create(new AttendanceSessionRequest(
-                firstOffering.id(), firstTerm.id(), LocalDate.of(2026, 2, 1)));
+                firstOffering.id(), LocalDate.of(2026, 2, 1)));
         ResourceResponse secondSession = sessions.create(new AttendanceSessionRequest(
-                secondOffering.id(), firstTerm.id(), LocalDate.of(2026, 2, 2)));
+                secondOffering.id(), LocalDate.of(2026, 2, 2)));
         ResourceResponse thirdSession = sessions.create(new AttendanceSessionRequest(
-                firstOffering.id(), secondTerm.id(), LocalDate.of(2026, 6, 1)));
+                thirdOffering.id(), LocalDate.of(2026, 6, 1)));
 
         MockMvc mvc = mvc();
         mvc.perform(adminGet("/api/attendance-sessions")
@@ -854,11 +974,10 @@ class BackendWorkflowTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(3));
         mvc.perform(adminGet("/api/attendance-sessions")
-                        .param("classCourseId", firstOffering.id().toString())
                         .param("sort", "sessionDate,desc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(thirdSession.id()))
-                .andExpect(jsonPath("$.content[1].id").value(firstSession.id()));
+                .andExpect(jsonPath("$.content[1].id").value(secondSession.id()));
         mvc.perform(adminGet("/api/attendance-sessions").param("sort", "term.name,asc"))
                 .andExpect(status().isBadRequest());
     }
@@ -884,24 +1003,27 @@ class BackendWorkflowTests {
                 programmes.create(new ProgrammeRequest("REC", "Programme REC", 3));
         ResourceResponse year = years.create(new AcademicYearRequest(
                 "2026-REC", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
-        ResourceResponse schoolClass = classes.create(new SchoolClassRequest(
-                "Class REC", school.id(), programme.id(), year.id(), year.id()));
-        ResourceResponse classYear = classYears.create(
-                new ClassAcademicYearRequest(schoolClass.id(), year.id()));
+        ResourceResponse schoolClass = classes.create(new SchoolClassRequest("Class REC", school.id()));
         ResourceResponse lecturer = staff.create(new StaffRequest(
                 "Alan", "Kay", 'M', "alan.record@example.com", null,
                 StaffType.LECTURER, lecturerUser.id(), school.id()));
         ResourceResponse course = courses.create(new CourseRequest("REC1", "Course REC 1"));
-        ResourceResponse offering = classCourses.create(
-                new ClassCourseRequest(classYear.id(), course.id(), lecturer.id()));
         ResourceResponse term = terms.create(new TermRequest(
                 "Term 1", 1, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 4, 30), year.id()));
+        ResourceResponse offering = classCourses.create(
+                new ClassCourseRequest(schoolClass.id(), term.id(), course.id(), lecturer.id()));
         ResourceResponse session = sessions.create(new AttendanceSessionRequest(
-                offering.id(), term.id(), LocalDate.of(2026, 2, 1)));
-        enrollments.create(new StudentEnrollmentRequest(
-                presentStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null));
-        enrollments.create(new StudentEnrollmentRequest(
-                absentStudent.id(), classYear.id(), 1, LocalDate.of(2026, 1, 2), null));
+                offering.id(), LocalDate.of(2026, 2, 1)));
+        ResourceResponse presentEnrollment = enrollments.create(new StudentEnrollmentRequest(
+                presentStudent.id(), programme.id(), year.id(), 1, LocalDate.of(2026, 1, 2), null,
+                schoolClass.id()));
+        ResourceResponse absentEnrollment = enrollments.create(new StudentEnrollmentRequest(
+                absentStudent.id(), programme.id(), year.id(), 1, LocalDate.of(2026, 1, 2), null,
+                schoolClass.id()));
+        placements.create(new StudentClassPlacementRequest(
+                presentEnrollment.id(), term.id(), schoolClass.id(), false));
+        placements.create(new StudentClassPlacementRequest(
+                absentEnrollment.id(), term.id(), schoolClass.id(), false));
         ResourceResponse presentRecord = attendance.create(new AttendanceRecordRequest(
                 session.id(), presentStudent.id(), true));
         ResourceResponse absentRecord = attendance.create(new AttendanceRecordRequest(

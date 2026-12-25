@@ -34,25 +34,28 @@ import { classCourseSchema, type ClassCourseFormValues } from './schema'
 type Props = {
   open: boolean
   offering: ClassCourse | null
-  classYears: Reference[]
+  classes: Reference[]
   courses: Reference[]
   lecturers: Reference[]
+  terms: Reference[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: ClassCourseInput) => Promise<unknown>
 }
 
 const emptyValues: ClassCourseFormValues = {
-  classAcademicYearId: 0,
+  schoolClassId: 0,
   courseId: 0,
   lecturerId: 0,
+  termId: 0,
 }
 
 export function ClassCourseFormDialog({
   open,
   offering,
-  classYears,
+  classes,
   courses,
   lecturers,
+  terms,
   onOpenChange,
   onSubmit,
 }: Props) {
@@ -66,9 +69,10 @@ export function ClassCourseFormDialog({
     form.reset(
       offering
         ? {
-            classAcademicYearId: offering.fields.classAcademicYear.id,
+            schoolClassId: offering.fields.schoolClass.id,
             courseId: offering.fields.course.id,
             lecturerId: offering.fields.lecturer.id,
+            termId: offering.fields.term.id,
           }
         : emptyValues
     )
@@ -79,7 +83,7 @@ export function ClassCourseFormDialog({
       await onSubmit(values)
       onOpenChange(false)
     } catch (error) {
-      // A repeated course in the class year (409) and a lecturer from another
+      // A repeated course in the class (409) and a lecturer from another
       // school (400) are messages, not field errors, so they land in the root.
       const normalized = normalizeApiError(error)
       for (const [field, message] of Object.entries(normalized.fieldErrors)) {
@@ -102,18 +106,25 @@ export function ClassCourseFormDialog({
           <DialogDescription>
             {offering
               ? 'Update the teaching assignment.'
-              : 'Assign a course to a class year and pick the lecturer who teaches it.'}
+              : 'Assign a course to a class and pick the lecturer who teaches it.'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form className='grid gap-4' onSubmit={form.handleSubmit(submit)}>
             <SelectField
               control={form.control}
-              name='classAcademicYearId'
-              label='Class year'
-              placeholder='Select a class year'
-              options={classYears}
-              description='One row per class and academic year.'
+              name='schoolClassId'
+              label='Class'
+              placeholder='Select a class'
+              options={classes}
+              description='One offering per class, term, and course.'
+            />
+            <SelectField
+              control={form.control}
+              name='termId'
+              label='Term'
+              placeholder='Select a term'
+              options={terms}
             />
             <SelectField
               control={form.control}
@@ -156,7 +167,7 @@ export function ClassCourseFormDialog({
 
 type SelectFieldProps = {
   control: ReturnType<typeof useForm<ClassCourseFormValues>>['control']
-  name: 'classAcademicYearId' | 'courseId' | 'lecturerId'
+  name: 'schoolClassId' | 'courseId' | 'lecturerId' | 'termId'
   label: string
   placeholder: string
   options: Reference[]

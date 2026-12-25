@@ -33,7 +33,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { invoiceSchema, invoiceTotal, type InvoiceFormValues } from './schema'
+import {
+  invoiceLineTotal,
+  invoiceSchema,
+  invoiceTotal,
+  type InvoiceFormValues,
+} from './schema'
 
 type Props = {
   open: boolean
@@ -54,7 +59,7 @@ const emptyValues: InvoiceFormValues = {
   studentId: 0,
   termId: 0,
   currency: 'USD',
-  items: [{ feeTypeId: 0, amount: 0 }],
+  items: [{ feeTypeId: 0, quantity: 1, amount: 0 }],
 }
 
 /**
@@ -93,7 +98,8 @@ export function InvoiceFormDialog({
             currency: invoice.currency,
             items: invoice.items.map((item) => ({
               feeTypeId: item.feeType.id,
-              amount: item.amount,
+              amount: item.unitPrice,
+              quantity: item.quantity,
             })),
           }
         : emptyValues
@@ -238,14 +244,17 @@ export function InvoiceFormDialog({
                 <div>
                   <h3 className='text-sm font-medium'>Line items</h3>
                   <p className='text-xs text-muted-foreground'>
-                    One line per fee type. Saving replaces every line.
+                    One line per fee type. Quantity × unit price gives the line
+                    total.
                   </p>
                 </div>
                 <Button
                   type='button'
                   variant='outline'
                   size='sm'
-                  onClick={() => append({ feeTypeId: 0, amount: 0 })}
+                  onClick={() =>
+                    append({ feeTypeId: 0, quantity: 1, amount: 0 })
+                  }
                 >
                   <Plus />
                   Add line item
@@ -255,7 +264,7 @@ export function InvoiceFormDialog({
                 {fields.map((item, index) => (
                   <div
                     key={item.id}
-                    className='grid gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]'
+                    className='grid gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_6rem_8rem_auto]'
                   >
                     <FormField
                       control={form.control}
@@ -291,15 +300,45 @@ export function InvoiceFormDialog({
                     />
                     <FormField
                       control={form.control}
+                      name={`items.${index}.quantity`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className='sr-only'>Quantity</FormLabel>
+                          <FormControl>
+                            <Input
+                              type='number'
+                              min={1}
+                              max={2147483647}
+                              step={1}
+                              aria-label={`Quantity of line ${index + 1}`}
+                              name={field.name}
+                              ref={field.ref}
+                              onBlur={field.onBlur}
+                              value={field.value ?? ''}
+                              onChange={(event) => {
+                                const raw = event.target.value
+                                field.onChange(
+                                  raw === '' ? undefined : Number(raw)
+                                )
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
                       name={`items.${index}.amount`}
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className='sr-only'>Amount</FormLabel>
+                          <FormLabel className='sr-only'>Unit price</FormLabel>
                           <FormControl>
                             <Input
                               type='number'
                               min={0.01}
                               step='0.01'
+                              aria-label={`Unit price of line ${index + 1}`}
                               name={field.name}
                               ref={field.ref}
                               onBlur={field.onBlur}
@@ -313,6 +352,16 @@ export function InvoiceFormDialog({
                             />
                           </FormControl>
                           <FormMessage />
+                          <p className='text-xs text-muted-foreground'>
+                            Line total{' '}
+                            {formatMoney(
+                              invoiceLineTotal(
+                                watchedItems[index]?.amount,
+                                watchedItems[index]?.quantity ?? 1
+                              ),
+                              watchedCurrency
+                            )}
+                          </p>
                         </FormItem>
                       )}
                     />

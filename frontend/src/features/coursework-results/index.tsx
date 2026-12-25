@@ -434,7 +434,6 @@ export function CourseworkResultsPage({ search, onSearchChange }: Props) {
         result={editing}
         students={studentsQuery.data ?? []}
         classCourses={classCoursesQuery.data ?? []}
-        terms={termsQuery.data ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>
           saveMutation.mutateAsync({ id: editing?.id ?? null, input })

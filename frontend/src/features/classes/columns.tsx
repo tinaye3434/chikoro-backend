@@ -34,29 +34,11 @@ export function classColumns({
       ),
     },
     {
-      id: 'programme',
-      accessorFn: (schoolClass) => schoolClass.fields.programme.label,
-      enableSorting: false,
-      header: () => <span>Programme</span>,
-    },
-    {
       id: 'school',
       accessorFn: (schoolClass) => schoolClass.fields.school.label,
       enableSorting: false,
       enableHiding: false,
       header: () => <span>School</span>,
-    },
-    {
-      id: 'startAcademicYear',
-      accessorFn: (schoolClass) => schoolClass.fields.startAcademicYear.label,
-      enableSorting: false,
-      header: () => <span>Starts</span>,
-    },
-    {
-      id: 'endAcademicYear',
-      accessorFn: (schoolClass) => schoolClass.fields.endAcademicYear.label,
-      enableSorting: false,
-      header: () => <span>Ends</span>,
     },
     {
       id: 'updatedAt',

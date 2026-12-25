@@ -2,11 +2,14 @@ package com.schoolmanagementsystem.repository;
 
 import com.schoolmanagementsystem.entity.Term;
 import java.util.Optional;
+import java.time.LocalDate;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface TermRepository extends ActiveRepository<Term> {
+    Optional<Term> findFirstByActiveTrueAndStartDateLessThanEqualAndEndDateGreaterThanEqualOrderByStartDateDescIdAsc(
+            LocalDate date, LocalDate sameDate);
     boolean existsByAcademicYearIdAndTermNumber(Long academicYearId, Integer termNumber);
 
     /**

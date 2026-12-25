@@ -1,10 +1,10 @@
 # 30 — Frontend architecture
 
-Last verified: 2026-12-18
+Last verified: 2026-12-26
 
-`frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with eighteen real
+`frontend/` is a React 19 + TypeScript SPA. It is a shadcn/ui admin template with seventeen real
 feature modules under `src/features/` — `zones`, `schools`, `programmes`, `courses`, `class-courses`,
-`academic-years`, `terms`, `classes`, `class-academic-years`, `students`, `staff`,
+`academic-years`, `terms`, `classes`, `students`, `staff`,
 `enrollments`, `attendance-sessions`, `attendance-records`, `coursework-results`,
 `annual-exam-results`, `fee-types` and `fee-structures` — all on the shared table stack.
 `features/students/` is the richer reference
@@ -44,15 +44,15 @@ Always import with `@/…`; relative paths are only used inside a feature folder
 
 | Folder | Purpose | Notes |
 | --- | --- | --- |
-| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `zones.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `class-academic-years.ts`, `staff.ts`, `class-courses.ts`, `attendance-sessions.ts`, `attendance-records.ts`, `coursework-results.ts`, `annual-exam-results.ts`, `fee-types.ts`, `fee-structures.ts`, `invoices.ts`, `payments.ts`, shared `result-status.ts`, `invoice-status.ts`, `payment-status.ts` and `currency.ts`) plus `auth.ts` for `/api/auth/**` and `imports.ts` for `/api/imports/**`, and shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths. `invoices.ts` declares its type by hand because `InvoiceResponse` has no `fields`, and it carries the one option loader outside `lookups.ts` (`listInvoiceOptions()`) because a payment stores a bare `invoiceId` |
+| `src/api/` | axios client, types, query keys, one module per resource (`students.ts`, `student-enrollments.ts`, `zones.ts`, `schools.ts`, `programmes.ts`, `courses.ts`, `academic-years.ts`, `terms.ts`, `school-classes.ts`, `staff.ts`, `class-courses.ts`, `attendance-sessions.ts`, `attendance-records.ts`, `coursework-results.ts`, `annual-exam-results.ts`, `fee-types.ts`, `fee-structures.ts`, `invoices.ts`, `payments.ts`, shared `result-status.ts`, `invoice-status.ts`, `payment-status.ts` and `currency.ts`) plus `auth.ts` for `/api/auth/**` and `imports.ts` for `/api/imports/**`, and shared option loaders (`lookups.ts`, including composite labels) | The only place that knows URL paths. `invoices.ts` declares its type by hand because `InvoiceResponse` has no `fields`, and it carries the one option loader outside `lookups.ts` (`listInvoiceOptions()`) because a payment stores a bare `invoiceId` |
 | `src/features/<module>/` | Page + `columns.tsx` + `search.ts` + dialogs + zod schema | `index.tsx` exports the page component |
 | `src/features/imports/` | The bulk-import screen: `index.tsx`, the dependency-free CSV codec `csv.ts` (+ `csv.test.ts`) and the one mutation behind both halves `use-import-mutation.ts` | The only feature with no resource table — see [Bulk import](#bulk-import) |
-| `src/features/dashboard/` | `home.tsx` (`/`), `groups/<group>.tsx` (one dashboard per group), `use-counts.ts`, and the `kpi-card` / `count-bar-chart` / `planned-card` pieces | Counts come from `api/dashboard.ts#countResource`; a planned module renders `planned-card`, never demo data. `home.tsx` shows one card per group the role can reach, so it never offers a group with nothing in it |
+| `src/features/dashboard/` | `home.tsx` (`/`) and group module launchers | Home renders the role-scoped dashboard snapshot. Group pages list modules from the shared registry. |
 | `src/features/auth/` | `sign-in.tsx` (the form), `queries.ts` (the session probe), `user-menu.tsx` (account menu + logout), `search.ts` (the `redirect` parser) and `schema.ts` | The one feature that is not a module — see [Authentication in the SPA](#authentication-in-the-spa) |
 | `src/routes/` | TanStack file routes; thin: parse search → render feature | No business logic |
 | `src/components/ui/` | shadcn primitives | Generated; excluded from coverage and knip |
 | `src/components/layout/` | The one shell (`dashboard-layout`), `app-sidebar`, `header`, `main`, `footer`, `app-title` and the nav registry `data/sidebar-data.ts` | The registry is the single navigation truth — see [The nav registry](#the-nav-registry) |
-| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/zones`, `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes` (+ class years), `/people/students`, `/people/staff`, `/people/enrollments`, `/people/attendance` (+ records), `/people/results` (+ annual exams), `/finance/fees` (+ structures), `/finance/invoices` and `/finance/payments` |
+| `src/components/data-table/` | Table pieces: `pagination` (`pageSizes` prop), `toolbar` (faceted filters, column visibility, optional search), `column-header` | Used by every implemented module: `/academics/zones`, `/academics/schools`, `/academics/programmes`, `/academics/courses` (+ offerings), `/academics/academic-years` (+ terms), `/academics/classes`, `/people/students`, `/people/staff`, `/people/enrollments`, `/people/attendance` (+ records), `/people/results` (+ annual exams), `/finance/fees` (+ structures), `/finance/invoices` and `/finance/payments` |
 | `src/components/crud/` | Cross-module page shell: `PageHeading`, `ModuleTabs`, `ListError`/`ListSkeleton`/`ListEmpty`, details + delete dialogs, `useSaveMutation`/`useDeleteMutation` | Use these instead of rewriting them per module. `RecordDetailsDialog` takes an optional `children` slot for a nested collection |
 | `src/hooks/` | `use-table-url-state` (page/size ⇄ URL), `use-server-sort` (`?sort=` ⇄ `SortingState`), `use-mobile` | URL-state helpers live here |
 | `src/lib/` | `utils.ts` (`cn`), `list-search.ts` (parsers shared by every `validateSearch`), `dates.ts` (`LocalDate` ⇄ `yyyy-MM-dd`, no timezone drift), `money.ts` (`formatAmount`/`formatMoney` + `CURRENCY_LABELS`), `cookies.ts`, `handle-server-error.ts`, `show-submitted-data.tsx` | Pure helpers |
@@ -90,10 +90,10 @@ there are no flat module URLs and no redirects.
   and `/errors/$error`. There is no `GroupLayout`, no `LauncherLayout`, no group switcher and no
   per-group `route.tsx`; a lecturer and a national administrator walk the same tree and see different
   entries (see [Role-aware UI](#role-aware-ui)).
-- `routes/_authenticated/index.tsx` is `/` (`features/dashboard/home.tsx`): one card per group the
-  signed-in role can reach, counted from the registry — a student sees three cards, an administrator
-  four.
-- `routes/_authenticated/<group>/index.tsx` is the group dashboard
+- `routes/_authenticated/index.tsx` is `/` (`features/dashboard/home.tsx`), the role dashboard reached
+  from the first sidebar and command menu entry. It fetches one scoped snapshot and uses the shared
+  registry for shortcuts. The school office sees its action panels ahead of the summary cards.
+- `routes/_authenticated/<group>/index.tsx` is the group module launcher
   (`features/dashboard/groups/<group>.tsx`), and `routes/_authenticated/<group>/$module.tsx` is the
   group's catch-all: any unmapped single segment (`/system/help-center`) renders `ComingSoonPage`
   **inside the shell**. Adding a real module means creating
@@ -113,11 +113,11 @@ there are no flat module URLs and no redirects.
 
 | Export | Shape | Used by |
 | --- | --- | --- |
-| `moduleGroups` | `ModuleGroup[]` — `{ id, title, description, icon, to }` | `HomeDashboard` cards, the group dashboards, `$module` pages |
+| `moduleGroups` | `ModuleGroup[]` — `{ id, title, description, icon, to }` | Group launchers and `$module` pages |
 | `moduleGroupById` | `Record<ModuleGroupId, ModuleGroup>` | `routes/_authenticated/<group>/$module.tsx` |
 | `navByGroup` | `Record<ModuleGroupId, NavGroup[]>` | `visibleNavGroups` / `visibleNavSections`, the group dashboards |
 | `moduleTitle` | `(groupId, slug) => string \| undefined` | `ComingSoonPage` heading |
-| `visibleNavGroups` | `(groupId, role) => NavGroup[]` | `HomeDashboard` — one group as one role sees it |
+| `visibleNavGroups` | `(groupId, role) => NavGroup[]` | Group navigation, including dashboard shortcuts through `moduleShortcuts` |
 | `visibleNavSections` | `(role) => NavGroup[]` | `AppSidebar`, `CommandMenu` — the four groups flattened into the one shell |
 
 Register a module **once**, in `navByGroup[groupId]`, with a `url` prefixed by `/${groupId}/`.
@@ -226,8 +226,9 @@ the pattern:
 - The dialog edits it with `useFieldArray` (`features/invoices/invoice-form-dialog.tsx`): one row per
   entry, `append`/`remove`, and `FormField` names built from the index (`items.${index}.feeTypeId`) so
   each row keeps its own `FormMessage` without manual error plumbing.
-- Totals are **shown**, never sent: `invoiceTotal()` in `features/invoices/schema.ts` mirrors the
-  server's sum for the live `formatMoney()` preview, and `InvoiceInput` carries only the lines.
+- Invoice forms show quantity, unit price and line total, and new lines default to one unit.
+  The live invoice total sums quantity times the rounded unit price for each line. Edit forms
+  load the saved unit price, while details display the returned line total.
 - `PUT` replaces the collection, so the form always submits the full set — never a diff.
 - Bean validation indexes arrays as `items[0].amount` while react-hook-form expects `items.0.amount`,
   so the dialog rewrites the keys before `form.setError` and renders the array-level `items` message
@@ -369,11 +370,9 @@ each:
   `getClassCourse` (the attendance roster) is the only one in the repo today, and `/schools`,
   `/programmes`, `/courses` and `/students` have no detail page, so they have none and knip reports
   no unused export.
-- Dashboards never fetch pages: `src/api/dashboard.ts#countResource(resource, filters)` asks for
-  `page=0&size=1` and returns `totalElements`, keyed by
-  `queryKeys.dashboard(resource, filters)` with a 60 s `staleTime`. A dashboard is a snapshot, so a
-  create elsewhere does not invalidate its counts — deliberate until the aggregate endpoint in
-  `ROADMAP` T2 exists.
+- Home fetches one `GET /api/dashboard` snapshot with a 60 s `staleTime`, keyed by account, role,
+  and scope. Successful mutations invalidate the dashboard prefix. The shared registry filters
+  shortcuts for the viewer, and a register shortcut selects its session using `rosterSessionId`.
 - Mutations come from `src/components/crud/`: `useSaveMutation` (create vs update by id, invalidates
   the resource prefix, toasts) and `useDeleteMutation` (soft delete + error toast). Field errors stay
   in the form dialog. Do not hand-roll cache updates. Both accept
@@ -485,9 +484,9 @@ paged list, and it is reached through the third tab of `/finance/invoices` (`fea
 not through a sidebar entry of its own:
 
 - **The server resolves the roster and knows the campus.** A page holds 100 rows, so the browser cannot
-  tick a whole school; the page posts a `selector` (the class years that are ticked, empty meaning every
+  tick a whole school; the page posts a `selector` (the classes that are ticked, empty meaning every
   class of the campus) together with the term, the currency and the fee lines. `studentIds` is unused for
-  now: with no row multi-select in the SPA, "bill these five" is said by ticking their class year. A
+  now: with no row multi-select in the SPA, "bill these five" is said by ticking their class. A
   student the selector does not resolve still comes back as a `FAILED` row, never as a silent omission.
 - **The campus is not a choice.** A school office bills its own school, so the page reads
   `useCurrentUser().data.school` and never asks: `campusId = ownSchool?.id ?? search.schoolId`, the school
@@ -495,21 +494,19 @@ not through a sidebar entry of its own:
   `schoolsQuery` is `enabled: !ownSchool` — only an office without a school (the system administrator)
   gets the `Select`, and only that office's `search.schoolId` is ever read. The server holds the same line
   (`10-api-contract.md` §9): another campus is a `403`, not a silently ignored field.
-- **Class years follow the term's year.** A run bills one academic year, so `listTermOptions()` returns
-  `TermOption` — a reference plus the `academicYearId` it belongs to (through `LookupParams.detail` in
-  `api/lookups.ts`, added for this) — and the page asks
-  `listClassYearOptionsForSchool(campusId, academicYearId)`, whose query key is
-  `classAcademicYears({ schoolId, academicYearId, options: true })` under the `class-academic-years`
-  prefix. The query stays disabled until both are known, and the hint says which one is missing
-  ("Choose a school to see its class years.", "Choose a term to see the classes of its academic year.",
-  "This school has no classes in the term's academic year yet.").
+- **Classes are the campus's; the term picks the year.** A class is a static catalogue row (D24), so the
+  page asks `listClassOptionsForSchool(campusId)` (`/school-classes?schoolId=…`), whose query key is
+  `schoolClasses({ schoolId, options: true })` under the `school-classes` prefix. The query stays
+  disabled until a campus is known, and the hint says so ("Choose a school to see its classes.", "This
+  school has no classes yet."). Which enrolment of a ticked class is billed comes from the chosen term:
+  the server refuses a class whose start-to-end range does not include the term's academic year.
 - **Selection in the URL, payload on the page.** `parseBillingSearch` (`search.ts`) keeps `termId`,
-  `schoolId`, `currency` and `classYearIds` in the URL, so "bill Form 2A for Term 1" is bookmarkable and
+  `schoolId`, `currency` and `classIds` in the URL, so "bill Form 2A for Term 1" is bookmarkable and
   the tab survives a reload — the rules of [URL as state](#url-as-state-mandatory) applied to a form.
   `schoolId` is the one field a school office never sets: it is there for the office that has to pick a
   campus, and the page ignores it whenever the session carries one. The fee lines, `onExisting` and the
   report are local state: they are what the run *does*, not what it is about. A new term or school clears
-  the ticked class years, because a class year belongs to one of each.
+  the ticked classes, because a class only runs for some years and belongs to one campus.
 - **Check, then bill.** `useBulkInvoiceMutation` is one mutation for both halves, exactly like
   `useImportMutation`: "Check" posts `dryRun: true`, "Bill N students" stays disabled until that dry run
   answered and then posts the identical body with `dryRun: false`. Any edit clears the report, so a
@@ -518,8 +515,8 @@ not through a sidebar entry of its own:
   an empty amount input shows the national price (D13) as its placeholder and is omitted from the
   request, so the server snapshots that price onto the invoice. A fee type with no price for the chosen
   currency says so under the input instead of failing the run.
-- **`MAX_BULK_INVOICES` mirrors `InvoiceBillingService.MAX_STUDENTS`** (500) in the class-year hint, so a
-  bigger school is billed one class year at a time instead of by a `400`.
+- **`MAX_BULK_INVOICES` mirrors `InvoiceBillingService.MAX_STUDENTS`** (500) in the class hint, so a
+  bigger school is billed one class at a time instead of by a `400`.
 - **After a commit** the mutation invalidates `['invoices']` when anything was created — the list and the
   payment form's invoice picker both refresh.
 - **Office only**, three times over: `useCan('school-data:write')` gates the page's buttons (and says
@@ -527,6 +524,18 @@ not through a sidebar entry of its own:
   server answers `403` for anyone else, because `/api/invoices/**` is the school office's column.
 - **Covered by `search.test.ts`** — the URL contract: defaults, a valid selection, the list read from
   both a comma-joined string and an array, dropped non-ids, and the currency fallback.
+
+## Bulk enrollment
+
+`/people/enrollments/new` creates one or many continuous enrollments with an initial class.
+Campus, academic year, programme, study year and enrollment date live in URL state. Selected
+students, the default class, class overrides and the report stay local to the run.
+
+The page dry-runs the exact commit payload first and clears that preview after any edit. A school office
+sees its session campus, and an unscoped office selects one. Students and classes are campus-filtered.
+Enrollment details show dated class history and annual study records, including progression. Row
+actions handle transfers, interruptions and returns. The annual exam form loads annual records from
+`/student-enrollments/years`; attendance uses the session roster endpoint.
 
 ## Styling conventions
 
@@ -560,7 +569,7 @@ browser provider `playwright`, coverage excludes `components/ui`, `assets`,
 `src/lib/list-search.test.ts`, `src/lib/dates.test.ts`, `src/hooks/use-table-url-state.test.ts`,
 `src/hooks/use-server-sort.test.ts`, and one `src/features/<module>/search.test.ts` per implemented
 module (`students`, `staff`, `schools`, `zones`, `programmes`, `courses`, `academic-years`, `terms`,
-`classes`, `class-academic-years`, `class-courses`, `enrollments`, `attendance-sessions`,
+`classes`, `class-courses`, `enrollments`, `attendance-sessions`,
 `attendance-records`, `coursework-results`, `annual-exam-results`, `fee-types`, `fee-structures`,
 `invoices`, `payments`, `invoice-billing`) — put new parsers there rather than in a route
 file. `features/invoices/schema.test.ts` covers the line-item schema, the non-empty `items` rule, the

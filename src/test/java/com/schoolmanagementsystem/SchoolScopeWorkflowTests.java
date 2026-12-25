@@ -177,9 +177,9 @@ class SchoolScopeWorkflowTests {
                 + email + "\",\"type\":\"" + type + "\"}", schoolId);
     }
 
-    private static String classBody(String name, Long programmeId, Long yearId, Long schoolId) {
+    private static String classBody(String name, Long programmeId, Long schoolId) {
         return withSchool("{\"name\":\"" + name + "\",\"programmeId\":" + programmeId
-                + ",\"startAcademicYearId\":" + yearId + ",\"endAcademicYearId\":" + yearId + "}", schoolId);
+                + "}", schoolId);
     }
 
     private static String userBody(String username, Long roleId, Long schoolId, boolean withPassword) {
@@ -251,17 +251,16 @@ class SchoolScopeWorkflowTests {
         ResourceResponse year = years.create(new AcademicYearRequest(
                 "2032-scope", LocalDate.of(2032, 1, 1), LocalDate.of(2032, 12, 31)));
         postAs(office, "/api/school-classes",
-                classBody("Scope Class", programme.id(), year.id(), null))
+                classBody("Scope Class", programme.id(), null))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.fields.school.id").value(own.intValue()));
         postAs(office, "/api/school-classes",
-                classBody("Scope Class Elsewhere", programme.id(), year.id(), other))
+                classBody("Scope Class Elsewhere", programme.id(), other))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("A school office writes its own classes"));
-        Long foreignClass = classes.create(new SchoolClassRequest(
-                "Foreign Class", other, programme.id(), year.id(), year.id())).id();
+        Long foreignClass = classes.create(new SchoolClassRequest("Foreign Class", other)).id();
         putAs(office, "/api/school-classes/" + foreignClass,
-                classBody("Foreign Class", programme.id(), year.id(), null))
+                classBody("Foreign Class", programme.id(), null))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("A school office writes its own classes"));
     }

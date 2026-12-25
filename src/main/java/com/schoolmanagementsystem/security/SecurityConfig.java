@@ -40,7 +40,7 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
  *       {@code RoleEnum.mayWrite}, never from a hand-written list.</li>
  *   <li>Two columns are narrower than the office that sits over them (D16): marks belong to the lecturer
  *       who teaches the course, and the register to the lecturer or the class representative of that
- *       class year - the school office can no longer override a mark.</li>
+ *       class (for its academic year) - the school office can no longer override a mark.</li>
  *   <li>The zone-to-school mapping is a column of its own (D21): the national office and the zonal office
  *       share {@code PUT /api/zones/{zoneId}/schools/{schoolId}}, the one write both sides of the
  *       hierarchy own.</li>
@@ -75,17 +75,17 @@ public class SecurityConfig {
     /** The people, the classes and the money of one school: written by its school office. */
     private static final String[] SCHOOL_DATA = {
         "/api/school-classes/**",
-        "/api/class-academic-years/**",
         "/api/class-courses/**",
         "/api/students/**",
         "/api/staff/**",
         "/api/student-enrollments/**",
+        "/api/progression-reviews/**",
         "/api/invoices/**",
         "/api/payments/**"
     };
     /** A register is opened by the school office or by the lecturer teaching the course. */
     private static final String[] ATTENDANCE_SESSIONS = {"/api/attendance-sessions/**"};
-    /** ... and filled by those two or by the class representative of that class year (D17). */
+    /** ... and filled by those two or by the class representative of that class for its year (D17). */
     private static final String[] ATTENDANCE_RECORDS = {"/api/attendance-records/**"};
     /** Marks are the lecturer's own (D16): the school office lost the override. */
     private static final String[] RESULTS = {

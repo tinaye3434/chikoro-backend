@@ -1,8 +1,6 @@
 export const queryKeys = {
   /** The session probe (`GET /api/auth/me`); `null` data means "anonymous". */
   currentUser: ['auth', 'me'] as const,
-  dashboard: (resource: string, filters?: unknown) =>
-    ['dashboard', resource, filters ?? {}] as const,
   students: (params?: unknown) => ['students', params] as const,
   student: (id: number) => ['students', id] as const,
   studentOptions: ['students', 'options'] as const,
@@ -36,17 +34,16 @@ export const queryKeys = {
   terms: (params?: unknown) => ['terms', params] as const,
   schoolClasses: (params?: unknown) => ['school-classes', params] as const,
   schoolClassOptions: ['school-classes', 'options'] as const,
-  classAcademicYears: (params?: unknown) =>
-    ['class-academic-years', params] as const,
   staff: (params?: unknown) => ['staff', params] as const,
   staffOptions: ['staff', 'options'] as const,
   courseOptions: ['courses', 'options'] as const,
-  classYearOptions: ['class-academic-years', 'options'] as const,
   classCourses: (params?: unknown) => ['class-courses', params] as const,
   classCourse: (id: number) => ['class-courses', id] as const,
   classCourseOptions: ['class-courses', 'options'] as const,
   studentEnrollments: (params?: unknown) =>
     ['student-enrollments', params] as const,
+  studentClassPlacements: (params?: unknown) =>
+    ['student-class-placements', params] as const,
   termOptions: ['terms', 'options'] as const,
   attendanceSessions: (params?: unknown) =>
     ['attendance-sessions', params] as const,

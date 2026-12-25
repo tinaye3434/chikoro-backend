@@ -1,6 +1,6 @@
 # 21 — Database and migrations
 
-Last verified: 2026-12-21
+Last verified: 2026-12-26
 
 ## Runtime configuration
 
@@ -39,10 +39,11 @@ Consequences you must respect:
 | Indexes | Unique constraints are `CONSTRAINT uk_<table>_<cols>`, foreign keys `CONSTRAINT fk_<table>_<ref>`, search indexes `idx_<table>_<col>` (V2 added `idx_school_zone`, `idx_users_zone`, `idx_users_school`). |
 | FKs | Named explicitly and **without any `ON DELETE` clause**: nothing cascades, because rows are soft-deleted instead. |
 
-23 tables exist today: `zones`, `schools`, `roles`, `users`, `academic_years`, `terms`, `programmes`,
-`courses`, `classes`, `class_academic_years`, `staff`, `students`, `student_enrollments`,
+22 tables exist today: `zones`, `schools`, `roles`, `users`, `academic_years`, `terms`, `programmes`,
+`courses`, `classes`, `staff`, `students`, `student_enrollments`,
 `class_courses`, `attendance_sessions`, `attendance_record`, `coursework_results`,
 `annual_exam_results`, `fee_types`, `fee_structure`, `invoices`, `invoice_items`, `payments`.
+(`class_academic_years` existed from `V1` until `V7` dropped it, decision D24.)
 Hibernate `validate` is the check that entities and the schema agree — no entity is added without a
 matching table.
 
@@ -83,8 +84,9 @@ FALSE`, so every existing enrolment is simply not a representative). The role ro
 is reference data that `users.role_id` points at, and a historical account must keep pointing at
 something. The inserts carry no guard because Flyway runs before `RolesBootstrap`: on a fresh database the
 table is empty here, and on an existing one only the six old names were ever seeded — a duplicate would
-fail loudly on `uk_roles_name`, which is the wanted answer. "one representative per class year" is a
-service rule (`StudentEnrollmentService`), not an index: neither MariaDB nor H2 can express "at most one
+fail loudly on `uk_roles_name`, which is the wanted answer. "one representative per class and academic
+year" (per class year, as the data then read) is a service rule (`StudentEnrollmentService`), not an
+index: neither MariaDB nor H2 can express "at most one
 `TRUE` per group" without a trigger.One MariaDB rule that H2 does not enforce, and that `V3` had to be written around: **a foreign key
 needs an index**. `uk_fee_structure_school_type_currency` was the only index `fk_fee_structure_type`
 could use, so dropping it first failed with `1553 Cannot drop index … needed in a foreign key
@@ -112,7 +114,50 @@ backfills every existing enrolment losslessly (the class year was the only place
 future insert must name the level, and `ADD CONSTRAINT ck_student_enrollment_study_year CHECK (study_year >= 1)`
 carries the `@Min(1)` rule into the schema. `ALTER COLUMN … DROP DEFAULT` is one of the few DDL
 statements MariaDB and H2 `MODE=MariaDB` both accept; `MigrationStudyYearTests` seeds a V5 database,
-migrates it to the latest version and proves the backfill, the dropped default and the check.
+migrates it to `V6` and proves the backfill, the dropped default and the check (`V7` drops the table
+altogether, so the two later migration tests target `V6`).
+
+`V7__drop_class_years.sql` (decision D24) retires `class_academic_years`: a class is a static catalogue
+row (it already runs from `start_academic_year_id` to `end_academic_year_id`), so
+
+1. `student_enrollments` gains `school_class_id` and `academic_year_id`, backfilled from its class-year
+   row, with the old columns and `uk_student_class_year`/`fk_enrollment_class_year` dropped and
+   `fk_enrollment_class`, `fk_enrollment_academic_year` and `uk_student_academic_year (student_id,
+   academic_year_id)` added. Two enrolments of one student in one academic year collapse to one — the
+   class representative row wins, then the active row, then the lowest id (the V3 merge rule); an
+   enrolment has no children, so nothing hangs off the dropped row.
+2. `class_courses` gains `school_class_id`, backfilled the same way, with `uk_class_course (school_class_id,
+   course_id)` instead of `uk_class_year_course`. A class that offered the same course in two class years
+   keeps the oldest offering; the losing one is **dropped with its children** (attendance records,
+   sessions, coursework and annual results) — the deterministic rule V3 follows, because there is no way
+   to keep both halves of a duplicate.
+3. The table goes with its own keys (`DROP TABLE class_academic_years`).
+
+The columns are added `NOT NULL DEFAULT 0`, backfilled, deduplicated, and then `ALTER COLUMN … DROP
+DEFAULT` (the V6 pattern) so `validate` passes and a future insert must name them; the old keys go
+foreign-key-first (`fk_enrollment_class_year` before `uk_student_class_year`,
+`fk_class_course_class_year` before `uk_class_year_course`) because MariaDB refuses to drop an index an
+FK leans on — the V3 "1553" lesson, met again on the live database the first time `V7` ran. `MigrationDropClassYearsTests`
+seeds a `V6` database with a duplicate enrolment (a representative and a non-representative row), a
+soft-deleted twin and a duplicate offering with its attendance and results, then migrates to `V7` and
+proves the backfill, the two collapse rules, the dropped table and columns, and that
+`uk_student_academic_year` and `uk_class_course` refuse repeats.
+
+`V8__timeless_classes_and_term_placements.sql` (decision D25) makes classes reusable rather than
+cohorts. It drops their start/end academic-year columns; annual enrolments retain student, programme,
+academic year and study year; `student_class_placements` assigns one class per enrolment and term;
+and course offerings gain `term_id` with unique `(school_class_id, term_id, course_id)`. Attendance
+sessions and coursework derive their term from the offering. Annual results reference the annual
+enrolment and course. The application is still development-only, so V8 clears existing teaching,
+result, offering and enrolment rows rather than inventing historical placements or offering terms.
+V8 adds `uk_class_term_course` before dropping `uk_class_course` so MariaDB always has an index
+starting with `school_class_id` to support `fk_class_course_class`.
+
+`V9__programme_neutral_classes.sql` (decision D26) drops `classes.programme_id` and its foreign key.
+Programme remains on each annual student enrolment; a term placement checks that the class and student
+belong to the same school and that the term belongs to the enrolment's academic year. Classes may
+contain students from multiple programmes, and every course offered to a class in a term is available
+to all students placed there.
 
 ## Migration policy
 
@@ -155,6 +200,17 @@ tables. Remove the baseline settings again after the first successful start.
 
 If a migration was applied and then edited, the fix is `flyway repair` (+ a new migration), never
 editing history rows by hand.
+
+## Enrollment and invoice migrations
+
+V10 separates `programme_enrollments` from the existing annual `student_enrollments` rows and
+backfills `class_assignments` from known term placements. Annual row IDs and their exam links survive.
+Known class changes become dated intervals, and ambiguous active histories require reconciliation.
+V11 records automatic progression outcomes and their required course sets. Migration leaves existing
+marks as history and performs no promotions or graduations.
+
+V12 adds a positive, non-null quantity to invoice items and defaults existing rows to one.
+The stored item amount serves as the unit price. The migration leaves recorded totals and payments intact.
 
 ## Local reset checklist
 

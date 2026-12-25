@@ -10,8 +10,10 @@ record QueryParameters(
         String status,
         Long academicYearId,
         Long schoolClassId,
-        Long classAcademicYearId,
+        Long studentEnrollmentId,
+        Long programmeId,
         Long courseId,
         Long lecturerId,
         String staffType,
+        Boolean classRepresentative,
         Long zoneId) {}

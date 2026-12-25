@@ -8,7 +8,9 @@ import com.schoolmanagementsystem.entity.Term;
 import com.schoolmanagementsystem.exception.BusinessValidationException;
 import com.schoolmanagementsystem.exception.ConflictException;
 import com.schoolmanagementsystem.repository.AcademicYearRepository;
+import com.schoolmanagementsystem.repository.ClassAssignmentRepository;
 import com.schoolmanagementsystem.repository.TermRepository;
+import java.util.TreeSet;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,13 +22,18 @@ import static com.schoolmanagementsystem.service.DomainSupport.require;
 public class TermService extends BaseCrudService<Term, ResourceResponse> {
     private final TermRepository termRepository;
     private final AcademicYearRepository academicYearRepository;
+    private final ClassAssignmentRepository assignments;
+    private final ProgressionService progression;
 
     public TermService(
             TermRepository termRepository,
-            AcademicYearRepository academicYearRepository) {
+            AcademicYearRepository academicYearRepository, ClassAssignmentRepository assignments,
+            ProgressionService progression) {
         super(termRepository, "Term");
         this.termRepository = termRepository;
         this.academicYearRepository = academicYearRepository;
+        this.assignments = assignments;
+        this.progression = progression;
     }
 
     @Transactional
@@ -39,7 +46,19 @@ public class TermService extends BaseCrudService<Term, ResourceResponse> {
     public ResourceResponse update(Long id, TermRequest request) {
         Term term = requireActive(id);
         ensureNumberAvailable(request.academicYearId(), request.termNumber(), term);
-        return save(term, request);
+        var affected = new TreeSet<>(assignments.affectedAnnualIdsByTerm(id));
+        ResourceResponse response = save(term, request);
+        affected.addAll(assignments.affectedAnnualIdsByTerm(id));
+        affected.forEach(progression::evaluate);
+        return response;
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        var affected = assignments.affectedAnnualIdsByTerm(id);
+        super.delete(id);
+        affected.forEach(progression::evaluate);
     }
 
     private void ensureNumberAvailable(Long yearId, Integer termNumber, Term current) {

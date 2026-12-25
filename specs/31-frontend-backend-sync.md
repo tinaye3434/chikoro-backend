@@ -1,6 +1,6 @@
 # 31 — Frontend ⇄ backend sync
 
-Last verified: 2026-12-21
+Last verified: 2026-12-26
 
 The two halves of this repo are only coupled through `/api`. Nothing is generated from the OpenAPI
 document, so every contract change is a manual, two-sided edit. This file is the checklist; the
@@ -84,7 +84,7 @@ CRUD save.
 1. `*Controller.sortableFields()` — add the field name (must be an entity property path the JPA
    query can order by, i.e. a real column). A dotted path is allowed and sorts on the related row,
    and it may cross more than one relation:
-   `sortableFields("course.name", "lecturer.lastName", "classAcademicYear.schoolClass.name")`.
+   `sortableFields("course.name", "lecturer.lastName", "schoolClass.name")`.
 2. Specs: the matrix in `10-api-contract.md`.
 3. `features/<module>/search.ts` — add it to `<MODULE>_SORT_FIELDS` (the `normalizeSort` allow-list).
 4. `features/<module>/columns.tsx` — make the column sortable (id = field name, header via
@@ -95,8 +95,8 @@ If you skip step 3 the UI silently falls back to the default sort; if you skip s
 
 ## C. Add a list filter
 
-The fourteen filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
-`attendanceSessionId`, `invoiceId`, `academicYearId`, `schoolClassId`, `classAcademicYearId`,
+The thirteen filter params (`schoolId`, `studentId`, `termId`, `classCourseId`,
+`attendanceSessionId`, `invoiceId`, `academicYearId`, `schoolClassId`,
 `courseId`, `lecturerId`, `staffType`, `zoneId`, `status`) are declared once in
 `BaseCrudController.list(...)`. So:
 

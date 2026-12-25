@@ -11,8 +11,8 @@ describe('parseAnnualExamResultSearch', () => {
       page: 0,
       size: ANNUAL_EXAM_RESULT_DEFAULT_PAGE_SIZE,
       sort: ANNUAL_EXAM_RESULT_DEFAULT_SORT,
-      studentId: undefined,
-      classCourseId: undefined,
+      studentEnrollmentId: undefined,
+      courseId: undefined,
       status: undefined,
     })
   })
@@ -23,16 +23,16 @@ describe('parseAnnualExamResultSearch', () => {
         page: '1',
         size: '50',
         sort: 'maxMark,asc',
-        studentId: '4',
-        classCourseId: '9',
+        studentEnrollmentId: '4',
+        courseId: '9',
         status: 'FAIL',
       })
     ).toEqual({
       page: 1,
       size: 50,
       sort: 'maxMark,asc',
-      studentId: 4,
-      classCourseId: 9,
+      studentEnrollmentId: 4,
+      courseId: 9,
       status: 'FAIL',
     })
   })
@@ -42,8 +42,8 @@ describe('parseAnnualExamResultSearch', () => {
       page: 0,
       size: ANNUAL_EXAM_RESULT_DEFAULT_PAGE_SIZE,
       sort: ANNUAL_EXAM_RESULT_DEFAULT_SORT,
-      studentId: undefined,
-      classCourseId: undefined,
+      studentEnrollmentId: undefined,
+      courseId: undefined,
       status: undefined,
     })
   })
@@ -58,8 +58,8 @@ describe('parseAnnualExamResultSearch', () => {
 
   it('drops ids that are not positive integers', () => {
     expect(
-      parseAnnualExamResultSearch({ studentId: 'x', classCourseId: 0 })
-    ).toMatchObject({ studentId: undefined, classCourseId: undefined })
+      parseAnnualExamResultSearch({ studentEnrollmentId: 'x', courseId: 0 })
+    ).toMatchObject({ studentEnrollmentId: undefined, courseId: undefined })
   })
 
   it('drops an unknown status instead of defaulting it', () => {

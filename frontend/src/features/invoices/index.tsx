@@ -461,13 +461,21 @@ export function InvoicesPage({ search, onSearchChange }: Props) {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Fee type</TableHead>
-                    <TableHead className='text-right'>Amount</TableHead>
+                    <TableHead className='text-right'>Quantity</TableHead>
+                    <TableHead className='text-right'>Unit price</TableHead>
+                    <TableHead className='text-right'>Line total</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {viewing.items.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell>{item.feeType.label}</TableCell>
+                      <TableCell className='text-right tabular-nums'>
+                        {item.quantity}
+                      </TableCell>
+                      <TableCell className='text-right tabular-nums'>
+                        {formatMoney(item.unitPrice, viewing.currency)}
+                      </TableCell>
                       <TableCell className='text-right tabular-nums'>
                         {formatMoney(item.amount, viewing.currency)}
                       </TableCell>

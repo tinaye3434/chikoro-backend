@@ -15,12 +15,8 @@ type ClassCourseColumnActions = {
  * Column definitions for the offerings table. Column ids **are** the backend
  * sort keys — including the dotted ones (`course.name`) — so `useServerSort`
  * writes them straight into `?sort=`. The same ids drive the faceted filters,
- * which is why the class-year column is keyed on
- * `classAcademicYear.schoolClass.name`: the study year lives on the enrolment
- * (D23), so the class year itself is identified by its class name.
- *
- * The `classAcademicYear` `Reference` carries only the class name, so the cell
- * shows the class and the facet badge carries the year.
+ * which is why the class column is keyed on `schoolClass.name` (D24: an
+ * offering is one course taught to one class).
  */
 export function classCourseColumns({
   onView,
@@ -47,12 +43,18 @@ export function classCourseColumns({
       ),
     },
     {
-      id: 'classAcademicYear.schoolClass.name',
-      accessorFn: (offering) => offering.fields.classAcademicYear.label,
+      id: 'schoolClass.name',
+      accessorFn: (offering) => offering.fields.schoolClass.label,
       enableHiding: false,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title='Class' />
       ),
+    },
+    {
+      id: 'term',
+      accessorFn: (offering) => offering.fields.term.label,
+      enableSorting: false,
+      header: () => <span>Term</span>,
     },
     {
       id: 'updatedAt',

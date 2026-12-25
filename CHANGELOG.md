@@ -12,7 +12,24 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ## [Unreleased]
 
+### Fixed
+
+- V8 creates the replacement course-offering index before dropping the old one, preserving foreign-key support on MariaDB. (`uncommitted`)
+
+### Changed
+
+- Added a Dashboard entry for every role and redesigned the landing page around scoped summaries, follow-up lists and shortcuts. (`uncommitted`)
+
+- Manual invoices and bulk billing support a quantity on each fee line, with the saved invoice showing unit prices and line totals. (`uncommitted`)
+
+- Enroll students once per programme episode, keep dated class assignments across terms, and progress or graduate automatically from annual exams with administrator review for consequential corrections. (`uncommitted`)
+
+- Classes are reusable across academic years. Annual enrolments now hold programme and study year, term placements hold class membership and representative duty, and course offerings are term-scoped. Attendance/coursework use the offering's term; annual exam results attach to an annual enrolment and course. Development-only teaching data is discarded by migration rather than guessed. (uncommitted)
+- Classes no longer belong to a programme. Students from different programmes may share a class, and every class offering is available to its term placements. Programme remains on the annual enrolment. (`uncommitted`)
+
 ### Added
+
+- Combined student enrollment run: `/people/enrollments/new` previews and commits up to 500 annual enrollments with their term placements through `POST /api/student-enrollments/bulk`, including campus-scoped selection, per-student class overrides, atomic row writes and a per-student report. (`uncommitted`)
 
 - Backend: the study year moves to the enrolment (D23) - `V6__enrollment_study_year.sql` adds
   `student_enrollments.study_year` (temporary `DEFAULT 1`, backfilled from the class-year row, the
@@ -447,6 +464,25 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ### Changed
 
+- Backend + frontend: the class-academic-year concept is dropped (D24) -
+  `V7__drop_class_years.sql` copies the class and year onto `student_enrollments` (`school_class_id`,
+  `academic_year_id`, `uk_student_academic_year`, duplicate enrolments collapse to the representative,
+  then active, then lowest-id row), copies the class onto `class_courses` (`school_class_id`,
+  `uk_class_course (school_class_id, course_id)`; a duplicate offering across two years is dropped with
+  its attendance sessions/records, coursework and annual results), and drops `class_academic_years`.
+  `StudentEnrollmentRequest` names `schoolClassId` + `academicYearId` (`400 "Academic year is outside
+  class duration"`, `409` on a second enrolment in one academic year), `ClassCourseRequest` names
+  `schoolClassId` (`409 "Course already assigned to class"`), `BulkInvoiceRequest.Selector` carries
+  `schoolClassIds` (each class active, on the campus and inside the term's academic year), attendance
+  records and coursework results match the enrolment by the session/term's class and year and annual
+  exam results by class alone, the "term and course share a year" rule is gone, and `classRepOf` keeps
+  the class id with the label `Class - Academic year` (`CurrentUser.RepresentedClass`,
+  `serialVersionUID` 5L). The SPA drops `features/class-academic-years/`, the class-years route and tab,
+  the dashboard class-year card/chart and `listClassYearOptions*`; enrollments gain Class and Academic
+  year pickers and facets, offerings a Class picker and facet, the billing run ticks the campus's
+  classes (`classIds` in the URL) and the attendance roster reads the offering's class plus the term's
+  academic year. `MigrationDropClassYearsTests` covers V7; `MigrationMergeTests` and
+  `MigrationStudyYearTests` target `V6`.
 - Backend + frontend: the class year no longer carries a level (D23) -
   `class_academic_years.study_year` and `uk_class_study_year` are gone, `ClassAcademicYearRequest` is
   `schoolClassId` + `academicYearId` and `ClassAcademicYearService` keeps only the class-duration `400`;
@@ -591,6 +627,11 @@ Added / Changed / Deprecated / Removed / Fixed / Security, ending with the commi
 
 ### Removed
 
+- API + schema: `/api/class-academic-years` (controller, service, repository, entity, request, mapper
+  branch, `SecurityConfig` matcher and the `classAcademicYearId` filter), the `class_academic_years`
+  table and its keys (D24) - the class is the anchor now (`student_enrollments.school_class_id` +
+  `academic_year_id`, `class_courses.school_class_id`); the SPA's class-years module, route and
+  `features/classes/tabs.ts` go with it.
 - API + schema: `study_year` from `class_academic_years` and `studyYear` from the
   `/api/class-academic-years` response and payload (D23) - the level is `student_enrollments.study_year`
   now. (e2fe251)

@@ -32,7 +32,8 @@ public enum RoleEnum {
     /** Teaches the class courses, and owns their marks and their attendance sessions. */
     LECTURER(Office.SCHOOL),
     /**
-     * A student who additionally fills the attendance register of the class year it represents (D17).
+     * A student who additionally fills the attendance register of the class it represents for that
+     * academic year (D17, D24).
      * Which year that is does not live in the role: {@code student_enrollments.class_representative}
      * says it, and only the sessions somebody else opened may be filled.
      */

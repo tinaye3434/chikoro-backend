@@ -12,7 +12,6 @@ export const attendanceSessionSchema = z.object({
     .number('Select an offering')
     .int()
     .positive('Select an offering'),
-  termId: z.number('Select a term').int().positive('Select a term'),
   sessionDate: z
     .string()
     .min(1, 'Session date is required')

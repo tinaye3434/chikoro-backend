@@ -11,7 +11,7 @@ type ModuleTabsProps = {
 
 /**
  * Tab strip for a sidebar entry that is backed by two resources (academic
- * years/terms, classes/class years, courses/offerings). Every tab is a real
+ * years/terms, courses/offerings). Every tab is a real
  * route, so the URL stays the only tab state: deep links, reloads and
  * back/forward all land on the right page with its own `page`/`size`/`sort`.
  */

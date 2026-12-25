@@ -22,7 +22,6 @@ export type AttendanceSession = ResourceResponse<AttendanceSessionFields>
  */
 export type AttendanceSessionInput = {
   classCourseId: number
-  termId: number
   sessionDate: string
 }
 
@@ -45,6 +44,13 @@ export async function listAttendanceSessions(
   const response = await apiClient.get<SpringPage<AttendanceSession>>(
     '/attendance-sessions',
     { params }
+  )
+  return response.data
+}
+
+export async function getAttendanceSession(id: number) {
+  const response = await apiClient.get<AttendanceSession>(
+    `/attendance-sessions/${id}`
   )
   return response.data
 }

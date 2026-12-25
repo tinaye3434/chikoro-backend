@@ -5,9 +5,6 @@ import type { Reference, ResourceResponse, SpringPage } from './types'
 type SchoolClassFields = {
   name: string
   school: Reference
-  programme: Reference
-  startAcademicYear: Reference
-  endAcademicYear: Reference
 }
 
 export type SchoolClass = ResourceResponse<SchoolClassFields>
@@ -19,9 +16,6 @@ export type SchoolClass = ResourceResponse<SchoolClassFields>
 export type SchoolClassInput = {
   name: string
   schoolId: number
-  programmeId: number
-  startAcademicYearId: number
-  endAcademicYearId: number
 }
 
 /** `/api/school-classes` filters on `schoolId`. */

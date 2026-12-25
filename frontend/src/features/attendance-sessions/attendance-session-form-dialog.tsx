@@ -43,7 +43,6 @@ type Props = {
   open: boolean
   session: AttendanceSession | null
   classCourses: Reference[]
-  terms: Reference[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: AttendanceSessionInput) => Promise<unknown>
 }
@@ -55,7 +54,6 @@ const allowAnyDate = () => false
 function emptyValues(): AttendanceSessionFormValues {
   return {
     classCourseId: 0,
-    termId: 0,
     sessionDate: toIsoDate(new Date()),
   }
 }
@@ -64,7 +62,6 @@ export function AttendanceSessionFormDialog({
   open,
   session,
   classCourses,
-  terms,
   onOpenChange,
   onSubmit,
 }: Props) {
@@ -79,7 +76,6 @@ export function AttendanceSessionFormDialog({
       session
         ? {
             classCourseId: session.fields.classCourse.id,
-            termId: session.fields.term.id,
             sessionDate: session.fields.sessionDate,
           }
         : emptyValues()
@@ -111,8 +107,8 @@ export function AttendanceSessionFormDialog({
           <DialogTitle>{session ? 'Edit session' : 'Add session'}</DialogTitle>
           <DialogDescription>
             {session
-              ? 'Update the offering, term or date of this session.'
-              : 'One session is one date of one offering. The date must fall inside the chosen term.'}
+              ? 'Update the offering or date of this session.'
+              : 'One session is one date of one term-scoped offering.'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -142,37 +138,6 @@ export function AttendanceSessionFormDialog({
                   </Select>
                   <FormDescription>
                     The course that is taught to a class in one academic year.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='termId'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Term</FormLabel>
-                  <Select
-                    value={field.value ? String(field.value) : ''}
-                    onValueChange={(value) => field.onChange(Number(value))}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder='Select a term' />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {terms.map((option) => (
-                        <SelectItem key={option.id} value={String(option.id)}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormDescription>
-                    The term must belong to the same academic year as the
-                    offering.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

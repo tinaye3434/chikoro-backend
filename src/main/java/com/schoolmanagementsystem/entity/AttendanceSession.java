@@ -27,10 +27,6 @@ public class AttendanceSession extends BaseEntity {
     @JoinColumn(name = "class_course_id", nullable = false)
     private ClassCourse classCourse;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "term_id", nullable = false)
-    private Term term;
-
     @Column(nullable = false)
     private LocalDate sessionDate;
 

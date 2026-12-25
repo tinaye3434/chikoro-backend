@@ -33,7 +33,7 @@ class MigrationStudyYearTests {
         try (Connection connection = DriverManager.getConnection(URL, "sa", "")) {
             seed(connection);
         }
-        migrateTo(null);
+        migrateTo("6");
 
         try (Connection connection = DriverManager.getConnection(URL, "sa", "")) {
             // Each enrolment inherits the study year of the class-year row it points at, and two

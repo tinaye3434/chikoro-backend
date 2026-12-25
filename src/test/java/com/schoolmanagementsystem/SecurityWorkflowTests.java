@@ -465,7 +465,7 @@ class SecurityWorkflowTests {
         for (String path : List.of(
                 "/api/roles", "/api/users", "/api/zones", "/api/academic-years", "/api/terms",
                 "/api/programmes", "/api/courses", "/api/fee-types", "/api/fee-structures",
-                "/api/schools", "/api/school-classes", "/api/class-academic-years",
+                "/api/schools", "/api/school-classes",
                 "/api/class-courses", "/api/students", "/api/staff", "/api/student-enrollments",
                 "/api/invoices", "/api/payments", "/api/attendance-sessions",
                 "/api/attendance-records", "/api/coursework-results", "/api/annual-exam-results")) {

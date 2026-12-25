@@ -41,16 +41,16 @@ import {
 type Props = {
   open: boolean
   result: AnnualExamResult | null
-  students: Reference[]
-  classCourses: Reference[]
+  enrollments: Reference[]
+  courses: Reference[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: AnnualExamResultInput) => Promise<unknown>
 }
 
 /** Annual exams are usually set out of 100, so that is the pre-filled maximum. */
 const emptyValues: AnnualExamResultFormValues = {
-  studentId: 0,
-  classCourseId: 0,
+  studentEnrollmentId: 0,
+  courseId: 0,
   mark: 0,
   maxMark: 100,
 }
@@ -58,8 +58,8 @@ const emptyValues: AnnualExamResultFormValues = {
 export function AnnualExamResultFormDialog({
   open,
   result,
-  students,
-  classCourses,
+  enrollments,
+  courses,
   onOpenChange,
   onSubmit,
 }: Props) {
@@ -73,8 +73,8 @@ export function AnnualExamResultFormDialog({
     form.reset(
       result
         ? {
-            studentId: result.fields.student.id,
-            classCourseId: result.fields.classCourseId,
+            studentEnrollmentId: result.fields.studentEnrollment.id,
+            courseId: result.fields.course.id,
             mark: result.fields.mark,
             maxMark: result.fields.maxMark,
           }
@@ -122,10 +122,10 @@ export function AnnualExamResultFormDialog({
           >
             <FormField
               control={form.control}
-              name='studentId'
+              name='studentEnrollmentId'
               render={({ field }) => (
                 <FormItem className='sm:col-span-2'>
-                  <FormLabel>Student</FormLabel>
+                  <FormLabel>Annual enrolment</FormLabel>
                   <Select
                     value={field.value ? String(field.value) : ''}
                     onValueChange={(value) => field.onChange(Number(value))}
@@ -136,7 +136,7 @@ export function AnnualExamResultFormDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {students.map((option) => (
+                      {enrollments.map((option) => (
                         <SelectItem key={option.id} value={String(option.id)}>
                           {option.label}
                         </SelectItem>
@@ -144,7 +144,7 @@ export function AnnualExamResultFormDialog({
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    Only a student enrolled in the offering's class year can be
+                    Only a student enrolled in the offering's class can be
                     marked.
                   </FormDescription>
                   <FormMessage />
@@ -153,10 +153,10 @@ export function AnnualExamResultFormDialog({
             />
             <FormField
               control={form.control}
-              name='classCourseId'
+              name='courseId'
               render={({ field }) => (
                 <FormItem className='sm:col-span-2'>
-                  <FormLabel>Offering</FormLabel>
+                  <FormLabel>Course</FormLabel>
                   <Select
                     value={field.value ? String(field.value) : ''}
                     onValueChange={(value) => field.onChange(Number(value))}
@@ -167,7 +167,7 @@ export function AnnualExamResultFormDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {classCourses.map((option) => (
+                      {courses.map((option) => (
                         <SelectItem key={option.id} value={String(option.id)}>
                           {option.label}
                         </SelectItem>

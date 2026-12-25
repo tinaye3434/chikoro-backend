@@ -23,6 +23,9 @@ export type InvoiceOption = Reference & {
 type InvoiceItem = {
   id: number
   feeType: Reference
+  quantity: number
+  unitPrice: number
+  /** Extended total, calculated by the server as quantity × unit price. */
   amount: number
 }
 
@@ -60,7 +63,7 @@ export type InvoiceInput = {
   studentId: number
   termId: number
   currency: Currency
-  items: { feeTypeId: number; amount: number }[]
+  items: { feeTypeId: number; amount: number; quantity?: number }[]
 }
 
 /**
@@ -174,8 +177,8 @@ export type BulkInvoiceInput = {
   dryRun: boolean
   termId: number
   currency: Currency
-  items: { feeTypeId: number; amount?: number }[]
-  selector: { schoolId?: number; classAcademicYearIds?: number[] }
+  items: { feeTypeId: number; amount?: number; quantity?: number }[]
+  selector: { schoolId?: number; schoolClassIds?: number[] }
   studentIds?: number[]
   onExisting?: 'SKIP' | 'FAIL'
 }

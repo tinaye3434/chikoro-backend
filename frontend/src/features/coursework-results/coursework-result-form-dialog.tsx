@@ -43,7 +43,6 @@ type Props = {
   result: CourseworkResult | null
   students: Reference[]
   classCourses: Reference[]
-  terms: Reference[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: CourseworkResultInput) => Promise<unknown>
 }
@@ -52,7 +51,6 @@ type Props = {
 const emptyValues: CourseworkResultFormValues = {
   studentId: 0,
   classCourseId: 0,
-  termId: 0,
   mark: 0,
   maxMark: 100,
 }
@@ -62,7 +60,6 @@ export function CourseworkResultFormDialog({
   result,
   students,
   classCourses,
-  terms,
   onOpenChange,
   onSubmit,
 }: Props) {
@@ -78,7 +75,6 @@ export function CourseworkResultFormDialog({
         ? {
             studentId: result.fields.student.id,
             classCourseId: result.fields.classCourseId,
-            termId: result.fields.term.id,
             mark: result.fields.mark,
             maxMark: result.fields.maxMark,
           }
@@ -116,7 +112,7 @@ export function CourseworkResultFormDialog({
           <DialogDescription>
             {result
               ? 'Update this mark. Pass or fail is recalculated on save.'
-              : 'One result per student, offering and term. Pass or fail is derived from the mark.'}
+              : 'One result per student and term-scoped offering. Pass or fail is derived from the mark.'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -148,8 +144,8 @@ export function CourseworkResultFormDialog({
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    Only a student enrolled in the offering's class year can be
-                    marked.
+                    Only a student enrolled in the offering's class for the
+                    term's academic year can be marked.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -178,36 +174,6 @@ export function CourseworkResultFormDialog({
                       ))}
                     </SelectContent>
                   </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='termId'
-              render={({ field }) => (
-                <FormItem className='sm:col-span-2'>
-                  <FormLabel>Term</FormLabel>
-                  <Select
-                    value={field.value ? String(field.value) : ''}
-                    onValueChange={(value) => field.onChange(Number(value))}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder='Select a term' />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {terms.map((option) => (
-                        <SelectItem key={option.id} value={String(option.id)}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormDescription>
-                    One result per student per offering in a term.
-                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

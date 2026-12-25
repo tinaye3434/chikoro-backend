@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "class_courses", uniqueConstraints = @UniqueConstraint(name = "uk_class_year_course", columnNames = {"class_academic_year_id", "course_id"}))
+@Table(name = "class_courses", uniqueConstraints = @UniqueConstraint(name = "uk_class_term_course", columnNames = {"school_class_id", "term_id", "course_id"}))
 @Getter
 @Setter
 @AllArgsConstructor
@@ -18,9 +18,14 @@ public class ClassCourse extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Decision D24: an offering is one course taught to one class; the year lives on the session. */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name="class_academic_year_id", nullable = false)
-    private ClassAcademicYear classAcademicYear;
+    @JoinColumn(name="school_class_id", nullable = false)
+    private SchoolClass schoolClass;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "term_id", nullable = false)
+    private Term term;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "course_id", nullable = false)

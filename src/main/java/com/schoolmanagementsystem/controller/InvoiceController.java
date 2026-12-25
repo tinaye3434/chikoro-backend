@@ -66,7 +66,7 @@ public class InvoiceController
     }
 
     /**
-     * A billing run (D19): one term's invoice for every enrolled student of a school, a few class years,
+     * A billing run (D19): one term's invoice for every enrolled student of a school, a few of its classes,
      * or an explicit list. It answers with a per-student report instead of the envelope, like
      * {@code /api/imports} (see {@code specs/10-api-contract.md} §9); {@code dryRun} runs the same checks
      * and rolls them back. Security is unchanged: {@code SecurityConfig} already makes every

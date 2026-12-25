@@ -3,7 +3,7 @@ import { parseEnum, parsePositiveInt } from '@/lib/list-search'
 
 /**
  * What a billing run bills lives in the URL: the term, the currency, the school
- * and (optionally) a few class years — so "bill Form 2A for Term 1" is a page a
+ * and (optionally) a few classes — so "bill Form 2A for Term 1" is a page a
  * clerk can bookmark, reload and share. The fee amounts and the collision rule
  * are the run's payload, not a filter, so they stay on the page.
  */
@@ -11,13 +11,13 @@ export type BillingSearch = {
   termId?: number
   schoolId?: number
   currency: Currency
-  classYearIds: number[]
+  classIds: number[]
 }
 
 /**
- * `classYearIds` is written as a comma-joined string so the URL stays short
- * (`?classYearIds=3,4`); a repeated param (`?classYearIds=3&classYearIds=4`),
- * which is what the router serialises an array to, is read as well.
+ * `classIds` is written as a comma-joined string so the URL stays short
+ * (`?classIds=3,4`); a repeated param (`?classIds=3&classIds=4`), which is what
+ * the router serialises an array to, is read as well.
  */
 function parseIdList(raw: unknown): number[] {
   const parts = Array.isArray(raw)
@@ -39,6 +39,6 @@ export function parseBillingSearch(
     termId: parsePositiveInt(search.termId),
     schoolId: parsePositiveInt(search.schoolId),
     currency: parseEnum(search.currency, CURRENCIES, 'USD'),
-    classYearIds: parseIdList(search.classYearIds),
+    classIds: parseIdList(search.classIds),
   }
 }

@@ -1,83 +1,54 @@
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
-import type { BarDatum } from '../use-counts'
 
-type CountBarChartProps = {
-  title: string
-  description: string
-  data: BarDatum[]
-  isLoading: boolean
-  isError: boolean
-  /** Shown instead of empty bars, e.g. "Create a school first". */
-  emptyMessage: string
-}
+type ComparisonDatum = { label: string; value: number }
 
-/** Bar chart over counted rows; all values come from `countResource`. */
-export function CountBarChart({
-  title,
-  description,
-  data,
-  isLoading,
-  isError,
-  emptyMessage,
-}: CountBarChartProps) {
-  const hasValues = data.some((datum) => datum.value > 0)
+/** The section's text rows provide full labels and accessible exact values. */
+export function CountBarChart({ data }: { data: ComparisonDatum[] }) {
+  if (!data.some((row) => row.value > 0)) return null
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className='h-64'>
-        {isLoading ? (
-          <Skeleton className='h-full w-full' />
-        ) : isError ? (
-          <p className='text-sm text-muted-foreground'>
-            This chart could not be loaded.
-          </p>
-        ) : !hasValues ? (
-          <p className='text-sm text-muted-foreground'>{emptyMessage}</p>
-        ) : (
-          <ResponsiveContainer width='100%' height='100%'>
-            <BarChart data={data} margin={{ top: 8, right: 8, left: 0 }}>
-              <XAxis
-                dataKey='label'
-                stroke='#888888'
-                fontSize={12}
-                interval={0}
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={shortenLabel}
-              />
-              <YAxis
-                stroke='#888888'
-                fontSize={12}
-                allowDecimals={false}
-                tickLine={false}
-                axisLine={false}
-              />
-              <Bar
-                dataKey='value'
-                fill='currentColor'
-                radius={[4, 4, 0, 0]}
-                className='fill-primary'
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        )}
-      </CardContent>
-    </Card>
+    <div
+      aria-hidden='true'
+      className='mb-3 min-w-0 rounded-lg bg-muted/40 px-2 py-1'
+    >
+      <ResponsiveContainer
+        width='100%'
+        height={Math.max(80, data.length * 24 + 22)}
+      >
+        <BarChart
+          data={data}
+          layout='vertical'
+          margin={{ top: 6, right: 6, bottom: 0, left: 0 }}
+          accessibilityLayer={false}
+        >
+          <XAxis
+            type='number'
+            allowDecimals={false}
+            tickLine={false}
+            axisLine={false}
+            tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }}
+          />
+          <YAxis
+            type='category'
+            dataKey='label'
+            width={100}
+            tickLine={false}
+            axisLine={false}
+            tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }}
+            tickFormatter={shortenLabel}
+          />
+          <Bar
+            dataKey='value'
+            fill='var(--primary)'
+            radius={[0, 4, 4, 0]}
+            isAnimationActive={false}
+          />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   )
 }
 
 function shortenLabel(value: string) {
-  return value.length > 10 ? `${value.slice(0, 9)}…` : value
+  return value.length > 16 ? `${value.slice(0, 15)}…` : value
 }

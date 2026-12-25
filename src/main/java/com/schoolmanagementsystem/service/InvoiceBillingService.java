@@ -7,25 +7,25 @@ import com.schoolmanagementsystem.dto.BulkInvoiceRequest;
 import com.schoolmanagementsystem.dto.InvoiceItemRequest;
 import com.schoolmanagementsystem.dto.InvoiceRequest;
 import com.schoolmanagementsystem.dto.InvoiceResponse;
-import com.schoolmanagementsystem.entity.ClassAcademicYear;
+import com.schoolmanagementsystem.entity.AcademicYear;
 import com.schoolmanagementsystem.entity.FeeStructure;
 import com.schoolmanagementsystem.entity.FeeType;
 import com.schoolmanagementsystem.entity.Invoice;
+import com.schoolmanagementsystem.entity.SchoolClass;
 import com.schoolmanagementsystem.entity.Student;
-import com.schoolmanagementsystem.entity.StudentEnrollment;
+import com.schoolmanagementsystem.entity.ClassAssignment;
 import com.schoolmanagementsystem.entity.Term;
 import com.schoolmanagementsystem.enums.CurrencyEnum;
-import com.schoolmanagementsystem.enums.EnrollmentStatus;
 import com.schoolmanagementsystem.exception.BusinessValidationException;
 import com.schoolmanagementsystem.exception.ConflictException;
 import com.schoolmanagementsystem.exception.ForbiddenException;
 import com.schoolmanagementsystem.exception.NotFoundException;
-import com.schoolmanagementsystem.repository.ClassAcademicYearRepository;
 import com.schoolmanagementsystem.repository.FeeStructureRepository;
 import com.schoolmanagementsystem.repository.FeeTypeRepository;
 import com.schoolmanagementsystem.repository.InvoiceRepository;
+import com.schoolmanagementsystem.repository.SchoolClassRepository;
 import com.schoolmanagementsystem.repository.SchoolRepository;
-import com.schoolmanagementsystem.repository.StudentEnrollmentRepository;
+import com.schoolmanagementsystem.repository.ClassAssignmentRepository;
 import com.schoolmanagementsystem.repository.StudentRepository;
 import com.schoolmanagementsystem.repository.TermRepository;
 import com.schoolmanagementsystem.security.SessionCampus;
@@ -53,7 +53,7 @@ import static com.schoolmanagementsystem.service.DomainSupport.sameSchool;
  * A billing run: one term's invoice for every enrolled student of a selection (decision D19).
  *
  * <p>The roster is resolved here rather than in the browser, because a page is capped at 100 rows and a
- * school is bigger than that: the caller names a few class years of one campus, the server reads the
+ * school is bigger than that: the caller names a few classes of one campus, the server reads the
  * enrollments of the term's academic year, and {@code studentIds} narrows the result. A student the caller
  * named but the selector does not resolve is reported, never dropped in silence.
  *
@@ -84,8 +84,8 @@ public class InvoiceBillingService {
     private final InvoiceRepository invoiceRepository;
     private final StudentRepository studentRepository;
     private final TermRepository termRepository;
-    private final StudentEnrollmentRepository enrollmentRepository;
-    private final ClassAcademicYearRepository classYearRepository;
+    private final ClassAssignmentRepository assignmentRepository;
+    private final SchoolClassRepository classRepository;
     private final FeeStructureRepository feeStructureRepository;
     private final FeeTypeRepository feeTypeRepository;
     private final SchoolRepository schoolRepository;
@@ -96,8 +96,8 @@ public class InvoiceBillingService {
             InvoiceRepository invoiceRepository,
             StudentRepository studentRepository,
             TermRepository termRepository,
-            StudentEnrollmentRepository enrollmentRepository,
-            ClassAcademicYearRepository classYearRepository,
+            ClassAssignmentRepository assignmentRepository,
+            SchoolClassRepository classRepository,
             FeeStructureRepository feeStructureRepository,
             FeeTypeRepository feeTypeRepository,
             SchoolRepository schoolRepository) {
@@ -105,8 +105,8 @@ public class InvoiceBillingService {
         this.invoiceRepository = invoiceRepository;
         this.studentRepository = studentRepository;
         this.termRepository = termRepository;
-        this.enrollmentRepository = enrollmentRepository;
-        this.classYearRepository = classYearRepository;
+        this.assignmentRepository = assignmentRepository;
+        this.classRepository = classRepository;
         this.feeStructureRepository = feeStructureRepository;
         this.feeTypeRepository = feeTypeRepository;
         this.schoolRepository = schoolRepository;
@@ -143,7 +143,6 @@ public class InvoiceBillingService {
         boolean dryRun = request.dryRun();
         BulkInvoiceRequest.OnExisting onExisting = request.onExistingOrSkip();
         String outside = outside(request);
-        Long academicYearId = term.getAcademicYear().getId();
         List<RowResult> rows = new ArrayList<>(roster.size() + requested.size());
         Map<Long, Student> resolved = new HashMap<>();
         for (Student student : roster) {
@@ -152,7 +151,7 @@ public class InvoiceBillingService {
         }
         for (Long studentId : requested) {
             if (!resolved.containsKey(studentId)) {
-                rows.add(notBilled(studentId, academicYearId, outside));
+                rows.add(notBilled(studentId, term, outside));
             }
         }
         return new BulkInvoiceReport(
@@ -262,17 +261,20 @@ public class InvoiceBillingService {
      * A student the caller named who is not on the resolved roster. It is a {@code FAILED} row and not a
      * silent omission: it was asked for and it will not be billed.
      */
-    private RowResult notBilled(Long studentId, Long academicYearId, String outside) {
+    private RowResult notBilled(Long studentId, Term term, String outside) {
         Student student = studentRepository.findByIdAndActiveTrue(studentId).orElse(null);
         if (student == null) {
             return new RowResult(
                     studentId, "Student " + studentId, Status.FAILED, null, null,
                     "Student not found: " + studentId);
         }
-        boolean enrolled = enrollmentRepository
-                .existsByStudentIdAndClassAcademicYearAcademicYearIdAndStatusAndActiveTrue(
-                        studentId, academicYearId, EnrollmentStatus.ENROLLED);
-        return failed(student, enrolled ? outside : "Not enrolled for this term");
+        boolean assigned = !assignmentRepository.findOverlappingTerm(
+                        student.getSchool().getId(), term.getAcademicYear().getId(),
+                        term.getStartDate(), term.getEndDate()).stream()
+                .filter(assignment -> assignment.getProgrammeEnrollment().getStudent().getId()
+                        .equals(studentId))
+                .toList().isEmpty();
+        return failed(student, assigned ? outside : "Not enrolled for this term");
     }
 
     /** Why an id the selector did not resolve is missing, in the terms the caller selected with. */
@@ -281,9 +283,9 @@ public class InvoiceBillingService {
         if (selector == null) {
             return "Not enrolled for this term";
         }
-        return selector.classAcademicYearIds() == null || selector.classAcademicYearIds().isEmpty()
+        return selector.schoolClassIds() == null || selector.schoolClassIds().isEmpty()
                 ? "Not enrolled at this school for this term"
-                : "Not enrolled in the selected class years";
+                : "Not enrolled in the selected classes";
     }
 
     private Term term(Long termId) {
@@ -320,7 +322,8 @@ public class InvoiceBillingService {
                 throw new BusinessValidationException(
                         "Every fee line needs an amount greater than zero");
             }
-            lines.add(new InvoiceItemRequest(item.feeTypeId(), amount));
+            InvoiceService.quantityOrOne(item.quantity());
+            lines.add(new InvoiceItemRequest(item.feeTypeId(), amount, item.quantity()));
         }
         return List.copyOf(lines);
     }
@@ -350,7 +353,6 @@ public class InvoiceBillingService {
      */
     private List<Student> roster(
             BulkInvoiceRequest request, Term term, List<Long> requested, Long campusId) {
-        Long academicYearId = term.getAcademicYear().getId();
         BulkInvoiceRequest.Selector selector = request.selector();
         if (selector == null) {
             if (requested.isEmpty()) {
@@ -359,7 +361,7 @@ public class InvoiceBillingService {
             }
             List<Student> enrolled = new ArrayList<>(requested.size());
             for (Long studentId : requested) {
-                Student student = enrolledStudent(studentId, academicYearId);
+                Student student = enrolledStudent(studentId, term.getId());
                 if (student != null) {
                     enrolled.add(student);
                 }
@@ -367,37 +369,42 @@ public class InvoiceBillingService {
             return ordered(enrolled);
         }
         require(schoolRepository, campusId, "School");
-        List<Long> classYearIds = classYearIds(selector, campusId, academicYearId);
-        List<StudentEnrollment> enrollments = classYearIds.isEmpty()
-                ? enrollmentRepository
-                        .findByStatusAndActiveTrueAndStudentSchoolIdAndClassAcademicYearAcademicYearIdOrderByStudentStudentNumberAsc(
-                                EnrollmentStatus.ENROLLED, campusId, academicYearId)
-                : enrollmentRepository
-                        .findByClassAcademicYearIdInAndStatusAndActiveTrueOrderByStudentStudentNumberAsc(
-                                classYearIds, EnrollmentStatus.ENROLLED);
-        Map<Long, Student> students = new LinkedHashMap<>();
-        for (StudentEnrollment enrollment : enrollments) {
-            Student student = enrollment.getStudent();
-            if (student.isActive()) {
-                students.putIfAbsent(student.getId(), student);
-            }
+        List<Long> classIds = classIds(selector, campusId);
+        List<ClassAssignment> assignments = assignmentRepository.findOverlappingTerm(
+                campusId,
+                term.getAcademicYear().getId(),
+                term.getStartDate(),
+                term.getEndDate());
+        Map<Long, ClassAssignment> firstAssignments = new LinkedHashMap<>();
+        for (ClassAssignment assignment : assignments) {
+            Student student = assignment.getProgrammeEnrollment().getStudent();
+            firstAssignments.putIfAbsent(student.getId(), assignment);
         }
         Set<Long> narrow = Set.copyOf(requested);
-        List<Student> resolved = new ArrayList<>(students.size());
-        for (Student student : students.values()) {
-            if (narrow.isEmpty() || narrow.contains(student.getId())) {
+        List<Student> resolved = new ArrayList<>(firstAssignments.size());
+        for (ClassAssignment firstAssignment : firstAssignments.values()) {
+            Student student = firstAssignment.getProgrammeEnrollment().getStudent();
+            boolean inSelectedClass = classIds.isEmpty()
+                    || classIds.contains(firstAssignment.getSchoolClass().getId());
+            if (inSelectedClass && (narrow.isEmpty() || narrow.contains(student.getId()))) {
                 resolved.add(student);
             }
         }
         return ordered(resolved);
     }
 
-    private Student enrolledStudent(Long studentId, Long academicYearId) {
+    private Student enrolledStudent(Long studentId, Long termId) {
         return studentRepository
                 .findByIdAndActiveTrue(studentId)
-                .filter(student -> enrollmentRepository
-                        .existsByStudentIdAndClassAcademicYearAcademicYearIdAndStatusAndActiveTrue(
-                                studentId, academicYearId, EnrollmentStatus.ENROLLED))
+                .filter(student -> termRepository.findWithAcademicYearById(termId)
+                        .filter(Term::isActive)
+                        .map(term -> assignmentRepository.findOverlappingTerm(
+                                        student.getSchool().getId(),
+                                        term.getAcademicYear().getId(),
+                                        term.getStartDate(), term.getEndDate())
+                        .stream().anyMatch(assignment -> assignment.getProgrammeEnrollment()
+                                .getStudent().getId().equals(studentId)))
+                        .orElse(false))
                 .orElse(null);
     }
 
@@ -428,34 +435,30 @@ public class InvoiceBillingService {
     }
 
     /**
-     * The class years a run was narrowed to. Each one must sit in the term's academic year and in the run's
-     * campus: a class year from elsewhere would silently bill the wrong children.
+     * The classes a run was narrowed to. Each one must be active, belong to the run's campus and run the
+     * term's academic year - a class from elsewhere, or from a year the class does not run, would silently
+     * bill the wrong children (D19, D24).
      */
-    private List<Long> classYearIds(
-            BulkInvoiceRequest.Selector selector, Long campusId, Long academicYearId) {
-        if (selector.classAcademicYearIds() == null) {
+    private List<Long> classIds(BulkInvoiceRequest.Selector selector, Long campusId) {
+        if (selector.schoolClassIds() == null) {
             return List.of();
         }
-        List<Long> classYearIds = selector.classAcademicYearIds().stream()
+        List<Long> classIds = selector.schoolClassIds().stream()
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        for (Long classYearId : classYearIds) {
-            ClassAcademicYear classYear = classYearRepository
-                    .findWithScopeById(classYearId)
-                    .filter(ClassAcademicYear::isActive)
+        for (Long classId : classIds) {
+            SchoolClass schoolClass = classRepository
+                    .findWithScopeById(classId)
+                    .filter(SchoolClass::isActive)
                     .orElseThrow(() ->
-                            new NotFoundException("Class academic year not found: " + classYearId));
-            if (!classYear.getAcademicYear().getId().equals(academicYearId)) {
-                throw new BusinessValidationException(
-                        "Class year " + classYearId + " is not part of the term's academic year");
-            }
+                            new NotFoundException("School class not found: " + classId));
             sameSchool(
                     campusId,
-                    classYear.getSchoolClass().getSchool().getId(),
-                    "Class year " + classYearId);
+                    schoolClass.getSchool().getId(),
+                    "Class " + classId);
         }
-        return classYearIds;
+        return classIds;
     }
 
     private static List<Long> studentIds(List<Long> requested) {

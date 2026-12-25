@@ -49,11 +49,17 @@ Last updated: 2026-12-21
 | 21 | Zone-to-school mapping (D21): `PUT /api/zones/{zoneId}/schools/{schoolId}`, `?zoneId=` on `/api/schools`, the *Schools in this zone* dialog | `[x]` |
 | 22 | A student/staff record provisions its own sign-in account (D22): optional `userId`, derived username + `password@123`, no account picker | `[x]` |
 | 23 | The study year moves from the class year to each enrolment (D23): `V6`, `student_enrollments.study_year`, mixed levels in one class year | `[x]` |
+| 24 | The class-academic-year concept is dropped (D24): `V7`, enrolment names class + year, offering keyed on (class, course), `schoolClassIds` in the billing selector | `[x]` |
+| 25 | Timeless classes (D25): `V8`, annual enrolments + term placements, term-scoped offerings and annual enrolment/course exam results | `[x]` |
+| 26 | Programme-neutral classes (D26): `V9`, programme stays on annual enrolment, mixed-programme term placements | `[x]` |
+| 27 | Continuous programme enrollment and class history (V10), annual result progression and correction review (V11) | `[x]` |
+| 28 | Invoice line quantities for manual invoices and bulk billing (V12) | `[x]` |
+| 29 | Role dashboards with scoped summaries and register shortcuts for all seven roles | `[x]` |
 | T1 | Authentication and role enforcement | `[~]` |
 | T2 | Dashboard aggregates beyond per-resource counts | `[ ]` |
 | T3 | Invoice envelope decision | `[x]` |
 | T4 | Reporting: transcripts, statements, PDFs | `[ ]` |
-| T5 | Restore, bulk and cursor paging | `[~]` |
+| T5 | Restore, bulk and cursor paging | `[~]` (imports, billing and enrollment runs done) |
 | T6 | Grouped navigation shell: `/` launcher, per-group sidebars and dashboards | `[x]` |
 | O1 | Flyway baseline for the local MariaDB | `[ ]` |
 
@@ -326,6 +332,44 @@ a row; the class-year option label is `Class · Year`.
 Gates: `mvn -B test` 84 green (`BackendWorkflowTests.placesEachStudentAtItsOwnStudyYear`,
 `MigrationStudyYearTests`, `MigrationMergeTests`), `npm run lint` (0 errors)/`format:check`/`test`
 (334 tests in 49 files)/`build`/`knip` green. Specs `00`, `10`, `11`, `21`, `31`, `README`,
+`CHANGELOG`, `AGENTS.md` follow.
+
+### Phase 24 — the class-academic-year concept is dropped (D24) ✅
+
+A class was reachable only through a `class_academic_years` row, so adding a class meant adding a class
+year first, an offering could not exist without one, and every session, result and invoice hung off it —
+while the class itself already carried the range it runs (`startAcademicYear`..`endAcademicYear`) and its
+programme. D24 makes the class the anchor:
+
+- `V7__drop_class_years.sql` copies the class and year onto `student_enrollments`
+  (`school_class_id`, `academic_year_id`, `fk_enrollment_class`, `fk_enrollment_academic_year`,
+  `uk_student_academic_year (student_id, academic_year_id)`), copies the class onto `class_courses`
+  (`school_class_id`, `fk_class_course_class`, `uk_class_course (school_class_id, course_id)`) and drops
+  `class_academic_years`. Two rows can collide after the collapse: a duplicate enrolment keeps the
+  representative row, then the active one, then the lowest id; a duplicate offering (same class and
+  course in two years) keeps the oldest and drops the loser with its attendance sessions/records,
+  coursework and annual results — the deterministic V3 merge rule. `MigrationDropClassYearsTests` seeds a
+  `V6` database and proves both; `MigrationMergeTests` and `MigrationStudyYearTests` now target `V6`.
+- `ClassAcademicYear` (entity, repository, service, controller, request, mapper branch) is gone, and so is
+  `/api/class-academic-years` in `SecurityConfig`. `StudentEnrollmentRequest` names `schoolClassId` +
+  `academicYearId` (`400 "Academic year is outside class duration"` when outside the class range, `409`
+  on a second enrolment in one academic year); `ClassCourseRequest` names `schoolClassId` (`409 "Course
+  already assigned to class"`); `BulkInvoiceRequest.Selector` carries `schoolClassIds`, each class
+  checked active, on the campus and running the term's academic year (`InvoiceBillingService`).
+  Attendance records and coursework results match the enrolment by the session/term's class and
+  academic year; annual exam results by the class alone; an attendance session no longer has to share
+  an academic year with its offering, because the offering has none. `classRepOf` entries keep the class
+  id with the label `Class - Academic year` (`CurrentUser.RepresentedClass`, `serialVersionUID` 5L).
+- The SPA loses `features/class-academic-years/`, the `/academics/classes/class-years` route and
+  `features/classes/tabs.ts`, the dashboard's class-year card and chart (replaced by offerings per
+  class), and `listClassYearOptions*`; enrollments gain Class and Academic year pickers and facets,
+  offerings a Class picker and facet, and the billing run ticks the campus's classes
+  (`classIds` in the URL). The attendance roster reads the offering's class and the term's academic year
+  (`getClassCourse` + `getTerm`).
+
+Gates: `mvn -B test` 85 green (`BackendWorkflowTests`, `BulkBillingWorkflowTests`,
+`MigrationDropClassYearsTests`), `npm run lint` (0 errors)/`format:check`/`test` (329 tests in 48
+files)/`build`/`knip` green. Specs `00`, `10`, `11`, `20`, `21`, `30`, `31`, `40`, `README`,
 `CHANGELOG`, `AGENTS.md` follow.
 
 ## Remaining screens
@@ -672,6 +716,10 @@ can be widened without touching the backend:
 | D22 | A person record provisions its own account | A student or a staff member needed an existing `userId`, so the school office had to create the login on `/system/users-and-roles` first and pick it from a list of every user of every campus — friction, and a way to attach the wrong account. Adding a person now creates the login in the same transaction: `UserService.personUsername` (first initial + surname, lower-cased, letters and digits only, `2`, `3`, … on collision), `UserService.INITIAL_PERSON_PASSWORD` (`password@123`, BCrypt-hashed, never echoed), the role fixed per resource (`STUDENT`, and `LECTURER` for every `StaffType` — the importer's rule, D20) and the profile's campus. The account is provisioned **after** `SessionCampus` resolves the campus, so a refused `400`/`403` body leaves no user behind; an explicit `userId` still links an existing account and an update naming none keeps the one already attached, so no second login is ever created. Rejected: keeping the picker optional with a "create account" checkbox (two code paths for the same school-office flow), and deriving the user on demand at first sign-in (a password nobody was told). The importer keeps its `username`/`password` columns — it is the one path where the caller chooses the credentials. Documented in `specs/10` §7/§8, `specs/11`, `specs/20`, `specs/30`, `specs/31`. | phase 22 |
 
 | D23 | The study year belongs to the enrolment | A `ClassAcademicYear` assumed every student in it was at the same level, but a repeater, a transfer or a fast-tracked student breaks that — and `uk_class_study_year` (one row per class and level) forbade the same class from appearing twice at one level. The level moved to the row that is per student: `student_enrollments.study_year` (`V6`, `INTEGER NOT NULL`, `CHECK (study_year >= 1)`, backfilled from the class year and required on `StudentEnrollmentRequest`), `class_academic_years.study_year` and `uk_class_study_year` dropped. `StudentEnrollmentService` refuses a level above the programme's `durationYears` (`400`), the enrollment list sorts by `studyYear`, and the rows that lost a sortable field sort on their relation instead (`class-academic-years` by `academicYear.startDate`, `class-courses` by `classAcademicYear.schoolClass.name`). Rejected: keeping the level on the class year and adding a per-enrolment override (two sources of truth for one value) and a separate level table (the enrolment already knows the student and the class year). Documented in `specs/00`, `specs/10`, `specs/11`, `specs/21`, `specs/31` and `README.md`. | phase 23 |
+
+| D24 | Drop the class-academic-year | A class is a static catalogue row; the `class_academic_years` link table made every class need a second row before anything could hang off it. `V7__drop_class_years.sql` drops it: `student_enrollments` names `school_class_id` + `academic_year_id` (backfilled from the class-year row; `uk_student_academic_year (student_id, academic_year_id)`; duplicates collapse to the representative, then active, then lowest-id row), `class_courses` names `school_class_id` (`uk_class_course (school_class_id, course_id)`; a duplicate offering across two years is dropped with its children — the V3 rule). The academic-year range check moves to `StudentEnrollmentService` (`400 "Academic year is outside class duration"`); the one representative rule becomes one per (class, academic year). `ClassCourseService` refuses a repeated course in a class (`409`), the "term and course share a year" rule disappears (the offering has no year; the session/term carries it), attendance records and coursework results match the enrolment by the session/term's class and year, annual exam results by class alone, and the billing selector becomes `schoolClassIds` checked active, on the campus and inside the term's academic year (`Class N is not part of the term's academic year`). `classRepOf` keeps the class id with the label `Class - Academic year` (`CurrentUser.RepresentedClass`, `serialVersionUID` 5L). The SPA drops the class-years module, route, dashboard card and option loaders; enrollments and offerings pick a class (and year), the billing run ticks classes. Rejected: keeping `class_academic_years` as a denormalised cache (two sources of truth for a range the class already carries), and keying offerings on (class, year, course) (the same course is taught once to a class; the term says which year). Documented in `specs/00`, `specs/10`, `specs/11`, `specs/20`, `specs/21`, `specs/30`, `specs/31`, `specs/40`, `README.md`, `AGENTS.md`. | phase 24 |
+| D25 | Timeless classes and term placements | Classes are reusable groups without academic-year boundaries. Annual enrolments hold programme and study year; `student_class_placements` records the class and representative duty for each enrolment/term, allowing transfers between terms. Course offerings are unique by class, term and course. Attendance and coursework derive term from the offering; annual exam results attach to an annual enrolment and course. Billing and attendance resolve students through term placements. Development migration may discard operational teaching rows rather than infer history. | phase 25 |
+| D26 | Programme-neutral classes | A class belongs to a school and has no programme. The annual enrolment retains the student's programme and study year; a term placement may join that enrolment to any class at the same school and may differ in a later term. Every course offered to a class in a term is available to all students placed there, regardless of programme. `V9` drops the class programme column and foreign key; development data need not be preserved. | phase 26 |
 
 ## Per-phase exit criteria
 

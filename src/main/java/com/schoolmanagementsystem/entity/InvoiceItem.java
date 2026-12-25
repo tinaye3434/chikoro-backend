@@ -30,4 +30,11 @@ public class InvoiceItem extends BaseEntity {
     private FeeType feeType;
 
     private BigDecimal amount;
+
+    @Column(nullable = false)
+    private int quantity = 1;
+
+    public BigDecimal lineTotal() {
+        return amount == null ? null : amount.multiply(BigDecimal.valueOf(quantity));
+    }
 }

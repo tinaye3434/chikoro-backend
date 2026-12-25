@@ -1,6 +1,6 @@
 # 11 — Resource fields and request payloads
 
-Last verified: 2026-12-18
+Last verified: 2026-12-26
 
 Source of truth: `src/main/java/com/schoolmanagementsystem/dto/EntityMapper.java` (responses) and
 `src/main/java/com/schoolmanagementsystem/dto/*Request.java` (requests). If you add/remove a key
@@ -21,32 +21,32 @@ everything else is a JSON scalar. `id` + `audit` exist on every resource and are
 | `/api/terms` | `term` | `name`, `termNumber`, `startDate`, `endDate`, `academicYear` **Ref** |
 | `/api/programmes` | `programme` | `code`, `name`, `durationYears` |
 | `/api/courses` | `course` | `code`, `name` |
-| `/api/school-classes` | `schoolClass` | `name`, `school` **Ref**, `programme` **Ref**, `startAcademicYear` **Ref**, `endAcademicYear` **Ref** |
-| `/api/class-academic-years` | `classAcademicYear` | `schoolClass` **Ref**, `academicYear` **Ref** |
+| `/api/school-classes` | `schoolClass` | `name`, `school` **Ref** |
 | `/api/staff` | `staff` | `firstName`, `lastName`, `gender` (`'M'`/`'F'`/null), `email`, `phoneNumber`, `type` (`StaffType`), `user` **Ref** → username, `school` **Ref** |
 | `/api/students` | `student` | `firstName`, `surname`, `email`, `studentNumber`, `address`, `phoneNumber`, `user` **Ref** → username, `school` **Ref** |
-| `/api/student-enrollments` | `studentEnrollment` | `student` **Ref** → student number, `classAcademicYear` **Ref** → *class name*, `studyYear` (the level this student sits at — D23), `enrollmentDate`, `status` (`EnrollmentStatus`), `classRepresentative` (boolean — D17) |
-| `/api/class-courses` | `classCourse` | `classAcademicYear` **Ref** → *class name*, `course` **Ref**, `lecturer` **Ref** → `"First Last"` |
-| `/api/attendance-sessions` | `attendanceSession` | `classCourse` **Ref** → *course name*, `term` **Ref**, `sessionDate` |
+| `/api/student-enrollments` | `studentEnrollment` | `student`, `programme`, `academicYear` references, `studyYear`, `enrollmentDate`, `status`, `programmeEnrollmentId`, `previousEnrollmentId`, `schoolClassId`, `schoolClassName`, `classRepresentative`, `reconciliationRequired`, `progression` |
+| `/api/student-class-placements` | `studentClassPlacement` | `studentEnrollment` **Ref**, `term` **Ref**, `schoolClass` **Ref** → *class name*, `classRepresentative` (boolean — D25) |
+| `/api/class-courses` | `classCourse` | `schoolClass` **Ref** → *class name*, `term` **Ref**, `course` **Ref**, `lecturer` **Ref** → `"First Last"` |
+| `/api/attendance-sessions` | `attendanceSession` | `classCourse` **Ref** → *course name and term*, `sessionDate` |
 | `/api/attendance-records` | `attendanceRecord` | `attendanceSessionId` **id**, `student` **Ref** → student number, `present` (boolean) |
-| `/api/coursework-results` | `courseworkResult` | `student` **Ref**, `classCourseId` **id**, `term` **Ref**, `mark`, `maxMark`, `status` (`ResultStatus`) |
-| `/api/annual-exam-results` | `annualExamResult` | `student` **Ref**, `classCourseId` **id**, `mark`, `maxMark`, `status` (`ResultStatus`) |
+| `/api/coursework-results` | `courseworkResult` | `student` **Ref**, `classCourseId` **id**, `mark`, `maxMark`, `status` (`ResultStatus`); term is derived from offering |
+| `/api/annual-exam-results` | `annualExamResult` | `studentEnrollment` **Ref**, `course` **Ref**, `mark`, `maxMark`, `status` (`ResultStatus`) |
 | `/api/fee-types` | `feeType` | `code`, `name` |
 | `/api/fee-structures` | `feeStructure` | `feeType` **Ref**, `amount`, `currency` (`CurrencyEnum`) |
-| `/api/invoices/{invoiceId}/items` | `invoiceItem` | `invoiceId` **id**, `feeType` **Ref**, `amount` |
+| `/api/invoices/{invoiceId}/items` | `invoiceItem` | `invoiceId` **id**, `feeType` **Ref**, `quantity`, `unitPrice`, `amount` (line total) |
 
 ### `/api/invoices` (exception — `InvoiceResponse`, no `fields` wrapper)
 
 `id`, `invoiceNumber`, `school` **Ref**, `student` **Ref** → student number, `term` **Ref**,
 `currency`, `totalAmount`, `amountPaid`, `balance`, `status` (`InvoiceStatus`),
-`items[]` = `{ id, feeType: Ref, amount }`, `audit`.
+`items[]` = `{ id, feeType: Ref, quantity, unitPrice, amount }`, `audit`. Item `amount` is the line total.
 
 ## Known shape quirks — treat as-is, do not "fix" in the UI
 
 | Quirk | Consequence |
 | --- | --- |
 | `attendanceRecord.attendanceSessionId`, `courseworkResult.classCourseId`, `annualExamResult.classCourseId`, `payment.invoiceId`, `invoiceItem.invoiceId` are **bare ids**, while other relations are `Ref` | To show a label you must fetch the related list and look the id up |
-| `studentEnrollment.classAcademicYear` and `classCourse.classAcademicYear` label the **class name** only; the class year carries no study year (D23) | Two class-academic-years of one class in different academic years share a label — use the list's `academicYear` filter, the class-year option list, or `studentEnrollment.studyYear` for the level |
+| `studentClassPlacement.schoolClass` and `classCourse.schoolClass` label the **class name** only; the class is timeless (D25) | The annual enrolment carries `programme`, `academicYear` and `studyYear`; the placement carries the class and term |
 | `classCourse.lecturer` label is `firstName + " " + lastName`; that label style is not used elsewhere | Don't parse it back into parts. The field is still named `lecturer` (the `class_courses.lecturer_id` column kept its name in D20) while the person is a `staff` row |
 | `payment.currency` comes from the invoice, not the payment row | A payment's currency cannot be edited |
 | `attendanceRecord.present` is named `present` but comes from the entity's `status` field | The query filter is `status=true\|false` |
@@ -67,20 +67,20 @@ a `field → message` object. Unannotated fields are optional; strings often acc
 | `/api/terms` | `name`*, `termNumber`* (≥1), `startDate`*, `endDate`*, `academicYearId`* |
 | `/api/programmes` | `code`*, `name`*, `durationYears`* (≥1) |
 | `/api/courses` | `code`*, `name`* |
-| `/api/school-classes` | `name`*, `schoolId` (optional for a school office: its own campus), `programmeId`*, `startAcademicYearId`*, `endAcademicYearId`* |
-| `/api/class-academic-years` | `schoolClassId`*, `academicYearId`* (must fall inside the class duration — `400` otherwise) |
+| `/api/school-classes` | `name`*, `schoolId` (optional for a school office: its own campus) |
 | `/api/staff` | `firstName`*, `lastName`*, `gender` (`'M'`/`'F'`), `email`* (valid), `phoneNumber`, `type`* (`StaffType`), `userId` (optional: left out, the server provisions the account — D22), `schoolId` (optional for a school office: its own campus) |
 | `/api/students` | `firstName`*, `surname`*, `email`* (valid), `address`, `phoneNumber`, `schoolId` (optional for a school office: its own campus), `userId` (optional: left out, the server provisions the account — D22) |
-| `/api/student-enrollments` | `studentId`*, `classAcademicYearId`*, `studyYear`* (≥1; above the programme's `durationYears` is `400` — D23), `enrollmentDate`, `status` (`ENROLLED` default server-side), `classRepresentative` (boolean, default `false`: this student fills that class year's register, at most one active representative per class year — D17) |
-| `/api/class-courses` | `classAcademicYearId`*, `courseId`*, `lecturerId`* (a `staff` row whose `type` is `LECTURER`; anything else is `400` — D20) |
-| `/api/attendance-sessions` | `classCourseId`*, `termId`*, `sessionDate`* |
+| `/api/student-enrollments` | `studentId`*, `programmeId`*, `academicYearId`*, `studyYear`* (1 through programme duration), `schoolClassId`*, `enrollmentDate`; one active continuous enrollment per student |
+| `/api/class-courses` | `schoolClassId`*, `termId`*, `courseId`*, `lecturerId`* (LECTURER staff); one offering per (class, term, course) |
+| `/api/attendance-sessions` | `classCourseId`*, `sessionDate`* (must fall within offering term) |
 | `/api/attendance-records` | `attendanceSessionId`*, `studentId`*, `status`* (boolean → becomes `fields.present`) |
-| `/api/coursework-results` | `studentId`*, `classCourseId`*, `termId`*, `mark`* (≥0), `maxMark`* (>0) |
-| `/api/annual-exam-results` | `studentId`*, `classCourseId`*, `mark`* (≥0), `maxMark`* (>0) |
+| `/api/coursework-results` | `studentId`*, `classCourseId`*, `mark`* (≥0), `maxMark`* (>0); the student must belong to the offering class during its term |
+| `/api/annual-exam-results` | `studentEnrollmentId`*, `courseId`*, `mark`* (≥0), `maxMark`* (>0); course must have an offering in a term of the enrolment year |
 | `/api/fee-types` | `code`*, `name`* |
 | `/api/fee-structures` | `feeTypeId`*, `amount`* (>0), `currency`* |
-| `/api/invoices` | `studentId`*, `termId`*, `currency`*, `items`* (non-empty list of `{ feeTypeId*, amount* (>0) }`) |
-| `/api/invoices/bulk` | `dryRun`, `termId`*, `currency`*, `items`* (non-empty list of `{ feeTypeId*, amount (>0 when given) }`), `selector`* = `{ schoolId` (optional: defaults to the caller's own school; another campus is a `403`), `classAcademicYearIds` (ids; empty means every class of that campus in the term's academic year) }`, `studentIds` (narrows the selector; a student of another campus is one `FAILED` row), `onExisting` (`SKIP` default / `FAIL`) |
+| `/api/invoices` | `studentId`*, `termId`*, `currency`*, `items`* (non-empty list of `{ feeTypeId*, amount* (unit price), quantity (positive integer, default 1) }`) |
+| `/api/invoices/bulk` | `dryRun`, `termId`*, `currency`*, `items`* (non-empty list of `{ feeTypeId*, amount (unit price override), quantity (positive integer, default 1) }`), `selector`* = `{ schoolId` (optional: defaults to the caller's own school; another campus is a `403`), `schoolClassIds` (ids of classes of that campus that run the term's academic year; empty means every class of that campus in the term's academic year) }`, `studentIds` (narrows the selector; a student of another campus is one `FAILED` row), `onExisting` (`SKIP` default / `FAIL`) |
+| `/api/student-enrollments/bulk` | `dryRun`, `schoolId` (optional for a school office), `academicYearId`*, `programmeId`*, `studyYear`*, `enrollmentDate`, `students`* (1–500 rows of `{ studentId*, schoolClassId* }`) |
 | `/api/payments` | `invoiceId`*, `amount`* (>0), `receiptNumber` (blank → auto `RCT-…`), `status`* (`PENDING`/`COMPLETED`/`FAILED`) |
 | `/api/zones/{zoneId}/schools/{schoolId}` | **no body** — the two ids are the request (`PUT` only, D21); the answer is the school's `school` envelope with `fields.zone` now naming that zone |
 
@@ -132,6 +132,10 @@ without `amount` is priced from the national price list, which is the only place
 amount in for the caller.
 
 ### Request → response naming
+
+The combined enrollment run of `10-api-contract.md` section 10 answers
+`BulkEnrollmentReport` = `{ dryRun, total, valid, created, skipped, failed,
+rows[] = { studentId, studentLabel, status, enrollmentId, message } }`.
 
 Requests use flat `*Id` fields (`schoolId`, `classCourseId`); responses use `Ref` objects with the
 same relationship (`school`, `classCourse`). The exceptions are the bare-id response fields listed

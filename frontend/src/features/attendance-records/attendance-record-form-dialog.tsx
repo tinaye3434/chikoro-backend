@@ -160,8 +160,8 @@ export function AttendanceRecordFormDialog({
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    Only students enrolled in the session’s class year can be
-                    recorded.
+                    Only students enrolled in the session’s class for its term’s
+                    academic year can be recorded.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

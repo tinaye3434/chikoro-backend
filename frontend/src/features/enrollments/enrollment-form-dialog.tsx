@@ -46,7 +46,11 @@ type Props = {
   open: boolean
   enrollment: StudentEnrollment | null
   students: Reference[]
-  classYears: Reference[]
+  programmes: Reference[]
+  academicYears: Reference[]
+  classes: Reference[]
+  initialValues?: Partial<EnrollmentFormValues>
+  reEnrollment?: boolean
   onOpenChange: (open: boolean) => void
   onSubmit: (values: StudentEnrollmentInput) => Promise<unknown>
 }
@@ -58,7 +62,9 @@ const allowAnyDate = () => false
 function emptyValues(): EnrollmentFormValues {
   return {
     studentId: 0,
-    classAcademicYearId: 0,
+    programmeId: 0,
+    academicYearId: 0,
+    schoolClassId: 0,
     studyYear: 1,
     enrollmentDate: toIsoDate(new Date()),
     status: 'ENROLLED',
@@ -69,7 +75,11 @@ export function EnrollmentFormDialog({
   open,
   enrollment,
   students,
-  classYears,
+  programmes,
+  academicYears,
+  classes,
+  initialValues,
+  reEnrollment = false,
   onOpenChange,
   onSubmit,
 }: Props) {
@@ -84,12 +94,14 @@ export function EnrollmentFormDialog({
       enrollment
         ? {
             studentId: enrollment.fields.student.id,
-            classAcademicYearId: enrollment.fields.classAcademicYear.id,
+            programmeId: enrollment.fields.programme.id,
+            academicYearId: enrollment.fields.academicYear.id,
+            schoolClassId: enrollment.fields.schoolClassId,
             studyYear: enrollment.fields.studyYear,
             enrollmentDate: enrollment.fields.enrollmentDate,
             status: enrollment.fields.status,
           }
-        : emptyValues()
+        : { ...emptyValues(), ...initialValues }
     )
   }, [enrollment, form, open])
 
@@ -98,9 +110,10 @@ export function EnrollmentFormDialog({
       await onSubmit(values)
       onOpenChange(false)
     } catch (error) {
-      // A study year past the programme duration (400), a date outside the
-      // academic year (400) and a second ENROLLED row in the same year (409) are
-      // messages, not field errors, so they land in the root.
+      // A study year past the programme duration (400), an academic year outside
+      // the class range (400), a date outside the academic year (400) and a
+      // second enrolment in the same year (409) are messages, not field errors,
+      // so they land in the root.
       const normalized = normalizeApiError(error)
       for (const [field, message] of Object.entries(normalized.fieldErrors)) {
         if (field in values)
@@ -117,12 +130,18 @@ export function EnrollmentFormDialog({
       <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-xl'>
         <DialogHeader>
           <DialogTitle>
-            {enrollment ? 'Edit enrollment' : 'Add enrollment'}
+            {reEnrollment
+              ? 'Re-enroll student'
+              : enrollment
+                ? 'Edit enrollment'
+                : 'Add enrollment'}
           </DialogTitle>
           <DialogDescription>
             {enrollment
               ? 'Update the enrollment record.'
-              : 'Enroll a student in a class year. The date must fall inside that year.'}
+              : reEnrollment
+                ? 'Choose the return academic year and confirm the student’s programme, level and class.'
+                : 'Enroll a student in a programme for an academic year.'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -139,10 +158,24 @@ export function EnrollmentFormDialog({
             />
             <SelectField
               control={form.control}
-              name='classAcademicYearId'
-              label='Class year'
-              placeholder='Select a class year'
-              options={classYears}
+              name='programmeId'
+              label='Programme'
+              placeholder='Select a programme'
+              options={programmes}
+            />
+            <SelectField
+              control={form.control}
+              name='academicYearId'
+              label='Academic year'
+              placeholder='Select an academic year'
+              options={academicYears}
+            />
+            <SelectField
+              control={form.control}
+              name='schoolClassId'
+              label='Class'
+              placeholder='Select a class'
+              options={classes}
             />
             <FormField
               control={form.control}
@@ -167,8 +200,8 @@ export function EnrollmentFormDialog({
                   </FormControl>
                   <FormDescription>
                     Which year of the programme the student sits at. Two
-                    students of one class year can sit at different levels; it
-                    cannot exceed the programme duration.
+                    students of one class can sit at different levels; it cannot
+                    exceed the programme duration.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -206,7 +239,9 @@ export function EnrollmentFormDialog({
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    A student holds one enrolled row per academic year.
+                    {reEnrollment
+                      ? 'Returning after a deferral or dropout creates a linked enrollment.'
+                      : 'Enrollment status is managed through the enrollment actions.'}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -238,7 +273,7 @@ export function EnrollmentFormDialog({
 
 type SelectFieldProps = {
   control: ReturnType<typeof useForm<EnrollmentFormValues>>['control']
-  name: 'studentId' | 'classAcademicYearId'
+  name: 'studentId' | 'programmeId' | 'academicYearId' | 'schoolClassId'
   label: string
   placeholder: string
   options: Reference[]

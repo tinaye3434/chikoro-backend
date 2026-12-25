@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import {
   flexRender,
   getCoreRowModel,
@@ -9,18 +10,24 @@ import {
 } from '@tanstack/react-table'
 import { Plus } from 'lucide-react'
 import { normalizeApiError } from '@/api/client'
-import { listClassYearOptions, listStudentOptions } from '@/api/lookups'
+import {
+  listAcademicYearOptions,
+  listAllClassOptions,
+  listProgrammeOptions,
+  listStudentOptions,
+} from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import {
   ENROLLMENT_STATUSES,
   createStudentEnrollment,
-  deleteStudentEnrollment,
+  getEnrollmentHistory,
   listStudentEnrollments,
+  reenrollStudent,
   updateStudentEnrollment,
   type StudentEnrollment,
   type StudentEnrollmentInput,
 } from '@/api/student-enrollments'
-import { formatIsoDate } from '@/lib/dates'
+import { formatIsoDate, toIsoDate } from '@/lib/dates'
 import { useServerSort } from '@/hooks/use-server-sort'
 import { type NavigateFn, useTableUrlState } from '@/hooks/use-table-url-state'
 import { Button } from '@/components/ui/button'
@@ -35,21 +42,22 @@ import {
 } from '@/components/ui/table'
 import { ConfigDrawer } from '@/components/config-drawer'
 import {
-  DeleteRecordDialog,
   ListEmpty,
   ListError,
   ListSkeleton,
   PageHeading,
+  ModuleTabs,
   RecordDetailsDialog,
-  useDeleteMutation,
   useSaveMutation,
   type DetailRow,
 } from '@/components/crud'
+import { Can } from '@/components/crud/can'
 import { DataTablePagination, DataTableToolbar } from '@/components/data-table'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { enrollmentColumns } from './columns'
+import { EnrollmentActions } from './enrollment-actions'
 import { EnrollmentFormDialog } from './enrollment-form-dialog'
 import { ENROLLMENT_STATUS_LABELS } from './schema'
 import {
@@ -58,6 +66,7 @@ import {
   ENROLLMENT_SORT_FIELDS,
   type EnrollmentSearch,
 } from './search'
+import { ENROLLMENT_TABS } from './tabs'
 
 type Props = {
   search: EnrollmentSearch
@@ -70,15 +79,16 @@ type Props = {
  */
 const FILTER_IDS = {
   student: 'student',
-  classYear: 'classAcademicYear',
+  programme: 'programme',
+  academicYear: 'academicYear',
   status: 'status',
 } as const
 
 export function EnrollmentsPage({ search, onSearchChange }: Props) {
+  const navigateToBulk = useNavigate()
   const [formOpen, setFormOpen] = useState(false)
-  const [editing, setEditing] = useState<StudentEnrollment | null>(null)
   const [viewing, setViewing] = useState<StudentEnrollment | null>(null)
-  const [deleting, setDeleting] = useState<StudentEnrollment | null>(null)
+  const [reEnrolling, setReEnrolling] = useState<StudentEnrollment | null>(null)
 
   const enrollmentsQuery = useQuery({
     queryKey: queryKeys.studentEnrollments(search),
@@ -88,25 +98,34 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
     queryKey: queryKeys.studentOptions,
     queryFn: listStudentOptions,
   })
-  const classYearsQuery = useQuery({
-    queryKey: queryKeys.classYearOptions,
-    queryFn: listClassYearOptions,
+  const academicYearsQuery = useQuery({
+    queryKey: queryKeys.academicYearOptions,
+    queryFn: listAcademicYearOptions,
+  })
+  const programmesQuery = useQuery({
+    queryKey: queryKeys.programmeOptions,
+    queryFn: listProgrammeOptions,
+  })
+  const historyQuery = useQuery({
+    queryKey: ['student-enrollment-history', viewing?.id],
+    queryFn: () => getEnrollmentHistory(viewing!.id),
+    enabled: !!viewing,
+  })
+  const classesQuery = useQuery({
+    queryKey: ['school-classes', 'options'],
+    queryFn: listAllClassOptions,
   })
 
   const saveMutation = useSaveMutation<StudentEnrollmentInput>({
     resourceKey: ['student-enrollments'],
-    create: createStudentEnrollment,
+    create: (input) =>
+      input.previousEnrollmentId
+        ? reenrollStudent(input.previousEnrollmentId, input)
+        : createStudentEnrollment(input),
     update: updateStudentEnrollment,
     createdMessage: 'Enrollment created',
     updatedMessage: 'Enrollment updated',
   })
-  const deleteMutation = useDeleteMutation<StudentEnrollment>({
-    resourceKey: ['student-enrollments'],
-    remove: deleteStudentEnrollment,
-    successMessage: 'Enrollment deleted',
-    onDeleted: () => setDeleting(null),
-  })
-
   // `useTableUrlState` speaks `NavigateFn`; the page owns the actual navigation.
   const navigate: NavigateFn = useCallback(
     (options) => {
@@ -147,15 +166,15 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
         id: FILTER_IDS.student,
         value: [String(search.studentId)],
       })
-    if (search.classAcademicYearId)
+    if (search.academicYearId)
       filters.push({
-        id: FILTER_IDS.classYear,
-        value: [String(search.classAcademicYearId)],
+        id: FILTER_IDS.academicYear,
+        value: [String(search.academicYearId)],
       })
     if (search.status)
       filters.push({ id: FILTER_IDS.status, value: [search.status] })
     return filters
-  }, [search.studentId, search.classAcademicYearId, search.status])
+  }, [search.studentId, search.academicYearId, search.status])
 
   const onColumnFiltersChange: OnChangeFn<ColumnFiltersState> = (updater) => {
     const next =
@@ -174,11 +193,11 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
       return ENROLLMENT_STATUSES.find((status) => status === value)
     }
     const studentId = readId(FILTER_IDS.student)
-    const classAcademicYearId = readId(FILTER_IDS.classYear)
+    const academicYearId = readId(FILTER_IDS.academicYear)
     onSearchChange({
       studentId: Number.isInteger(studentId) ? studentId : undefined,
-      classAcademicYearId: Number.isInteger(classAcademicYearId)
-        ? classAcademicYearId
+      academicYearId: Number.isInteger(academicYearId)
+        ? academicYearId
         : undefined,
       status: readStatus(),
       page: 0,
@@ -190,11 +209,6 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
     () =>
       enrollmentColumns({
         onView: setViewing,
-        onEdit: (enrollment) => {
-          setEditing(enrollment)
-          setFormOpen(true)
-        },
-        onDelete: setDeleting,
       }),
     []
   )
@@ -228,10 +242,18 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
     label: student.label,
     value: String(student.id),
   }))
-  const classYearFilterOptions = (classYearsQuery.data ?? []).map((year) => ({
-    label: year.label,
-    value: String(year.id),
-  }))
+  const programmeFilterOptions = (programmesQuery.data ?? []).map(
+    (programme) => ({
+      label: programme.label,
+      value: String(programme.id),
+    })
+  )
+  const academicYearFilterOptions = (academicYearsQuery.data ?? []).map(
+    (year) => ({
+      label: year.label,
+      value: String(year.id),
+    })
+  )
   const statusFilterOptions = ENROLLMENT_STATUSES.map((status) => ({
     label: ENROLLMENT_STATUS_LABELS[status],
     value: status,
@@ -240,8 +262,37 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
   const detailRows: DetailRow[] = viewing
     ? [
         { label: 'Student number', value: viewing.fields.student.label },
-        { label: 'Class', value: viewing.fields.classAcademicYear.label },
+        { label: 'Programme', value: viewing.fields.programme.label },
+        { label: 'Academic year', value: viewing.fields.academicYear.label },
         { label: 'Study year', value: viewing.fields.studyYear },
+        { label: 'Class', value: viewing.fields.schoolClassName },
+        ...(viewing.fields.progression
+          ? [{ label: 'Progression', value: viewing.fields.progression.status }]
+          : []),
+        ...(historyQuery.data?.assignments.map((assignment) => ({
+          label: `Class history (${formatIsoDate(assignment.startDate)})`,
+          value: `${assignment.schoolClass.label}${assignment.endDate ? ` · through ${formatIsoDate(assignment.endDate)}` : ' · current'}`,
+        })) ?? []),
+        ...(historyQuery.data?.years.map((year) => ({
+          label: `Academic year ${year.fields.academicYear.label}`,
+          value: (
+            <span className='flex items-center gap-2'>
+              Study year {year.fields.studyYear} ·{' '}
+              {ENROLLMENT_STATUS_LABELS[year.fields.status]}
+              {year.fields.progression?.status === 'REVIEW_REQUIRED' && (
+                <Can permission='school-data:write'>
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    onClick={() => setViewing(year)}
+                  >
+                    Review decision
+                  </Button>
+                </Can>
+              )}
+            </span>
+          ),
+        })) ?? []),
         {
           label: 'Enrolled on',
           value: formatIsoDate(viewing.fields.enrollmentDate),
@@ -261,7 +312,11 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
       ]
     : []
 
-  const optionsReady = !studentsQuery.isPending && !classYearsQuery.isPending
+  const optionsReady =
+    !studentsQuery.isPending &&
+    !programmesQuery.isPending &&
+    !academicYearsQuery.isPending &&
+    !classesQuery.isPending
 
   return (
     <>
@@ -273,20 +328,20 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
         <ConfigDrawer />
       </Header>
       <Main>
+        <ModuleTabs value='/people/enrollments' tabs={ENROLLMENT_TABS} />
         <PageHeading
           permission='school-data:write'
           title='Enrollments'
-          description='Which student sits in which class year, at which level, and where that stands.'
+          description='Which student sits in which class, in which academic year, at which level.'
         >
           <Button
-            onClick={() => {
-              setEditing(null)
-              setFormOpen(true)
-            }}
+            onClick={() =>
+              void navigateToBulk({ to: '/people/enrollments/new' })
+            }
             disabled={!optionsReady}
           >
             <Plus />
-            Add enrollment
+            Enroll students
           </Button>
         </PageHeading>
 
@@ -312,9 +367,14 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
                       options: studentFilterOptions,
                     },
                     {
-                      columnId: FILTER_IDS.classYear,
-                      title: 'Class year',
-                      options: classYearFilterOptions,
+                      columnId: FILTER_IDS.programme,
+                      title: 'Programme',
+                      options: programmeFilterOptions,
+                    },
+                    {
+                      columnId: FILTER_IDS.academicYear,
+                      title: 'Academic year',
+                      options: academicYearFilterOptions,
                     },
                     {
                       columnId: FILTER_IDS.status,
@@ -393,13 +453,31 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
 
       <EnrollmentFormDialog
         open={formOpen}
-        enrollment={editing}
-        students={studentsQuery.data ?? []}
-        classYears={classYearsQuery.data ?? []}
-        onOpenChange={setFormOpen}
-        onSubmit={(input) =>
-          saveMutation.mutateAsync({ id: editing?.id ?? null, input })
+        enrollment={null}
+        reEnrollment={!!reEnrolling}
+        initialValues={
+          reEnrolling
+            ? {
+                studentId: reEnrolling.fields.student.id,
+                programmeId: reEnrolling.fields.programme.id,
+                schoolClassId: reEnrolling.fields.schoolClassId,
+                studyYear: reEnrolling.fields.studyYear,
+                academicYearId: 0,
+                enrollmentDate: toIsoDate(new Date()),
+                status: 'ENROLLED',
+                previousEnrollmentId: reEnrolling.id,
+              }
+            : undefined
         }
+        students={studentsQuery.data ?? []}
+        programmes={programmesQuery.data ?? []}
+        academicYears={academicYearsQuery.data ?? []}
+        classes={classesQuery.data ?? []}
+        onOpenChange={(open) => {
+          setFormOpen(open)
+          if (!open) setReEnrolling(null)
+        }}
+        onSubmit={(input) => saveMutation.mutateAsync({ id: null, input })}
       />
       <RecordDetailsDialog
         open={!!viewing}
@@ -407,25 +485,21 @@ export function EnrollmentsPage({ search, onSearchChange }: Props) {
         description='Full enrollment and audit information.'
         rows={detailRows}
         onOpenChange={(open) => !open && setViewing(null)}
-      />
-      <DeleteRecordDialog
-        open={!!deleting}
-        title='Delete enrollment?'
-        description={
-          <>
-            This removes student {deleting?.fields.student.label} from{' '}
-            {deleting?.fields.classAcademicYear.label}. Attendance and results
-            already recorded keep working, but the enrollment disappears from
-            every option list.
-          </>
-        }
-        confirmLabel='Delete enrollment'
-        pending={deleteMutation.isPending}
-        onOpenChange={(open) => !open && setDeleting(null)}
-        onConfirm={() => {
-          if (deleting) deleteMutation.mutate(deleting)
-        }}
-      />
+      >
+        {viewing && (
+          <Can permission='school-data:write'>
+            <EnrollmentActions
+              enrollment={viewing}
+              classes={classesQuery.data ?? []}
+              onReEnroll={() => {
+                setReEnrolling(viewing)
+                setFormOpen(true)
+              }}
+              onCompleted={() => setViewing(null)}
+            />
+          </Can>
+        )}
+      </RecordDetailsDialog>
     </>
   )
 }

@@ -3,7 +3,7 @@
 Orientation for AI agents (and humans) working in this repo. Read this file first, then the
 `specs/` files it points to. `specs/` holds the contract; this file is only the map.
 
-Last verified: 2026-12-21
+Last verified: 2026-12-22
 
 ## What is in this repo
 
@@ -76,7 +76,7 @@ Last verified: 2026-12-21
     `SUPER_ADMIN` or `ZONAL_ADMIN`, the zone-to-school mapping
     (`PUT /api/zones/{zoneId}/schools/{schoolId}`, its own `zone-schools:write` column whose rule is
     read **before** `/api/zones/**` in the chain) is `SUPER_ADMIN`, `NATIONAL_ADMIN` or `ZONAL_ADMIN`,
-    the people and the money of a school (classes, class years,
+    the people and the money of a school (classes,
     offerings, students, staff, enrollments, invoices, payments) are `SUPER_ADMIN` or
     `SCHOOL_ADMIN`, `/api/attendance-sessions/**` is those two plus `LECTURER`,
     `/api/attendance-records/**` those three plus `CLASS_REP`, and the marks
@@ -101,10 +101,10 @@ Last verified: 2026-12-21
     (`application-dev.properties`, activated by `mvn spring-boot:run`), whose `superadmin` seed must
     never be reachable from a packaged jar — do not add a profile default anywhere else.
 
-## Current status (2026-12-21)
+## Current status (2026-12-22)
 
-- Backend: 22 resources exposed (`staff` is the newest, decision D20: `lecturers` renamed and given a
-  `type`), all CRUD + filters — `/api/schools` gained `?zoneId=` — plus
+- Backend: 21 resources exposed (`staff` was the last added, decision D20: `lecturers` renamed and given
+  a `type`), all CRUD + filters — `/api/schools` gained `?zoneId=` — plus
   `/api/auth/{login,me,logout,csrf}`, `/api/imports` (catalog + row-wise dry run/commit of a pasted
   spreadsheet), `POST /api/invoices/bulk` (a billing run: roster resolved server-side on the caller's
   own campus, dry run, one `InvoiceService.create` per student, per-student report) and
@@ -117,8 +117,19 @@ Last verified: 2026-12-21
   `createPersonAccount` + `INITIAL_PERSON_PASSWORD`, contract in `specs/10` §7); **the study year sits
   on each enrolment, not on the class year** (D23 — `V6__enrollment_study_year.sql` moves
   `study_year` from `class_academic_years` to `student_enrollments`, required on
-  `StudentEnrollmentRequest` and bounded by the programme duration, contract in `specs/11`).
-  84 tests green (`mvn -B test`), including `RolePermissionTests` (each `WriteArea`
+  `StudentEnrollmentRequest` and bounded by the programme duration, contract in `specs/11`) and **the
+  class-academic-year concept is gone** (D24 — `V7__drop_class_years.sql` drops the table and its
+  endpoint: `student_enrollments` names `schoolClassId` + `academicYearId`, `class_courses` names
+  `schoolClassId`, `BulkInvoiceRequest.Selector.schoolClassIds` names classes, the academic-year range
+  check moved into `StudentEnrollmentService`/`InvoiceBillingService`, and `classRepOf` is
+  `Class - Academic year`; contract in `specs/10`, `specs/11`, `specs/21`).
+  **Classes are now timeless, programme-neutral reusable groups** (D25/D26 — `V8` drops their
+  start/end years and `V9` drops programme ownership, annual enrolments name programme + academic
+  year, `/api/student-class-placements` assigns one class per term and permits mixed programmes,
+  offerings are term-scoped, attendance
+  and coursework derive that term, and annual results name an enrolment + course). The historical
+  D24 migration remains part of the chain; D25 is the current model.
+  The last fully completed pre-D25 run had 85 tests green (`mvn -B test`), including `RolePermissionTests` (each `WriteArea`
   has a writer, the super administrator fills all eleven, `permissions()` matches `mayWrite`) and
   `SecurityWorkflowTests` (every column of the matrix, proved with an empty body: `400` for an allowed
   role, `403` for a refused one, the whole top row for the super administrator, plus delegated
@@ -128,14 +139,19 @@ Last verified: 2026-12-21
   zonal logins), `ImportWorkflowTests` (dry run writes nothing, a commit keeps the good rows, references
   resolve by name, a `staff` row is a lecturer with a lecturer account), `BackendWorkflowTests` (the
   `staffType` facet, the rule that only a `LECTURER` may teach, the zone-to-school mapping:
-  idempotent `PUT`, `404` on an unknown or soft-deleted zone or school, `?zoneId=` listing one zone, and
-  `placesEachStudentAtItsOwnStudyYear`: two students of one class year at different levels, a level past
-  the programme duration is one `400`, and the list sorts by `studyYear`), `MigrationStudyYearTests` (a
+  idempotent `PUT`, `404` on an unknown or soft-deleted zone or school, `?zoneId=` listing one zone, the
+  class-courses/classes filters and `placesEachStudentAtItsOwnStudyYear`: two students at different
+  levels, a level past the programme duration is one `400`, a second enrolment in one academic year is
+  one `409`, and the list sorts by `studyYear`), `MigrationStudyYearTests` (a
   seeded `V5` database migrated to `V6`: every enrolment inherits its class year's level, the column is
   gone from `class_academic_years`, a missing level is refused and `0` fails the check),
+  `MigrationDropClassYearsTests` (a seeded `V6` database migrated to `V7`: the class and year are copied
+  onto every enrolment, duplicate enrolments collapse to the representative/active row, the duplicate
+  offering goes with its children, the table is gone and the new unique keys refuse repeats),
   `BulkBillingWorkflowTests` (a dry run writes nothing, a commit bills at the price-list amount, a re-run
   is `SKIPPED`, a missing price is one `400`, the campus from the session: its own without naming it, a
-  `403` on another, a `FAILED` row on another campus's student, the school-office matrix),
+  `403` on another, a `FAILED` row on another campus's student, a named class that is unknown/misscoped or
+  outside the term's academic year, the school-office matrix),
   `SchoolScopeWorkflowTests` (the same session campus for every school-office write: students, staff and
   school classes without `schoolId` land on the office's own campus, another campus or a row of another
   campus is a `403`, the system administrator naming none is a `400`, `/api/users` provisioning is pinned
@@ -152,8 +168,8 @@ Last verified: 2026-12-21
   `$module` catch-all that serves `ComingSoonPage` **inside** that shell. Implemented modules:
   `/academics/zones`, `/academics/schools`,
   `/academics/programmes`, `/academics/courses` (+ `/academics/courses/offerings`),
-  `/academics/academic-years` (+ `/academics/academic-years/terms`), `/academics/classes`
-  (+ `/academics/classes/class-years`), `/people/students`, `/people/staff`,
+  `/academics/academic-years` (+ `/academics/academic-years/terms`), `/academics/classes`,
+  `/people/students`, `/people/staff`,
   `/people/enrollments`, `/people/attendance` (+ `/people/attendance/records`),
   `/people/results` (+ `/people/results/annual-exams`), `/finance/fees`
   (+ `/finance/fees/structures`), `/finance/invoices` (+ `/finance/invoices/billing`),

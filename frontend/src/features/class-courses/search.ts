@@ -7,13 +7,14 @@ import {
 
 /**
  * `/api/class-courses` filters on `schoolId` (via the class),
- * `classAcademicYearId`, `courseId` and `lecturerId`.
+ * `schoolClassId`, `courseId` and `lecturerId`.
  */
 export type ClassCourseSearch = {
   page: number
   size: number
   sort: string
-  classAcademicYearId?: number
+  schoolClassId?: number
+  termId?: number
   courseId?: number
   lecturerId?: number
 }
@@ -29,7 +30,7 @@ export const CLASS_COURSE_SORT_FIELDS = [
   'updatedAt',
   'course.name',
   'lecturer.lastName',
-  'classAcademicYear.schoolClass.name',
+  'schoolClass.name',
 ] as const
 
 export const CLASS_COURSE_DEFAULT_SORT = 'course.name,asc'
@@ -50,7 +51,8 @@ export function parseClassCourseSearch(
       CLASS_COURSE_SORT_FIELDS,
       CLASS_COURSE_DEFAULT_SORT
     ),
-    classAcademicYearId: parsePositiveInt(search.classAcademicYearId),
+    schoolClassId: parsePositiveInt(search.schoolClassId),
+    termId: parsePositiveInt(search.termId),
     courseId: parsePositiveInt(search.courseId),
     lecturerId: parsePositiveInt(search.lecturerId),
   }

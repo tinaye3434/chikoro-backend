@@ -18,9 +18,10 @@ import {
 } from '@/api/class-courses'
 import { normalizeApiError } from '@/api/client'
 import {
-  listClassYearOptions,
   listCourseOptions,
+  listSchoolClassOptions,
   listStaffOptions,
+  listTermOptions,
 } from '@/api/lookups'
 import { queryKeys } from '@/api/query-keys'
 import { useServerSort } from '@/hooks/use-server-sort'
@@ -72,7 +73,8 @@ type Props = {
  * sort keys here, so the map is explicit.
  */
 const FILTER_IDS = {
-  classYear: 'classAcademicYear.schoolClass.name',
+  schoolClass: 'schoolClass.name',
+  term: 'term',
   course: 'course.name',
   lecturer: 'lecturer.lastName',
 } as const
@@ -87,9 +89,9 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
     queryKey: queryKeys.classCourses(search),
     queryFn: () => listClassCourses(search),
   })
-  const classYearsQuery = useQuery({
-    queryKey: queryKeys.classYearOptions,
-    queryFn: listClassYearOptions,
+  const schoolClassesQuery = useQuery({
+    queryKey: queryKeys.schoolClassOptions,
+    queryFn: listSchoolClassOptions,
   })
   const coursesQuery = useQuery({
     queryKey: queryKeys.courseOptions,
@@ -98,6 +100,10 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
   const lecturersQuery = useQuery({
     queryKey: queryKeys.staffOptions,
     queryFn: listStaffOptions,
+  })
+  const termsQuery = useQuery({
+    queryKey: queryKeys.termOptions,
+    queryFn: listTermOptions,
   })
 
   const saveMutation = useSaveMutation<ClassCourseInput>({
@@ -149,11 +155,13 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
   // The URL is the only filter state: back/forward and deep links stay honest.
   const columnFilters = useMemo<ColumnFiltersState>(() => {
     const filters: ColumnFiltersState = []
-    if (search.classAcademicYearId)
+    if (search.schoolClassId)
       filters.push({
-        id: FILTER_IDS.classYear,
-        value: [String(search.classAcademicYearId)],
+        id: FILTER_IDS.schoolClass,
+        value: [String(search.schoolClassId)],
       })
+    if (search.termId)
+      filters.push({ id: FILTER_IDS.term, value: [String(search.termId)] })
     if (search.courseId)
       filters.push({ id: FILTER_IDS.course, value: [String(search.courseId)] })
     if (search.lecturerId)
@@ -162,7 +170,7 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
         value: [String(search.lecturerId)],
       })
     return filters
-  }, [search.classAcademicYearId, search.courseId, search.lecturerId])
+  }, [search.schoolClassId, search.termId, search.courseId, search.lecturerId])
 
   const onColumnFiltersChange: OnChangeFn<ColumnFiltersState> = (updater) => {
     const next =
@@ -173,13 +181,15 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
         ? Number(selected[0])
         : undefined
     }
-    const classAcademicYearId = readId(FILTER_IDS.classYear)
+    const schoolClassId = readId(FILTER_IDS.schoolClass)
+    const termId = readId(FILTER_IDS.term)
     const courseId = readId(FILTER_IDS.course)
     const lecturerId = readId(FILTER_IDS.lecturer)
     onSearchChange({
-      classAcademicYearId: Number.isInteger(classAcademicYearId)
-        ? classAcademicYearId
+      schoolClassId: Number.isInteger(schoolClassId)
+        ? schoolClassId
         : undefined,
+      termId: Number.isInteger(termId) ? termId : undefined,
       courseId: Number.isInteger(courseId) ? courseId : undefined,
       lecturerId: Number.isInteger(lecturerId) ? lecturerId : undefined,
       page: 0,
@@ -225,10 +235,12 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
     }
   }, [ensurePageInRange, totalPages])
 
-  const classYearFilterOptions = (classYearsQuery.data ?? []).map((year) => ({
-    label: year.label,
-    value: String(year.id),
-  }))
+  const classFilterOptions = (schoolClassesQuery.data ?? []).map(
+    (schoolClass) => ({
+      label: schoolClass.label,
+      value: String(schoolClass.id),
+    })
+  )
   const courseFilterOptions = (coursesQuery.data ?? []).map((course) => ({
     label: course.label,
     value: String(course.id),
@@ -237,12 +249,16 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
     label: lecturer.label,
     value: String(lecturer.id),
   }))
+  const termFilterOptions = (termsQuery.data ?? []).map((term) => ({
+    label: term.label,
+    value: String(term.id),
+  }))
 
   const detailRows: DetailRow[] = viewing
     ? [
         { label: 'Course', value: viewing.fields.course.label },
         { label: 'Lecturer', value: viewing.fields.lecturer.label },
-        { label: 'Class', value: viewing.fields.classAcademicYear.label },
+        { label: 'Class', value: viewing.fields.schoolClass.label },
         {
           label: 'Created',
           value: new Date(viewing.audit.createdAt).toLocaleString(),
@@ -255,7 +271,7 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
     : []
 
   const optionsReady =
-    !classYearsQuery.isPending &&
+    !schoolClassesQuery.isPending &&
     !coursesQuery.isPending &&
     !lecturersQuery.isPending
 
@@ -272,7 +288,7 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
         <PageHeading
           permission='school-data:write'
           title='Course offerings'
-          description='Which course runs in which class year, taught by which lecturer.'
+          description='Which course is taught to which class, by which lecturer.'
         >
           <Button
             onClick={() => {
@@ -305,9 +321,14 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
                   showSearch={false}
                   filters={[
                     {
-                      columnId: FILTER_IDS.classYear,
-                      title: 'Class year',
-                      options: classYearFilterOptions,
+                      columnId: FILTER_IDS.schoolClass,
+                      title: 'Class',
+                      options: classFilterOptions,
+                    },
+                    {
+                      columnId: FILTER_IDS.term,
+                      title: 'Term',
+                      options: termFilterOptions,
                     },
                     {
                       columnId: FILTER_IDS.course,
@@ -390,9 +411,10 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
       <ClassCourseFormDialog
         open={formOpen}
         offering={editing}
-        classYears={classYearsQuery.data ?? []}
+        classes={schoolClassesQuery.data ?? []}
         courses={coursesQuery.data ?? []}
         lecturers={lecturersQuery.data ?? []}
+        terms={termsQuery.data ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>
           saveMutation.mutateAsync({ id: editing?.id ?? null, input })
@@ -411,7 +433,7 @@ export function ClassCoursesPage({ search, onSearchChange }: Props) {
         description={
           <>
             This removes {deleting?.fields.course.label} from{' '}
-            {deleting?.fields.classAcademicYear.label}. Attendance sessions and
+            {deleting?.fields.schoolClass.label}. Attendance sessions and
             results that reference it keep working, but the offering disappears
             from every option list.
           </>

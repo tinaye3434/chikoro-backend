@@ -39,7 +39,7 @@ public class CourseworkResultController
         return Specifications.all(
                 Specifications.equal("student.school.id", filter.schoolId()),
                 Specifications.equal("student.id", filter.studentId()),
-                Specifications.equal("term.id", filter.termId()),
+                Specifications.equal("classCourse.term.id", filter.termId()),
                 Specifications.equal("classCourse.id", filter.classCourseId()),
                 Specifications.equal("status", filter.status()));
     }

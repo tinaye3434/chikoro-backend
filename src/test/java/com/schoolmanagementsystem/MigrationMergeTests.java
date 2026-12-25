@@ -31,7 +31,7 @@ class MigrationMergeTests {
         try (Connection connection = DriverManager.getConnection(URL, "sa", "")) {
             seed(connection);
         }
-        migrateTo(null);
+        migrateTo("6");
 
         try (Connection connection = DriverManager.getConnection(URL, "sa", "")) {
             // One calendar for the country: the oldest row (id 1) survives, and the school column is gone.

@@ -17,6 +17,7 @@ export type AttendanceSessionSearch = {
   sort: string
   termId?: number
   classCourseId?: number
+  rosterSessionId?: number
 }
 
 /**
@@ -48,5 +49,6 @@ export function parseAttendanceSessionSearch(
     ),
     termId: parsePositiveInt(search.termId),
     classCourseId: parsePositiveInt(search.classCourseId),
+    rosterSessionId: parsePositiveInt(search.rosterSessionId),
   }
 }

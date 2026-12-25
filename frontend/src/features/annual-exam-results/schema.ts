@@ -14,11 +14,11 @@ import { markField, maxMarkField } from '@/features/results/schema'
  */
 export const annualExamResultSchema = z
   .object({
-    studentId: z.number('Select a student').int().positive('Select a student'),
-    classCourseId: z
-      .number('Select an offering')
+    studentEnrollmentId: z
+      .number('Select an enrolment')
       .int()
-      .positive('Select an offering'),
+      .positive('Select an enrolment'),
+    courseId: z.number('Select a course').int().positive('Select a course'),
     mark: markField,
     maxMark: maxMarkField,
   })

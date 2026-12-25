@@ -5,8 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import java.util.ArrayList;
-import java.util.List;
 
 @Entity
 @Table(name = "programmes", uniqueConstraints = @UniqueConstraint(name = "uk_programme_code", columnNames = "code"))
@@ -28,8 +26,5 @@ public class Programme extends BaseEntity {
 
     @Column(nullable = false)
     private Integer durationYears;
-
-    @OneToMany(mappedBy = "programme")
-    private List<SchoolClass> classes = new ArrayList<>();
 
 }

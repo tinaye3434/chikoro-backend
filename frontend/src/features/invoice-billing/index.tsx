@@ -10,7 +10,7 @@ import {
   type BulkInvoiceRowStatus,
 } from '@/api/invoices'
 import {
-  listClassYearOptionsForSchool,
+  listClassOptionsForSchool,
   listFeeTypeOptions,
   listSchoolOptions,
   listTermOptions,
@@ -50,6 +50,11 @@ import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { useCan, useCurrentUser } from '@/features/auth/queries'
+import {
+  invoiceLineTotal,
+  invoiceQuantityField,
+  invoiceTotal,
+} from '@/features/invoices/schema'
 import { INVOICE_TABS } from '@/features/invoices/tabs'
 import type { BillingSearch } from './search'
 import { useBulkInvoiceMutation } from './use-bulk-invoice-mutation'
@@ -60,7 +65,12 @@ type Props = {
 }
 
 /** One fee line of the run; `key` only exists so React can keep a row stable. */
-type Line = { key: number; feeTypeId: number; amount: number | undefined }
+type Line = {
+  key: number
+  feeTypeId: number
+  quantity: number
+  amount: number | undefined
+}
 
 const ON_EXISTING = ['SKIP', 'FAIL'] as const
 type OnExisting = (typeof ON_EXISTING)[number]
@@ -95,9 +105,9 @@ const STATUS_VARIANT: Record<
  * and the collision rule are local state (they are the payload).
  *
  * The campus is not part of the choice: a school office bills its own school, so
- * the school picker only exists for an office that has none (D19). The class
- * years offered are the ones of the chosen term's academic year, because a run
- * bills one year at a time.
+ * the school picker only exists for an office that has none (D19). The classes
+ * offered are the ones of that campus; the server checks each against the term's
+ * academic year (D24), because a run bills one year at a time.
  */
 export function InvoiceBillingPage({ search, onSearchChange }: Props) {
   const canWrite = useCan('school-data:write')
@@ -106,7 +116,7 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
   const ownSchool = user?.school ?? null
   const campusId = ownSchool?.id ?? search.schoolId
   const [lines, setLines] = useState<Line[]>([
-    { key: 0, feeTypeId: 0, amount: undefined },
+    { key: 0, feeTypeId: 0, quantity: 1, amount: undefined },
   ])
   const [onExisting, setOnExisting] = useState<OnExisting>('SKIP')
   const [report, setReport] = useState<BulkInvoiceReport | null>(null)
@@ -117,10 +127,6 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
     queryKey: queryKeys.termOptions,
     queryFn: listTermOptions,
   })
-  /** The academic year of the chosen term: only its classes can be billed. */
-  const academicYearId = termsQuery.data?.find(
-    (term) => term.id === search.termId
-  )?.academicYearId
   const schoolsQuery = useQuery({
     queryKey: queryKeys.schoolOptions,
     queryFn: listSchoolOptions,
@@ -131,17 +137,16 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
     queryKey: queryKeys.feeTypeOptions,
     queryFn: listFeeTypeOptions,
   })
-  const classYearsQuery = useQuery({
-    // Under the `class-academic-years` prefix, so a class-year write refreshes it.
-    queryKey: queryKeys.classAcademicYears({
+  const classesQuery = useQuery({
+    // Under the `school-classes` prefix, so a class write refreshes it.
+    queryKey: queryKeys.schoolClasses({
       schoolId: campusId ?? 0,
-      academicYearId: academicYearId ?? 0,
       options: true,
     }),
     queryFn: () =>
-      // `enabled` below keeps this from firing before a campus and a term are known.
-      listClassYearOptionsForSchool(campusId ?? 0, academicYearId ?? 0),
-    enabled: !!campusId && !!academicYearId,
+      // `enabled` below keeps this from firing before a campus is known.
+      listClassOptionsForSchool(campusId ?? 0),
+    enabled: !!campusId,
   })
   const priceListQuery = useQuery({
     queryKey: queryKeys.feeStructures({ page: 0, size: 100, sort: 'id,asc' }),
@@ -163,9 +168,11 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
   const priceOf = (line: Line) =>
     prices.get(`${line.feeTypeId}:${search.currency}`)
 
-  const total = lines.reduce(
-    (sum, line) => sum + (line.amount ?? priceOf(line) ?? 0),
-    0
+  const total = invoiceTotal(
+    lines.map((line) => ({
+      amount: line.amount ?? priceOf(line),
+      quantity: line.quantity,
+    }))
   )
 
   /** Any change invalidates the preview: the next commit has to be checked again. */
@@ -182,7 +189,7 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
   function addLine() {
     editLines([
       ...lines,
-      { key: nextKey.current++, feeTypeId: 0, amount: undefined },
+      { key: nextKey.current++, feeTypeId: 0, quantity: 1, amount: undefined },
     ])
   }
 
@@ -196,11 +203,11 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
     )
   }
 
-  function toggleClassYear(classYearId: number, checked: boolean) {
+  function toggleClass(schoolClassId: number, checked: boolean) {
     choose({
-      classYearIds: checked
-        ? [...search.classYearIds, classYearId]
-        : search.classYearIds.filter((id) => id !== classYearId),
+      classIds: checked
+        ? [...search.classIds, schoolClassId]
+        : search.classIds.filter((id) => id !== schoolClassId),
     })
   }
 
@@ -213,10 +220,18 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
     problems.push('Every fee line needs a fee type.')
   if (
     chosenFeeTypes.some(
-      (line) => line.amount !== undefined && !(line.amount > 0)
+      (line) =>
+        line.amount !== undefined && !(invoiceLineTotal(line.amount, 1) >= 0.01)
     )
   ) {
-    problems.push('An amount override must be greater than zero.')
+    problems.push('A unit price override must round to at least 0.01.')
+  }
+  if (
+    chosenFeeTypes.some(
+      (line) => !invoiceQuantityField.safeParse(line.quantity).success
+    )
+  ) {
+    problems.push('Every quantity must be a positive whole number.')
   }
   const canRun = canWrite && problems.length === 0 && !bulkMutation.isPending
 
@@ -230,17 +245,18 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
       items: chosenFeeTypes.map((line) => ({
         feeTypeId: line.feeTypeId,
         amount: line.amount,
+        quantity: line.quantity,
       })),
       selector: {
         // The server holds a school office to its own campus either way.
         schoolId: campusId,
-        classAcademicYearIds: search.classYearIds,
+        schoolClassIds: search.classIds,
       },
       onExisting,
     })
   }
 
-  const classYears = classYearsQuery.data ?? []
+  const classes = classesQuery.data ?? []
 
   return (
     <>
@@ -275,9 +291,9 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
                   <Select
                     value={search.termId ? String(search.termId) : ''}
                     onValueChange={(value) =>
-                      // A class year belongs to one academic year, so the chosen
-                      // ones are dropped when the term changes.
-                      choose({ termId: Number(value), classYearIds: [] })
+                      // A class only runs for some years, so the chosen ones are
+                      // dropped when the term changes.
+                      choose({ termId: Number(value), classIds: [] })
                     }
                   >
                     <SelectTrigger id='billing-term' className='w-full'>
@@ -310,7 +326,7 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
                     <Select
                       value={search.schoolId ? String(search.schoolId) : ''}
                       onValueChange={(value) =>
-                        choose({ schoolId: Number(value), classYearIds: [] })
+                        choose({ schoolId: Number(value), classIds: [] })
                       }
                     >
                       <SelectTrigger id='billing-school' className='w-full'>
@@ -349,55 +365,51 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
               </div>
 
               <div className='grid gap-2'>
-                <Label>Class years</Label>
+                <Label>Classes</Label>
                 <p className='text-sm text-muted-foreground'>
-                  Leave every box clear to bill every class of the term&rsquo;s
-                  academic year; ticking one or more bills only their enrolled
-                  students. A run bills at most {MAX_BULK_INVOICES} students, so
-                  a bigger school is billed one class year at a time.
+                  Leave every box clear to bill every class of the campus in the
+                  term&rsquo;s academic year; ticking one or more bills only
+                  their enrolled students. A run bills at most{' '}
+                  {MAX_BULK_INVOICES} students, so a bigger school is billed one
+                  class at a time.
                 </p>
                 {!campusId ? (
                   <p className='text-sm text-muted-foreground'>
-                    Choose a school to see its class years.
+                    Choose a school to see its classes.
                   </p>
-                ) : !academicYearId ? (
-                  <p className='text-sm text-muted-foreground'>
-                    Choose a term to see the classes of its academic year.
-                  </p>
-                ) : classYearsQuery.isPending ? (
+                ) : classesQuery.isPending ? (
                   <ListSkeleton rows={2} />
-                ) : classYears.length === 0 ? (
+                ) : classes.length === 0 ? (
                   <p className='text-sm text-muted-foreground'>
-                    This school has no classes in the term&rsquo;s academic year
-                    yet.
+                    This school has no classes yet.
                   </p>
                 ) : (
                   <div className='grid max-h-56 gap-2 overflow-auto rounded-md border p-3 sm:grid-cols-2'>
-                    {classYears.map((classYear) => (
+                    {classes.map((schoolClass) => (
                       <div
-                        key={classYear.id}
+                        key={schoolClass.id}
                         className='flex items-center gap-2 text-sm'
                       >
                         <Checkbox
-                          id={`billing-class-year-${classYear.id}`}
-                          checked={search.classYearIds.includes(classYear.id)}
+                          id={`billing-class-${schoolClass.id}`}
+                          checked={search.classIds.includes(schoolClass.id)}
                           onCheckedChange={(checked) =>
-                            toggleClassYear(classYear.id, checked === true)
+                            toggleClass(schoolClass.id, checked === true)
                           }
                         />
                         <Label
-                          htmlFor={`billing-class-year-${classYear.id}`}
+                          htmlFor={`billing-class-${schoolClass.id}`}
                           className='font-normal'
                         >
-                          {classYear.label}
+                          {schoolClass.label}
                         </Label>
                       </div>
                     ))}
                   </div>
                 )}
-                {classYearsQuery.isError ? (
+                {classesQuery.isError ? (
                   <p className='text-sm text-destructive'>
-                    {normalizeApiError(classYearsQuery.error).message}
+                    {normalizeApiError(classesQuery.error).message}
                   </p>
                 ) : null}
               </div>
@@ -408,10 +420,10 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
             <CardHeader>
               <CardTitle>2 · Fee lines</CardTitle>
               <CardDescription>
-                One line per fee type. Leave an amount blank to charge the
-                national price list for the chosen currency — the amount is
-                copied onto every invoice, so a later price change never
-                rewrites an issued bill.
+                One line per fee type. Quantity applies to each student. Leave a
+                unit price blank to charge the national price list for the
+                chosen currency — the amount is copied onto every invoice, so a
+                later price change never rewrites an issued bill.
               </CardDescription>
             </CardHeader>
             <CardContent className='grid gap-4'>
@@ -421,7 +433,7 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
                   return (
                     <div
                       key={line.key}
-                      className='grid gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]'
+                      className='grid gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_6rem_8rem_auto]'
                     >
                       <Select
                         value={line.feeTypeId ? String(line.feeTypeId) : ''}
@@ -445,12 +457,26 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
                           ))}
                         </SelectContent>
                       </Select>
+                      <Input
+                        type='number'
+                        min={1}
+                        max={2147483647}
+                        step={1}
+                        aria-label={`Quantity of line ${index + 1}`}
+                        value={line.quantity || ''}
+                        onChange={(event) => {
+                          const raw = event.target.value
+                          patchLine(line.key, {
+                            quantity: raw === '' ? 0 : Number(raw),
+                          })
+                        }}
+                      />
                       <div className='grid gap-1'>
                         <Input
                           type='number'
                           min={0.01}
                           step='0.01'
-                          aria-label={`Amount of line ${index + 1}`}
+                          aria-label={`Unit price of line ${index + 1}`}
                           placeholder={
                             price === undefined
                               ? 'No price'
@@ -468,6 +494,16 @@ export function InvoiceBillingPage({ search, onSearchChange }: Props) {
                           {price === undefined
                             ? 'Enter an amount: this fee type has no price.'
                             : `Price list: ${formatMoney(price, search.currency)}`}
+                        </p>
+                        <p className='text-xs text-muted-foreground'>
+                          Line total:{' '}
+                          {formatMoney(
+                            invoiceLineTotal(
+                              line.amount ?? price,
+                              line.quantity
+                            ),
+                            search.currency
+                          )}
                         </p>
                       </div>
                       <Button

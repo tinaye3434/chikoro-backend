@@ -11,6 +11,7 @@ import { Plus } from 'lucide-react'
 import {
   createAttendanceSession,
   deleteAttendanceSession,
+  getAttendanceSession,
   listAttendanceSessions,
   updateAttendanceSession,
   type AttendanceSession,
@@ -50,6 +51,7 @@ import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { ATTENDANCE_TABS } from '@/features/attendance/tabs'
+import { useCan } from '@/features/auth/queries'
 import { AttendanceSessionFormDialog } from './attendance-session-form-dialog'
 import { attendanceSessionColumns } from './columns'
 import { AttendanceRosterDialog } from './roster-dialog'
@@ -80,10 +82,38 @@ export function AttendanceSessionsPage({ search, onSearchChange }: Props) {
   const [viewing, setViewing] = useState<AttendanceSession | null>(null)
   const [roster, setRoster] = useState<AttendanceSession | null>(null)
   const [deleting, setDeleting] = useState<AttendanceSession | null>(null)
+  const canMarkRoster = useCan('attendance-records:write')
+  const rosterSessionQuery = useQuery({
+    queryKey: ['attendance-sessions', search.rosterSessionId],
+    queryFn: () => getAttendanceSession(search.rosterSessionId!),
+    enabled: !!search.rosterSessionId && canMarkRoster,
+  })
+
+  useEffect(() => {
+    if (!search.rosterSessionId) return
+    if (!canMarkRoster || rosterSessionQuery.isError) {
+      onSearchChange({ rosterSessionId: undefined })
+      return
+    }
+    if (rosterSessionQuery.data) setRoster(rosterSessionQuery.data)
+  }, [
+    canMarkRoster,
+    onSearchChange,
+    rosterSessionQuery.data,
+    rosterSessionQuery.isError,
+    search.rosterSessionId,
+  ])
 
   const sessionsQuery = useQuery({
     queryKey: queryKeys.attendanceSessions(search),
-    queryFn: () => listAttendanceSessions(search),
+    queryFn: () =>
+      listAttendanceSessions({
+        page: search.page,
+        size: search.size,
+        sort: search.sort,
+        termId: search.termId,
+        classCourseId: search.classCourseId,
+      }),
   })
   const termsQuery = useQuery({
     queryKey: queryKeys.termOptions,
@@ -367,7 +397,6 @@ export function AttendanceSessionsPage({ search, onSearchChange }: Props) {
         open={formOpen}
         session={editing}
         classCourses={classCoursesQuery.data ?? []}
-        terms={termsQuery.data ?? []}
         onOpenChange={setFormOpen}
         onSubmit={(input) =>
           saveMutation.mutateAsync({ id: editing?.id ?? null, input })
@@ -376,7 +405,13 @@ export function AttendanceSessionsPage({ search, onSearchChange }: Props) {
       <AttendanceRosterDialog
         open={!!roster}
         session={roster}
-        onOpenChange={(open) => !open && setRoster(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRoster(null)
+            if (search.rosterSessionId)
+              onSearchChange({ rosterSessionId: undefined })
+          }
+        }}
       />
       <RecordDetailsDialog
         open={!!viewing}
